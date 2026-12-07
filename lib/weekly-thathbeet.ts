@@ -1,0 +1,1 @@
+export { isWeeklyThathbeetActive } from './scoring';
