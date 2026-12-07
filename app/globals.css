@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@layer base {
+  :root {
+    --sabeel-primary: #173D35;
+    --sabeel-primary-hover: #12312A;
+    --sabeel-secondary: #C6A66B;
+    --sabeel-bg: #F7F5ED;
+    --sabeel-surface: #FFFFFF;
+    --sabeel-surface-muted: #EFECE0;
+    --sabeel-text: #202923;
+    --sabeel-text-muted: #737B75;
+    --sabeel-border: #E7E9E3;
+  }
+
+  html {
+    background-color: #F7F5ED;
+    color: #202923;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    background-color: #F7F5ED;
+    color: #202923;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display), Georgia, serif;
+  }
+}
+
+.font-arabic {
+  font-family: var(--font-arabic), "Amiri", "Traditional Arabic", serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 2.15;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}

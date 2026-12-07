@@ -1,0 +1,962 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  AlertCircle,
+  Bell,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
+import { PublicHeader } from '@/components/layouts/PublicHeader';
+import { PublicFooter } from '@/components/layouts/PublicFooter';
+import { Button } from '@/components/ui/Button';
+import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { Batch, RegistrationApplication, WaitlistInterestRecord } from '@/types/domain';
+
+const DEFAULT_LEVEL_1_TEXTS = [
+  '1. Nawaaqidhul Islam (Nullifiers of Islam)',
+  "2. Qawaid Al-Arba' (Four Fundamental Principles regarding Shirk)",
+  '3. Usool Ath-Thalatha (Three Fundamental Principles)',
+  '4. 40 Ahadith of Imam An-Nawawi',
+];
+
+const DEFAULT_RECITAL_GROUP_OPTIONS = [
+  {
+    value: 'group_1',
+    label: 'Group 1',
+    schedule: '8:30 PM Pakistan Time (PKT) every Saturday',
+  },
+  {
+    value: 'group_2',
+    label: 'Group 2',
+    schedule: '8:00 AM Pakistan Time (PKT) every Saturday',
+  },
+  {
+    value: 'group_3',
+    label: 'Group 3',
+    schedule: '2:00 PM Pakistan Time (PKT) every Sunday',
+  },
+];
+
+export default function RegisterPage() {
+  const {
+    batches,
+    enrollingBatches,
+    mutoon,
+    submitApplication,
+    submitWaitlistMock,
+  } = useSabeel();
+
+  const [preferredBatchId, setPreferredBatchId] = useState<string>(
+    enrollingBatches[0]?.id ?? ''
+  );
+
+  // Resolve active enrolling batch dynamically even when batches open/close
+  const activeBatch = useMemo(() => {
+    if (enrollingBatches.length === 0) return undefined;
+    return (
+      enrollingBatches.find((b) => b.id === preferredBatchId) ?? enrollingBatches[0]
+    );
+  }, [enrollingBatches, preferredBatchId]);
+
+  const activeAudience = activeBatch?.audienceRestriction ?? 'sisters_only';
+  const recitalOptions = activeBatch?.recitalSlotOptions ?? DEFAULT_RECITAL_GROUP_OPTIONS;
+  const activeCurrentMatn = mutoon.find((m) => m.id === activeBatch?.currentMutoonId);
+  const textsCovered =
+    activeBatch?.curriculumTexts ??
+    (activeBatch?.level === 'Foundational'
+      ? DEFAULT_LEVEL_1_TEXTS
+      : activeCurrentMatn
+      ? [`Current Text: ${activeCurrentMatn.title} (${activeCurrentMatn.arabicTitle})`]
+      : DEFAULT_LEVEL_1_TEXTS);
+
+  // Registration Form State
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [age, setAge] = useState('');
+  const [gender, setGender] = useState<'female' | 'male'>(
+    activeAudience === 'brothers_only' ? 'male' : 'female'
+  );
+  const [phone, setPhone] = useState('');
+  const [country, setCountry] = useState('');
+  const [nationality, setNationality] = useState('');
+  const [timeZone, setTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
+  const [recitalGroupPreference, setRecitalGroupPreference] = useState<string>(
+    recitalOptions[0]?.value ?? 'group_1'
+  );
+  const [arabicReadingLevel, setArabicReadingLevel] =
+    useState<RegistrationApplication['arabicReadingLevel']>('fluent_with_harakaat');
+  const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState('5–7 hours / week');
+  const [priorMutoonExperience, setPriorMutoonExperience] = useState('');
+  const [motivation, setMotivation] = useState('');
+  const [agreedExpectations, setAgreedExpectations] = useState(false);
+  const [agreedPrivacyCovenant, setAgreedPrivacyCovenant] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submittedApp, setSubmittedApp] = useState<RegistrationApplication | null>(null);
+
+  // Closed-Window Waitlist Form State
+  const [waitName, setWaitName] = useState('');
+  const [waitEmail, setWaitEmail] = useState('');
+  const [waitCountry, setWaitCountry] = useState('');
+  const [waitTimeZone, setWaitTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
+  const [waitLevel, setWaitLevel] = useState<Batch['level']>('Foundational');
+  const [waitNotes, setWaitNotes] = useState('');
+  const [waitError, setWaitError] = useState<string | null>(null);
+  const [submittedWaitlist, setSubmittedWaitlist] =
+    useState<WaitlistInterestRecord | null>(null);
+
+  const isGenderMismatch =
+    (activeAudience === 'sisters_only' && gender !== 'female') ||
+    (activeAudience === 'brothers_only' && gender !== 'male');
+
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+    if (!activeBatch) {
+      nextErrors.batch = 'No cohort is currently open for registration.';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+    if (fullName.trim().length < 2) {
+      nextErrors.fullName = 'Please enter your full name.';
+    }
+    if (!age.trim() || Number.isNaN(Number(age.trim())) || Number(age.trim()) < 10) {
+      nextErrors.age = 'Please enter a valid age.';
+    }
+    if (activeAudience === 'sisters_only' && gender !== 'female') {
+      nextErrors.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Sisters-Only cohort.`;
+    } else if (activeAudience === 'brothers_only' && gender !== 'male') {
+      nextErrors.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Brothers-Only cohort.`;
+    }
+    if (phone.trim().length < 6) {
+      nextErrors.phone = 'Please enter your phone number including country code.';
+    }
+    if (country.trim().length < 2) {
+      nextErrors.country = 'Please enter your country of residence.';
+    }
+    if (nationality.trim().length < 2) {
+      nextErrors.nationality = 'Please enter your nationality.';
+    }
+    if (motivation.trim().length < 8) {
+      nextErrors.motivation = 'Please share briefly why you want to memorize Mutoon.';
+    }
+    if (!agreedExpectations) {
+      nextErrors.agreedExpectations =
+        'Please confirm that you agree to the program expectations.';
+    }
+    if (!agreedPrivacyCovenant) {
+      nextErrors.agreedPrivacyCovenant =
+        'Please confirm your agreement to the recording privacy and amanah precautions.';
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBatch || !validate()) return;
+
+    const app = submitApplication({
+      fullName: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      age: age.trim(),
+      gender,
+      nationality: nationality.trim(),
+      country: country.trim(),
+      timeZone,
+      preferredBatchId: activeBatch.id,
+      preferredBatchName: activeBatch.name,
+      recitalGroupPreference,
+      arabicReadingLevel,
+      priorMutoonExperience: priorMutoonExperience.trim() || 'None listed',
+      motivation: motivation.trim(),
+      weeklyCommitmentHours,
+      agreedExpectations,
+      agreedPrivacyCovenant,
+    });
+    setSubmittedApp(app);
+  };
+
+  const handleWaitlistSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      waitName.trim().length < 2 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(waitEmail.trim()) ||
+      waitCountry.trim().length < 2
+    ) {
+      setWaitError('Please enter your full name, valid email address, and country.');
+      return;
+    }
+    const record = submitWaitlistMock({
+      fullName: waitName.trim(),
+      email: waitEmail.trim(),
+      country: waitCountry.trim(),
+      timeZone: waitTimeZone,
+      preferredLevel: waitLevel,
+      notes: waitNotes.trim() || undefined,
+    });
+    setWaitError(null);
+    setSubmittedWaitlist(record);
+  };
+
+  const selectedGroupMeta = recitalOptions.find(
+    (g) => g.value === submittedApp?.recitalGroupPreference
+  );
+
+  const activeCohorts = batches.filter((b) => b.status === 'active');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
+      <PublicHeader />
+
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        {!activeBatch ? (
+          /* STATE B: ALL ADMISSIONS CLOSED — NEXT COHORT WAITLIST */
+          <>
+            <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-6">
+              <div className="space-y-2 border-b border-[#E7E9E3] pb-5">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4690E]">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Admissions Window Currently Closed</span>
+                </div>
+                <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35] tracking-tight">
+                  Student Registration Is Temporarily Closed
+                </h1>
+                <p className="text-sm text-[#525D56] max-w-3xl leading-relaxed">
+                  Enrollment for the most recent intake has concluded and active cohorts have begun
+                  their weekly memorization, Thathbeet, and live recital schedules. When
+                  administration opens registration for the next cohort, this page will
+                  automatically reopen for applications.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                {activeCohorts.map((b) => (
+                  <div
+                    key={b.id}
+                    className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1"
+                  >
+                    <p className="font-mono-tabular text-[#737B75]">
+                      {b.code} · {b.level}
+                    </p>
+                    <p className="text-sm font-semibold text-[#202923]">{b.name}</p>
+                    <p className="text-[#525D56]">Classes In Session · {b.timeZone}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/status"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A]"
+                >
+                  Check Existing Application Status
+                </Link>
+                <Link
+                  href="/courses"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#173D35] hover:bg-[#FAF8F2]"
+                >
+                  Explore Mutoon &amp; Courses
+                </Link>
+              </div>
+            </section>
+
+            {submittedWaitlist ? (
+              <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-8 space-y-4">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2
+                    className="w-6 h-6 text-[#1E6B4B] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-semibold text-[#202923]">
+                      Added to Next Intake Waitlist
+                    </h2>
+                    <p className="text-sm text-[#525D56]">
+                      Jazaakillahu khayran,{' '}
+                      <strong className="text-[#202923]">{submittedWaitlist.fullName}</strong>. We
+                      have recorded your interest ({submittedWaitlist.email}) for the next{' '}
+                      <strong className="text-[#202923]">
+                        {submittedWaitlist.preferredLevel}
+                      </strong>{' '}
+                      intake and will notify you when admissions open, In sha&apos; Allah.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSubmittedWaitlist(null);
+                    setWaitName('');
+                    setWaitEmail('');
+                    setWaitCountry('');
+                    setWaitNotes('');
+                  }}
+                >
+                  Register Another Waitlist Request
+                </Button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleWaitlistSubmit}
+                noValidate
+                className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-5"
+              >
+                <div className="border-b border-[#E7E9E3] pb-4 flex items-start gap-3">
+                  <Bell className="w-5 h-5 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <h2 className="font-display text-xl font-semibold text-[#173D35]">
+                      Join Next Cohort Notification Waitlist
+                    </h2>
+                    <p className="text-xs text-[#737B75] mt-1">
+                      Leave your details to receive an announcement when registration opens for the
+                      upcoming batch.
+                    </p>
+                  </div>
+                </div>
+
+                {waitError && (
+                  <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{waitError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FieldWrapper label="Full Name" htmlFor="w-name" required>
+                    <Input
+                      id="w-name"
+                      value={waitName}
+                      onChange={(e) => setWaitName(e.target.value)}
+                      placeholder="Your full name"
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper label="Email Address" htmlFor="w-email" required>
+                    <Input
+                      id="w-email"
+                      type="email"
+                      value={waitEmail}
+                      onChange={(e) => setWaitEmail(e.target.value)}
+                      placeholder="name@example.com"
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper label="Country" htmlFor="w-country" required>
+                    <Input
+                      id="w-country"
+                      value={waitCountry}
+                      onChange={(e) => setWaitCountry(e.target.value)}
+                      placeholder="e.g. Pakistan, United Kingdom"
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper label="Preferred Level" htmlFor="w-level">
+                    <Select
+                      id="w-level"
+                      value={waitLevel}
+                      onChange={(e) => setWaitLevel(e.target.value as Batch['level'])}
+                    >
+                      <option value="Foundational">Level 1 / Foundational</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced">Advanced</option>
+                    </Select>
+                  </FieldWrapper>
+                </div>
+
+                <FieldWrapper label="Time Zone" htmlFor="w-tz">
+                  <Select
+                    id="w-tz"
+                    value={waitTimeZone}
+                    onChange={(e) => setWaitTimeZone(e.target.value)}
+                  >
+                    <option value="Asia/Karachi (PKT UTC+5)">Asia/Karachi (PKT UTC+5)</option>
+                    <option value="Asia/Riyadh (UTC+3)">Asia/Riyadh (UTC+3)</option>
+                    <option value="Europe/London (UTC+0)">Europe/London (UTC+0)</option>
+                    <option value="America/New_York (UTC-5)">America/New_York (UTC-5)</option>
+                  </Select>
+                </FieldWrapper>
+
+                <FieldWrapper label="Notes (Optional)" htmlFor="w-notes">
+                  <Textarea
+                    id="w-notes"
+                    rows={2}
+                    value={waitNotes}
+                    onChange={(e) => setWaitNotes(e.target.value)}
+                    placeholder="Any prior Mutoon background or preferred recital window..."
+                  />
+                </FieldWrapper>
+
+                <div className="flex justify-end">
+                  <Button type="submit" size="lg">
+                    Notify Me When Registration Opens
+                  </Button>
+                </div>
+              </form>
+            )}
+          </>
+        ) : (
+          /* STATE A: REGISTRATION OPEN FOR ACTIVE ENROLLING BATCH(ES) */
+          <>
+            <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-5 flex items-center justify-center">
+                  <div className="relative w-full max-w-[340px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
+                    <Image
+                      src="/assets/aistudio/image_924a072e.png"
+                      alt={`Official Sabeelun Najaah registration banner for ${activeBatch.name}`}
+                      fill
+                      priority
+                      referrerPolicy="no-referrer"
+                      className="object-contain"
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 p-6 sm:p-8 space-y-5">
+                  <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
+                    <p className="text-xs font-medium text-[#1E6B4B]">
+                      Registration Open ·{' '}
+                      {activeAudience === 'sisters_only'
+                        ? 'Sisters Only'
+                        : activeAudience === 'brothers_only'
+                        ? 'Brothers Only'
+                        : 'Open Cohort'}{' '}
+                      {activeBatch.registrationDeadline
+                        ? `· Deadline ${activeBatch.registrationDeadline}`
+                        : ''}
+                    </p>
+                    <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35] tracking-tight">
+                      {activeBatch.name}
+                    </h1>
+                    <p className="text-sm text-[#525D56] leading-relaxed">
+                      {activeBatch.summary}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
+                      <p className="font-semibold text-[#173D35]">Program Supervision</p>
+                      <p className="text-[#202923] font-medium">
+                        {activeBatch.supervisors ??
+                          'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah'}
+                      </p>
+                      <p className="text-[#737B75]">
+                        Cohort Start: {activeBatch.startDate} · {activeBatch.code}
+                      </p>
+                    </div>
+                    <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
+                      <p className="font-semibold text-[#173D35]">Explanations &amp; Lessons</p>
+                      <p className="text-[#202923] font-medium">
+                        Recorded lectures of Shaykh Sa&apos;eed Hassan
+                      </p>
+                      <p className="text-[#737B75]">
+                        With question opportunities &amp; written Sharh of Shaykh Salih Al-Fawzan
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-2">
+                      <p className="font-semibold text-[#202923] inline-flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
+                        <span>Texts You&apos;ll Cover</span>
+                      </p>
+                      <ul className="space-y-1 text-[#525D56]">
+                        {textsCovered.map((text) => (
+                          <li key={text}>{text}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="font-semibold text-[#202923] inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
+                        <span>Weekly Live Recitals</span>
+                      </p>
+                      <ul className="space-y-1 text-[#525D56]">
+                        {recitalOptions.map((grp) => (
+                          <li key={grp.value}>
+                            <strong className="text-[#202923]">{grp.label}:</strong> {grp.schedule}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[11px] text-[#737B75] pt-1">
+                        Exams at the end of each module · Certificate upon completion.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {submittedApp ? (
+              <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-8 space-y-6">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2
+                    className="w-6 h-6 text-[#1E6B4B] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-semibold text-[#202923]">
+                      Application Submitted, Alhamdulillah
+                    </h2>
+                    <p className="text-sm text-[#525D56]">
+                      Your {activeBatch.code} registration has been recorded for{' '}
+                      <span className="font-medium text-[#202923]">
+                        {submittedApp.fullName}
+                      </span>
+                      . Because SABEEL replaces WhatsApp groups with a private portal, no salam
+                      voice note is needed to confirm your application.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <p className="text-xs text-[#737B75]">Application Reference Code</p>
+                    <p className="font-mono-tabular text-lg font-semibold text-[#173D35] mt-0.5">
+                      {submittedApp.referenceCode}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#737B75]">Chosen Recital Group</p>
+                    <p className="font-medium text-[#202923] mt-0.5">
+                      {selectedGroupMeta
+                        ? `${selectedGroupMeta.label} — ${selectedGroupMeta.schedule}`
+                        : 'Group 1'}
+                    </p>
+                    <p className="text-xs text-[#737B75] mt-0.5">
+                      Please take note of your chosen group number.
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#737B75]">Cohort Applied For</p>
+                    <p className="font-medium text-[#202923] mt-0.5">
+                      {submittedApp.assignedBatchName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href={`/status?ref=${encodeURIComponent(submittedApp.referenceCode)}`}
+                    className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
+                  >
+                    Track Application Status
+                  </Link>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSubmittedApp(null);
+                      setEmail('');
+                      setFullName('');
+                      setAge('');
+                      setPhone('');
+                      setCountry('');
+                      setNationality('');
+                      setPriorMutoonExperience('');
+                      setMotivation('');
+                      setAgreedExpectations(false);
+                      setAgreedPrivacyCovenant(false);
+                    }}
+                  >
+                    Submit Another Application
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmit}
+                noValidate
+                className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-6"
+              >
+                <div className="border-b border-[#E7E9E3] pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-xl font-semibold text-[#173D35]">
+                      {activeBatch.code} Registration Form
+                    </h2>
+                    <p className="text-xs text-[#737B75] mt-1">
+                      Applying for {activeBatch.name}. Fields marked with * are required.
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono-tabular text-[#173D35] bg-[#FAF8F2] border border-[#E7E9E3] rounded-md px-2.5 py-1 self-start">
+                    {activeBatch.level}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <FieldWrapper
+                    label="Email Address"
+                    htmlFor="reg-email"
+                    required
+                    error={errors.email}
+                  >
+                    <Input
+                      id="reg-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.com"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Full Name"
+                    htmlFor="reg-name"
+                    required
+                    error={errors.fullName}
+                  >
+                    <Input
+                      id="reg-name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your full name"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper label="Age" htmlFor="reg-age" required error={errors.age}>
+                    <Input
+                      id="reg-age"
+                      type="number"
+                      min={10}
+                      max={99}
+                      value={age}
+                      onChange={(e) => setAge(e.target.value)}
+                      placeholder="e.g. 23"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Phone Number (including country code)"
+                    htmlFor="reg-phone"
+                    required
+                    error={errors.phone}
+                  >
+                    <Input
+                      id="reg-phone"
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+92 300 1234567"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Country of Residence"
+                    htmlFor="reg-country"
+                    required
+                    error={errors.country}
+                  >
+                    <Input
+                      id="reg-country"
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      placeholder="e.g. Pakistan, United Kingdom"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Nationality"
+                    htmlFor="reg-nationality"
+                    required
+                    error={errors.nationality}
+                  >
+                    <Input
+                      id="reg-nationality"
+                      value={nationality}
+                      onChange={(e) => setNationality(e.target.value)}
+                      placeholder="e.g. Pakistani, British"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Local Time Zone"
+                    htmlFor="reg-tz"
+                    hint={`Batch anchor time zone: ${activeBatch.timeZone}`}
+                  >
+                    <Select
+                      id="reg-tz"
+                      value={timeZone}
+                      onChange={(e) => setTimeZone(e.target.value)}
+                    >
+                      <option value="Asia/Karachi (PKT UTC+5)">Asia/Karachi (PKT UTC+5)</option>
+                      <option value="Asia/Riyadh (UTC+3)">Asia/Riyadh (UTC+3)</option>
+                      <option value="Europe/London (UTC+0)">Europe/London (UTC+0)</option>
+                      <option value="America/New_York (UTC-5)">America/New_York (UTC-5)</option>
+                      <option value="America/Toronto (UTC-5)">America/Toronto (UTC-5)</option>
+                      <option value="Asia/Kuala_Lumpur (UTC+8)">Asia/Kuala_Lumpur (UTC+8)</option>
+                    </Select>
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Open Cohort(s) Accepting Registrations"
+                    htmlFor="reg-batch"
+                  >
+                    <Select
+                      id="reg-batch"
+                      value={activeBatch.id}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setPreferredBatchId(nextId);
+                        const nextB = enrollingBatches.find((item) => item.id === nextId);
+                        if (nextB?.audienceRestriction === 'brothers_only') {
+                          setGender('male');
+                        } else if (nextB?.audienceRestriction === 'sisters_only') {
+                          setGender('female');
+                        }
+                        const nextSlot =
+                          nextB?.recitalSlotOptions?.[0]?.value ??
+                          DEFAULT_RECITAL_GROUP_OPTIONS[0].value;
+                        setRecitalGroupPreference(nextSlot);
+                      }}
+                    >
+                      {enrollingBatches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.code} — {b.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </FieldWrapper>
+                </div>
+
+                {/* Gender */}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-[#202923]">
+                    Gender <span className="text-[#B42318]">*</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    {(['female', 'male'] as const).map((g) => (
+                      <label
+                        key={g}
+                        className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
+                          gender === g
+                            ? 'border-[#173D35] bg-[#FAF8F2] text-[#173D35] font-medium'
+                            : 'border-[#D4D8CE] bg-[#FFFFFF] text-[#202923]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="gender"
+                          value={g}
+                          checked={gender === g}
+                          onChange={() => setGender(g)}
+                          className="accent-[#173D35]"
+                        />
+                        <span className="capitalize">{g}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {isGenderMismatch && (
+                    <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        {activeBatch.name} is strictly a{' '}
+                        {activeAudience === 'sisters_only' ? 'Sisters-Only' : 'Brothers-Only'}{' '}
+                        cohort.
+                      </span>
+                    </div>
+                  )}
+                  {errors.gender && !isGenderMismatch && (
+                    <p className="text-xs text-[#B42318] font-medium">{errors.gender}</p>
+                  )}
+                </div>
+
+                {/* Weekly Live Recital Group Selection */}
+                <div className="space-y-2.5">
+                  <div>
+                    <p className="text-sm font-medium text-[#202923]">
+                      Choose Your Group for the Weekly Live Recitals{' '}
+                      <span className="text-[#B42318]">*</span>
+                    </p>
+                    <p className="text-xs text-[#737B75] mt-0.5">
+                      Please remember and take note of the group number you select, In sha&apos;
+                      Allah.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {recitalOptions.map((grp) => (
+                      <label
+                        key={grp.value}
+                        className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors ${
+                          recitalGroupPreference === grp.value
+                            ? 'border-[#173D35] bg-[#FAF8F2]'
+                            : 'border-[#D4D8CE] bg-[#FFFFFF] hover:bg-[#FAF8F2]/60'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="recitalGroup"
+                          value={grp.value}
+                          checked={recitalGroupPreference === grp.value}
+                          onChange={() => setRecitalGroupPreference(grp.value)}
+                          className="mt-1 accent-[#173D35]"
+                        />
+                        <div className="text-xs space-y-0.5">
+                          <p className="font-semibold text-[#173D35]">{grp.label}</p>
+                          <p className="text-[#525D56]">{grp.schedule}</p>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <FieldWrapper label="Arabic Reading Fluency" htmlFor="reg-arabic">
+                    <Select
+                      id="reg-arabic"
+                      value={arabicReadingLevel}
+                      onChange={(e) =>
+                        setArabicReadingLevel(
+                          e.target.value as RegistrationApplication['arabicReadingLevel']
+                        )
+                      }
+                    >
+                      <option value="fluent_with_harakaat">
+                        Fluent reading Arabic text with Harakaat
+                      </option>
+                      <option value="intermediate">Moderate reading pace with Harakaat</option>
+                      <option value="beginner">Developing foundational Arabic reading</option>
+                    </Select>
+                  </FieldWrapper>
+
+                  <FieldWrapper label="Weekly Study Availability" htmlFor="reg-hours">
+                    <Select
+                      id="reg-hours"
+                      value={weeklyCommitmentHours}
+                      onChange={(e) => setWeeklyCommitmentHours(e.target.value)}
+                    >
+                      <option value="4–5 hours / week">4–5 hours / week</option>
+                      <option value="5–7 hours / week">5–7 hours / week</option>
+                      <option value="7+ hours / week">7+ hours / week</option>
+                    </Select>
+                  </FieldWrapper>
+                </div>
+
+                <FieldWrapper
+                  label="Why do you want to memorize?"
+                  htmlFor="reg-motivation"
+                  required
+                  error={errors.motivation}
+                >
+                  <Textarea
+                    id="reg-motivation"
+                    rows={3}
+                    value={motivation}
+                    onChange={(e) => setMotivation(e.target.value)}
+                    placeholder="Share your intention and goals for studying Mutoon..."
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  label="Prior Mutoon or Islamic Study Background (Optional)"
+                  htmlFor="reg-prior"
+                >
+                  <Input
+                    id="reg-prior"
+                    value={priorMutoonExperience}
+                    onChange={(e) => setPriorMutoonExperience(e.target.value)}
+                    placeholder="Any Mutoon or foundational texts studied previously"
+                  />
+                </FieldWrapper>
+
+                {/* Program Expectations Covenant */}
+                <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-5 space-y-3">
+                  <h3 className="text-sm font-semibold text-[#173D35]">
+                    Please Read What Is Expected of You <span className="text-[#B42318]">*</span>
+                  </h3>
+                  <ul className="space-y-1.5 text-xs text-[#525D56] list-disc pl-4 leading-relaxed">
+                    <li>You are expected to memorize the text portion assigned to you.</li>
+                    <li>
+                      Review what you have already memorized and submit Daily Thathbeet audio
+                      recordings in your student portal.
+                    </li>
+                    <li>Submit audio recordings of your New Memorization as scheduled.</li>
+                    <li>
+                      Listen to the lessons of the book you are memorizing (recorded lectures of
+                      Shaykh Sa&apos;eed Hassan &amp; written explanation of Shaykh Salih Al-Fawzan).
+                    </li>
+                    <li>Attend your assigned weekly live recital session.</li>
+                    <li>
+                      Pass the oral and written exams at the end of each module to continue with the
+                      next book.
+                    </li>
+                  </ul>
+                  <label className="flex items-start gap-2.5 text-sm text-[#202923] pt-2 border-t border-[#E7E9E3] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={agreedExpectations}
+                      onChange={(e) => setAgreedExpectations(e.target.checked)}
+                      className="mt-1 w-4 h-4 accent-[#173D35]"
+                    />
+                    <span className="font-medium">Agreed. Will do so, In sha&apos; Allah</span>
+                  </label>
+                  {errors.agreedExpectations && (
+                    <p className="text-xs text-[#B42318] font-medium">
+                      {errors.agreedExpectations}
+                    </p>
+                  )}
+                </div>
+
+                {/* Privacy & Amanah Precautions */}
+                <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#173D35]" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold text-[#173D35]">
+                      Recording Privacy &amp; Amanah Precautions{' '}
+                      <span className="text-[#B42318]">*</span>
+                    </h3>
+                  </div>
+                  <div className="space-y-2 text-xs text-[#525D56] leading-relaxed">
+                    <p>
+                      Because Sabeelun Najaah now operates through SABEEL&apos;s private web
+                      platform instead of public WhatsApp groups,{' '}
+                      <strong className="text-[#202923]">
+                        sending a salam voice message to verify gender is no longer required
+                      </strong>
+                      . Your recitation recordings remain private between you and your assigned
+                      reviewers.
+                    </p>
+                    <p>
+                      To protect everyone&apos;s privacy, make sure you do not play teacher or
+                      student recordings in the presence of men (use earphones if needed), and
+                      never download or share recordings outside this platform. Please uphold this
+                      amanah and remember that Allah is the All-Hearing and All-Seeing.
+                    </p>
+                  </div>
+                  <label className="flex items-start gap-2.5 text-sm text-[#202923] pt-2 border-t border-[#E7E9E3] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={agreedPrivacyCovenant}
+                      onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)}
+                      className="mt-1 w-4 h-4 accent-[#173D35]"
+                    />
+                    <span className="font-medium">I agree</span>
+                  </label>
+                  {errors.agreedPrivacyCovenant && (
+                    <p className="text-xs text-[#B42318] font-medium">
+                      {errors.agreedPrivacyCovenant}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <Button type="submit" size="lg" disabled={isGenderMismatch}>
+                    Submit {activeBatch.code} Registration
+                  </Button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
+      </main>
+
+      <PublicFooter />
+    </div>
+  );
+}

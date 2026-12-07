@@ -1,0 +1,382 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { CalendarDays, CheckCircle2, MessageSquareText, RotateCcw } from 'lucide-react';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import {
+  formatShortDateLabel,
+  getSubmissionDate,
+} from '@/services/api/workspaceService';
+import { AssignmentCategory, AudioSubmission, SubmissionStatus } from '@/types/domain';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
+import { AudioPlayer } from '@/components/shared/AudioPlayer';
+import { Button } from '@/components/ui/Button';
+import { FieldWrapper, Textarea } from '@/components/ui/Input';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { TeacherSubmissionBreakdown } from '@/features/teacher/TeacherSubmissionBreakdown';
+
+export function TeacherSubmissionReviewWorkspace({
+  fixedCategory,
+  mode = 'all',
+  title,
+  subtitle,
+}: {
+  fixedCategory?: AssignmentCategory;
+  mode?: 'all' | 'feedback_followup';
+  title: string;
+  subtitle: string;
+}) {
+  const {
+    activeTeacher,
+    batches,
+    students,
+    assignments,
+    submissions,
+    reviewSubmissionMock,
+  } = useSabeel();
+
+  const assignedBatches = useMemo(
+    () => batches.filter((b) => activeTeacher.assignedBatchIds.includes(b.id)),
+    [batches, activeTeacher.assignedBatchIds]
+  );
+
+  const [batchFilter, setBatchFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | AssignmentCategory>(
+    fixedCategory ?? 'all'
+  );
+  const [dateFilter, setDateFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'needs_review' | 'corrections' | 'accepted'
+  >(mode === 'feedback_followup' ? 'corrections' : 'all');
+
+  const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
+  const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
+
+  const availableDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const sub of submissions) {
+      if (!activeTeacher.assignedBatchIds.includes(sub.batchId)) continue;
+      if (sub.status === 'not_submitted') continue;
+      const dt = getSubmissionDate(sub) ?? sub.assignedDate;
+      if (dt) set.add(dt);
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [submissions, activeTeacher.assignedBatchIds]);
+
+  const filteredSubmissions = useMemo(() => {
+    return submissions
+      .filter((sub) => {
+        if (!activeTeacher.assignedBatchIds.includes(sub.batchId)) return false;
+        if (sub.status === 'not_submitted') return false;
+        if (batchFilter !== 'all' && sub.batchId !== batchFilter) return false;
+        if (categoryFilter !== 'all' && sub.category !== categoryFilter) return false;
+
+        const effectiveDate = getSubmissionDate(sub) ?? sub.assignedDate ?? '';
+        if (dateFilter !== 'all' && effectiveDate !== dateFilter) return false;
+
+        if (statusFilter === 'needs_review') {
+          return sub.status === 'submitted' || sub.status === 'pending_review';
+        }
+        if (statusFilter === 'corrections') {
+          return (
+            sub.status === 'correction_needed' || sub.status === 'resubmission_required'
+          );
+        }
+        if (statusFilter === 'accepted') {
+          return sub.status === 'accepted';
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const da = getSubmissionDate(a) ?? a.assignedDate ?? '';
+        const db = getSubmissionDate(b) ?? b.assignedDate ?? '';
+        if (da !== db) return db.localeCompare(da);
+        return (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '');
+      });
+  }, [
+    submissions,
+    activeTeacher.assignedBatchIds,
+    batchFilter,
+    categoryFilter,
+    dateFilter,
+    statusFilter,
+  ]);
+
+  const groupedByDate = useMemo(() => {
+    const groups: { date: string; items: AudioSubmission[] }[] = [];
+    for (const sub of filteredSubmissions) {
+      const dateKey = getSubmissionDate(sub) ?? sub.assignedDate ?? 'Undated';
+      const existing = groups.find((g) => g.date === dateKey);
+      if (existing) {
+        existing.items.push(sub);
+      } else {
+        groups.push({ date: dateKey, items: [sub] });
+      }
+    }
+    return groups;
+  }, [filteredSubmissions]);
+
+  const handleAction = (
+    submissionId: string,
+    status: Extract<
+      SubmissionStatus,
+      'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
+    >,
+    defaultNote: string
+  ) => {
+    const note = (draftFeedback[submissionId] ?? '').trim() || defaultNote;
+    reviewSubmissionMock({ submissionId, status, feedback: note });
+    setSavedNoticeId(submissionId);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs text-[#737B75]">
+              Audio Assessment · Organized by Submission Date · {assignedBatches.length} Assigned Batches
+            </p>
+            <h1 className="font-display text-2xl font-semibold text-[#173D35]">{title}</h1>
+            <p className="text-sm text-[#525D56]">{subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter submissions by date"
+              className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs font-medium text-[#202923]"
+            >
+              <option value="all">All Submission Dates</option>
+              {availableDates.map((dt) => (
+                <option key={dt} value={dt}>
+                  {formatShortDateLabel(dt)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={batchFilter}
+              onChange={(e) => setBatchFilter(e.target.value)}
+              aria-label="Filter by assigned batch"
+              className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs text-[#202923]"
+            >
+              <option value="all">All Assigned Batches</option>
+              {assignedBatches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} · {b.level}
+                </option>
+              ))}
+            </select>
+
+            {!fixedCategory && (
+              <select
+                value={categoryFilter}
+                onChange={(e) =>
+                  setCategoryFilter(e.target.value as 'all' | AssignmentCategory)
+                }
+                aria-label="Filter by assignment category"
+                className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs text-[#202923]"
+              >
+                <option value="all">All Categories</option>
+                <option value="daily_thathbeet">Daily Thathbeet</option>
+                <option value="new_memorization">New Memorization</option>
+                <option value="weekly_thathbeet">Weekly Thathbeet</option>
+              </select>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EFECE0] rounded-lg border border-[#E7E9E3] w-fit">
+          {(
+            [
+              { id: 'all', label: 'All Submissions' },
+              { id: 'needs_review', label: 'Awaiting Review' },
+              { id: 'corrections', label: 'Correction / Resubmit' },
+              { id: 'accepted', label: 'Accepted' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                statusFilter === tab.id
+                  ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]'
+                  : 'text-[#525D56] hover:text-[#202923]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <TeacherSubmissionBreakdown
+        fixedCategory={fixedCategory}
+        controlledBatchId={batchFilter}
+        controlledDate={dateFilter !== 'all' ? dateFilter : undefined}
+        compact
+      />
+
+      {filteredSubmissions.length === 0 ? (
+        <EmptyState
+          title="No audio submissions match the active filters"
+          description="Adjust date, batch, category, or review status filters above to inspect other submissions."
+        />
+      ) : (
+        <div className="space-y-6">
+          {groupedByDate.map((group) => (
+            <section key={group.date} className="space-y-4">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#173D35]">
+                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {group.date === 'Undated'
+                      ? 'Undated Recordings'
+                      : `${formatShortDateLabel(group.date)} · ${group.date}`}
+                  </span>
+                </div>
+                <span className="text-xs font-mono-tabular text-[#525D56]">
+                  {group.items.length} submission{group.items.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {group.items.map((sub) => {
+                  const student = students.find((st) => st.id === sub.studentId);
+                  const batch = batches.find((b) => b.id === sub.batchId);
+                  const assignment = assignments.find((a) => a.id === sub.assignmentId);
+                  const feedbackValue = draftFeedback[sub.id] ?? sub.teacherFeedback ?? '';
+
+                  return (
+                    <Card key={sub.id}>
+                      <CardHeader
+                        title={`${student?.fullName ?? 'Student'} — ${sub.portionLabel}`}
+                        subtitle={`${batch?.code ?? ''} · ${sub.mutoonTitle} · ${
+                          sub.category === 'daily_thathbeet'
+                            ? 'Daily Thathbeet'
+                            : sub.category === 'new_memorization'
+                            ? 'New Memorization (Once in Week)'
+                            : 'Weekly Thathbeet (Once in Week)'
+                        } · Submitted ${sub.submittedAt ?? group.date} · Attempt ${sub.attemptNumber}`}
+                        action={<StatusBadge status={sub.status} />}
+                      />
+
+                      <div className="mt-5 space-y-4">
+                        {assignment?.arabicExcerpt && (
+                          <ArabicTextBlock
+                            title="Assigned Reference Text"
+                            sourceLabel={assignment.portionLabel}
+                            text={assignment.arabicExcerpt}
+                            size="sm"
+                          />
+                        )}
+
+                        <AudioPlayer
+                          title={`${student?.fullName ?? 'Student'} Audio Recording`}
+                          subtitle={`Submitted ${sub.submittedAt ?? 'Draft'} · Source: ${
+                            sub.recordingSource === 'audio_upload' ? 'Audio Upload' : 'Browser Mic'
+                          }`}
+                          durationSeconds={sub.durationSeconds || 90}
+                          srcUrl={sub.audioUrl}
+                        />
+
+                        <FieldWrapper
+                          label="Teacher Feedback & Correction Notes"
+                          htmlFor={`review-fb-${sub.id}`}
+                          hint="Feedback is immediately visible to the student in their dashboard and submission history."
+                        >
+                          <Textarea
+                            id={`review-fb-${sub.id}`}
+                            rows={2}
+                            value={feedbackValue}
+                            onChange={(e) => {
+                              setSavedNoticeId(null);
+                              setDraftFeedback((prev) => ({ ...prev, [sub.id]: e.target.value }));
+                            }}
+                            placeholder="Specify line accuracy, harakaat corrections, or fluency feedback..."
+                          />
+                        </FieldWrapper>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <Button
+                            size="sm"
+                            onClick={() =>
+                              handleAction(
+                                sub.id,
+                                'accepted',
+                                'Recitation accurate and fluent. Accepted.'
+                              )
+                            }
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Accept</span>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleAction(
+                                sub.id,
+                                'correction_needed',
+                                'Review highlighted vowel markings and submit an updated recording.'
+                              )
+                            }
+                          >
+                            <MessageSquareText className="w-3.5 h-3.5" />
+                            <span>Request Correction</span>
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() =>
+                              handleAction(
+                                sub.id,
+                                'resubmission_required',
+                                'Full portion resubmission required due to incomplete recitation.'
+                              )
+                            }
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Require Resubmission</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              handleAction(
+                                sub.id,
+                                'pending_review',
+                                'Marked in review by teacher.'
+                              )
+                            }
+                          >
+                            <span>Mark Pending Review</span>
+                          </Button>
+                        </div>
+
+                        {savedNoticeId === sub.id && (
+                          <div className="flex items-center gap-2 text-xs font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg px-3.5 py-2">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              Review saved and student notification dispatched. Switch to Student role to
+                              verify live update.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

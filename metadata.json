@@ -1,0 +1,6 @@
+{
+  "name": "SABEEL — Sabeelun Najaah",
+  "description": "Official digital learning, memorization, and revision platform for the Sabeelun Najaah Mutoon Talibul Ilm educational program.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,284 @@
+'use client';
+
+import React, { useState } from 'react';
+import { AlertCircle, CheckCircle2, Edit3, GraduationCap, Plus } from 'lucide-react';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { TeacherProfile } from '@/types/domain';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { FieldWrapper, Input } from '@/components/ui/Input';
+
+export default function AdminTeachersPage() {
+  const { teachers, batches, createTeacherMock, updateTeacherBatchesMock } = useSabeel();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [assignTeacher, setAssignTeacher] = useState<TeacherProfile | null>(null);
+
+  const [fullName, setFullName] = useState('');
+  const [title, setTitle] = useState('Mutoon Instructor & Reviewer');
+  const [email, setEmail] = useState('');
+  const [timeZone, setTimeZone] = useState('Asia/Riyadh (UTC+3)');
+  const [disciplines, setDisciplines] = useState('Aqeedah, Hadith');
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const openAddModal = () => {
+    setFullName('');
+    setTitle('Mutoon Instructor & Reviewer');
+    setEmail('');
+    setTimeZone('Asia/Riyadh (UTC+3)');
+    setDisciplines('Aqeedah, Hadith');
+    setSelectedBatchIds([]);
+    setFormError(null);
+    setAddOpen(true);
+  };
+
+  const openAssignModal = (teacher: TeacherProfile) => {
+    setAssignTeacher(teacher);
+    setSelectedBatchIds(teacher.assignedBatchIds);
+  };
+
+  const toggleBatch = (id: string) => {
+    setSelectedBatchIds((prev) =>
+      prev.includes(id) ? prev.filter((b) => b !== id) : [...prev, id]
+    );
+  };
+
+  const handleCreateTeacher = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim() || !email.trim()) {
+      setFormError('Please provide teacher full name and email.');
+      return;
+    }
+    createTeacherMock({
+      fullName: fullName.trim(),
+      title: title.trim() || 'Mutoon Instructor',
+      email: email.trim(),
+      assignedBatchIds: selectedBatchIds,
+      timeZone: timeZone.trim(),
+      focusDisciplines: disciplines
+        .split(',')
+        .map((d) => d.trim())
+        .filter(Boolean),
+    });
+    setNotice(`Added instructor ${fullName.trim()} to faculty roster.`);
+    setAddOpen(false);
+  };
+
+  const handleSaveBatchAssignment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignTeacher) return;
+    updateTeacherBatchesMock(assignTeacher.id, selectedBatchIds);
+    setNotice(`Updated batch assignments for ${assignTeacher.fullName}.`);
+    setAssignTeacher(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">
+            Supervision &amp; Faculty · {teachers.length} Instructors
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Teacher &amp; Supervisor Management
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Onboard teachers and assign lead supervision or audio review duties across cohorts.
+          </p>
+        </div>
+
+        <Button onClick={openAddModal}>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Add Teacher</span>
+        </Button>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {teachers.map((teacher) => {
+          const assigned = batches.filter((b) => teacher.assignedBatchIds.includes(b.id));
+          return (
+            <Card key={teacher.id}>
+              <CardHeader
+                title={teacher.fullName}
+                subtitle={`${teacher.title} · ${teacher.timeZone}`}
+                action={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openAssignModal(teacher)}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Assign Batches</span>
+                  </Button>
+                }
+              />
+              <div className="mt-4 space-y-3 text-sm">
+                <p className="text-xs text-[#737B75]">
+                  Email: <span className="text-[#202923]">{teacher.email}</span> · Focus:{' '}
+                  <span className="text-[#202923]">{teacher.focusDisciplines.join(', ')}</span>
+                </p>
+
+                <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1.5">
+                  <p className="text-xs font-medium text-[#737B75]">
+                    Assigned Batches ({assigned.length})
+                  </p>
+                  {assigned.length === 0 ? (
+                    <p className="text-xs text-[#737B75]">No cohorts assigned yet.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {assigned.map((b) => (
+                        <p key={b.id} className="text-xs font-medium text-[#173D35]">
+                          {b.code} — {b.name}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add Teacher / Reviewer"
+        description="Register a new instructor or supervisor and assign their initial batches."
+      >
+        <form onSubmit={handleCreateTeacher} className="space-y-4">
+          {formError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Full Name" htmlFor="t-name" required>
+              <Input
+                id="t-name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g., Ustadha Umm Ibrahim"
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Role / Title" htmlFor="t-title">
+              <Input
+                id="t-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Email" htmlFor="t-email" required>
+              <Input
+                id="t-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="instructor@sabeel.edu"
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Time Zone" htmlFor="t-tz">
+              <Input
+                id="t-tz"
+                value={timeZone}
+                onChange={(e) => setTimeZone(e.target.value)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Focus Disciplines" htmlFor="t-disc">
+            <Input
+              id="t-disc"
+              value={disciplines}
+              onChange={(e) => setDisciplines(e.target.value)}
+            />
+          </FieldWrapper>
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-[#202923]">Assign Batches</p>
+            <div className="space-y-2 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
+              {batches.map((b) => (
+                <label
+                  key={b.id}
+                  className="flex items-center gap-2 text-xs text-[#202923] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedBatchIds.includes(b.id)}
+                    onChange={() => toggleBatch(b.id)}
+                    className="accent-[#173D35]"
+                  />
+                  <span>
+                    {b.code} — {b.name}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Save Teacher</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(assignTeacher)}
+        onClose={() => setAssignTeacher(null)}
+        title={`Assign Batches — ${assignTeacher?.fullName ?? ''}`}
+        description="Select which cohorts this teacher supervises or reviews."
+      >
+        <form onSubmit={handleSaveBatchAssignment} className="space-y-4">
+          <div className="space-y-2 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4">
+            {batches.map((b) => (
+              <label
+                key={b.id}
+                className="flex items-center gap-2.5 text-sm text-[#202923] cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedBatchIds.includes(b.id)}
+                  onChange={() => toggleBatch(b.id)}
+                  className="accent-[#173D35]"
+                />
+                <span>
+                  {b.code} — {b.name}
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setAssignTeacher(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Save Assignments
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

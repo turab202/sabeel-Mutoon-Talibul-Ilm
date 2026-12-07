@@ -1,0 +1,526 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  DoorClosed,
+  DoorOpen,
+  Edit3,
+  Layers,
+  Plus,
+} from 'lucide-react';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { Batch } from '@/types/domain';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Modal } from '@/components/ui/Modal';
+import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+
+export default function AdminBatchesPage() {
+  const {
+    batches,
+    enrollingBatches,
+    mutoon,
+    teachers,
+    createBatchMock,
+    updateBatchMock,
+    setBatchStatusMock,
+  } = useSabeel();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
+
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [arabicName, setArabicName] = useState('');
+  const [level, setLevel] = useState<Batch['level']>('Foundational');
+  const [status, setStatus] = useState<Batch['status']>('enrolling');
+  const [startDate, setStartDate] = useState('2027-01-10');
+  const [timeZone, setTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
+  const [leadTeacherId, setLeadTeacherId] = useState(teachers[0]?.id ?? '');
+  const [currentMutoonId, setCurrentMutoonId] = useState(mutoon[0]?.id ?? '');
+  const [completedMutoonIds, setCompletedMutoonIds] = useState<string[]>([]);
+  const [weeklyEnabled, setWeeklyEnabled] = useState(false);
+  const [weeklyNote, setWeeklyNote] = useState('');
+  const [studyDays, setStudyDays] = useState('Sunday, Monday, Tuesday, Wednesday, Thursday');
+  const [summary, setSummary] = useState('');
+  const [audienceRestriction, setAudienceRestriction] =
+    useState<NonNullable<Batch['audienceRestriction']>>('sisters_only');
+  const [registrationDeadline, setRegistrationDeadline] = useState('');
+  const [supervisors, setSupervisors] = useState(
+    'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah'
+  );
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const openCreateModal = () => {
+    const nextNum = batches.length + 5;
+    setEditingBatch(null);
+    setCode(`SN-B0${nextNum}`);
+    setName(`Mutoon Talib Al-'Ilm Level 1 — Batch ${nextNum} (Sisters Only)`);
+    setArabicName('');
+    setLevel('Foundational');
+    setStatus('enrolling');
+    setStartDate('2027-02-01');
+    setTimeZone('Asia/Karachi (PKT UTC+5)');
+    setLeadTeacherId(teachers[0]?.id ?? '');
+    setCurrentMutoonId('matn-nawaaqid-islam');
+    setCompletedMutoonIds([]);
+    setWeeklyEnabled(false);
+    setWeeklyNote('');
+    setStudyDays('Sunday, Monday, Tuesday, Wednesday, Thursday');
+    setSummary(
+      'Level 1 cohort with recorded lectures of Shaykh Sa’eed Hassan and written commentary of Shaykh Salih Al-Fawzan.'
+    );
+    setAudienceRestriction('sisters_only');
+    setRegistrationDeadline('2027-01-25');
+    setSupervisors('Ustadha Umm Hudhayfah & Ustadha Umm Abdullah (Daa’iyaat in Madinah)');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (batch: Batch) => {
+    setEditingBatch(batch);
+    setCode(batch.code);
+    setName(batch.name);
+    setArabicName(batch.arabicName);
+    setLevel(batch.level);
+    setStatus(batch.status);
+    setStartDate(batch.startDate);
+    setTimeZone(batch.timeZone);
+    setLeadTeacherId(batch.leadTeacherId);
+    setCurrentMutoonId(batch.currentMutoonId);
+    setCompletedMutoonIds(batch.completedMutoonIds);
+    setWeeklyEnabled(batch.weeklyThathbeetEnabled);
+    setWeeklyNote(batch.weeklyThathbeetNote ?? '');
+    setStudyDays(batch.studyDays.join(', '));
+    setSummary(batch.summary);
+    setAudienceRestriction(batch.audienceRestriction ?? 'sisters_only');
+    setRegistrationDeadline(batch.registrationDeadline ?? '');
+    setSupervisors(batch.supervisors ?? '');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const toggleCompletedMatn = (matnId: string) => {
+    setCompletedMutoonIds((prev) => {
+      const next = prev.includes(matnId) ? prev.filter((id) => id !== matnId) : [...prev, matnId];
+      if (next.length === 0) {
+        setWeeklyEnabled(false);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleRegistrationWindow = (batch: Batch) => {
+    if (batch.status === 'enrolling') {
+      setBatchStatusMock(batch.id, 'active');
+      setNotice(
+        `Closed public registration for ${batch.code} and moved cohort to Active classes.`
+      );
+    } else {
+      setBatchStatusMock(batch.id, 'enrolling');
+      setNotice(`Opened public registration window for ${batch.code} (${batch.name}).`);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || (!editingBatch && !code.trim())) {
+      setFormError('Please provide the batch code and name.');
+      return;
+    }
+
+    const effectiveWeekly = weeklyEnabled && completedMutoonIds.length > 0;
+
+    if (editingBatch) {
+      updateBatchMock({
+        batchId: editingBatch.id,
+        name: name.trim(),
+        level,
+        status,
+        timeZone: timeZone.trim(),
+        leadTeacherId,
+        currentMutoonId,
+        completedMutoonIds,
+        weeklyThathbeetEnabled: effectiveWeekly,
+        weeklyThathbeetNote: weeklyNote.trim() || undefined,
+        audienceRestriction,
+        registrationDeadline: registrationDeadline.trim() || undefined,
+        supervisors: supervisors.trim() || undefined,
+      });
+      setNotice(`Updated configuration for ${editingBatch.code} (${name.trim()}).`);
+    } else {
+      createBatchMock({
+        code: code.trim(),
+        name: name.trim(),
+        arabicName: arabicName.trim() || name.trim(),
+        level,
+        startDate,
+        timeZone: timeZone.trim(),
+        status,
+        leadTeacherId,
+        currentMutoonId,
+        completedMutoonIds,
+        weeklyThathbeetEnabled: effectiveWeekly,
+        weeklyThathbeetNote: weeklyNote.trim() || undefined,
+        studyDays: studyDays
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        summary: summary.trim() || 'Independent Mutoon Talibul Ilm cohort.',
+        audienceRestriction,
+        registrationDeadline: registrationDeadline.trim() || undefined,
+        supervisors: supervisors.trim() || undefined,
+      });
+      setNotice(`Created new cohort ${code.trim()} — ${name.trim()}.`);
+    }
+    setModalOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">
+            Cohort Architecture · {batches.length} Configured Batches ·{' '}
+            {enrollingBatches.length > 0
+              ? `${enrollingBatches.map((b) => b.code).join(', ')} Currently Open for Registration`
+              : 'Public Registration Closed'}
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Batch Creation &amp; Curriculum Management
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Open or close registration windows per batch, launch new intakes (e.g. Batch 9), and
+            configure each batch&apos;s independent Mutoon, time zone, and Weekly Thathbeet.
+          </p>
+        </div>
+
+        <Button onClick={openCreateModal}>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Create Batch / Open New Intake</span>
+        </Button>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {batches.map((batch) => {
+          const teacher = teachers.find((t) => t.id === batch.leadTeacherId);
+          const currentMatn = mutoon.find((m) => m.id === batch.currentMutoonId);
+          const completedNames = batch.completedMutoonIds
+            .map((id) => mutoon.find((m) => m.id === id)?.title)
+            .filter(Boolean);
+
+          return (
+            <Card key={batch.id}>
+              <CardHeader
+                title={`${batch.code} — ${batch.name}`}
+                subtitle={`${batch.level} · Start: ${batch.startDate} · ${batch.timeZone}`}
+                action={<StatusBadge status={batch.status} />}
+              />
+
+              <div className="mt-4 space-y-4">
+                <p className="text-sm text-[#525D56]">{batch.summary}</p>
+
+                <div className="grid grid-cols-2 gap-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 text-xs">
+                  <div>
+                    <p className="text-[#737B75]">Current Active Matn</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {currentMatn?.title ?? '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Lead Teacher</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {teacher?.fullName ?? 'Unassigned'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Enrolled Students</p>
+                    <p className="font-mono-tabular font-semibold text-[#173D35] mt-0.5">
+                      {batch.studentCount}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Weekly Thathbeet</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {batch.weeklyThathbeetEnabled && batch.completedMutoonIds.length > 0
+                        ? 'Enabled'
+                        : 'Inactive (First Matn)'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1 text-xs">
+                  <p className="font-medium text-[#737B75]">
+                    Completed Mutoon ({completedNames.length}):
+                  </p>
+                  <p className="text-[#202923]">
+                    {completedNames.length > 0
+                      ? completedNames.join(', ')
+                      : 'None completed yet — Weekly Thathbeet automatically withheld.'}
+                  </p>
+                  {batch.registrationDeadline && batch.status === 'enrolling' && (
+                    <p className="text-[#1E6B4B] font-medium pt-0.5">
+                      Registration open until {batch.registrationDeadline}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-[#E7E9E3] flex flex-wrap items-center justify-between gap-2">
+                  {batch.status !== 'completed' && (
+                    <Button
+                      variant={batch.status === 'enrolling' ? 'secondary' : 'outline'}
+                      size="sm"
+                      onClick={() => handleToggleRegistrationWindow(batch)}
+                    >
+                      {batch.status === 'enrolling' ? (
+                        <>
+                          <DoorClosed className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Close Registration</span>
+                        </>
+                      ) : (
+                        <>
+                          <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Open Registration</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => openEditModal(batch)}>
+                    <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Edit Configuration</span>
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingBatch ? `Edit Batch ${editingBatch.code}` : 'Create New Batch / Intake'}
+        description="Configure enrollment window, audience restriction, curriculum, and conditional Weekly Thathbeet."
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Batch Code" htmlFor="b-code" required>
+              <Input
+                id="b-code"
+                value={code}
+                disabled={Boolean(editingBatch)}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="SN-B09"
+              />
+            </FieldWrapper>
+
+            <FieldWrapper label="Enrollment & Cohort Status" htmlFor="b-status" required>
+              <Select
+                id="b-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as Batch['status'])}
+              >
+                <option value="enrolling">Enrolling (Public Registration Open)</option>
+                <option value="active">Active (Registration Closed / Studying)</option>
+                <option value="completed">Completed</option>
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Batch Name" htmlFor="b-name" required>
+            <Input
+              id="b-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Mutoon Talib Al-'Ilm Level 1 — Batch 9 (Sisters Only)"
+            />
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FieldWrapper label="Audience Rule" htmlFor="b-aud">
+              <Select
+                id="b-aud"
+                value={audienceRestriction}
+                onChange={(e) =>
+                  setAudienceRestriction(
+                    e.target.value as NonNullable<Batch['audienceRestriction']>
+                  )
+                }
+              >
+                <option value="sisters_only">Sisters Only</option>
+                <option value="brothers_only">Brothers Only</option>
+                <option value="open">Open Cohort</option>
+              </Select>
+            </FieldWrapper>
+
+            <FieldWrapper label="Registration Deadline" htmlFor="b-dl">
+              <Input
+                id="b-dl"
+                type="date"
+                value={registrationDeadline}
+                onChange={(e) => setRegistrationDeadline(e.target.value)}
+              />
+            </FieldWrapper>
+
+            <FieldWrapper label="Level" htmlFor="b-level" required>
+              <Select
+                id="b-level"
+                value={level}
+                onChange={(e) => setLevel(e.target.value as Batch['level'])}
+              >
+                <option value="Foundational">Foundational</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Supervisors" htmlFor="b-sup">
+            <Input
+              id="b-sup"
+              value={supervisors}
+              onChange={(e) => setSupervisors(e.target.value)}
+              placeholder="e.g., Ustadha Umm Hudhayfah & Ustadha Umm Abdullah"
+            />
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Cohort Time Zone" htmlFor="b-tz" required>
+              <Input
+                id="b-tz"
+                value={timeZone}
+                onChange={(e) => setTimeZone(e.target.value)}
+                placeholder="Asia/Karachi (PKT UTC+5)"
+              />
+            </FieldWrapper>
+
+            <FieldWrapper label="Lead Teacher" htmlFor="b-teacher" required>
+              <Select
+                id="b-teacher"
+                value={leadTeacherId}
+                onChange={(e) => setLeadTeacherId(e.target.value)}
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName}
+                  </option>
+                ))}
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Current Active Matn" htmlFor="b-cur-matn" required>
+            <Select
+              id="b-cur-matn"
+              value={currentMutoonId}
+              onChange={(e) => setCurrentMutoonId(e.target.value)}
+            >
+              {mutoon.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title}
+                </option>
+              ))}
+            </Select>
+          </FieldWrapper>
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-[#202923]">Completed Mutoon History</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
+              {mutoon.map((m) => (
+                <label
+                  key={m.id}
+                  className="flex items-center gap-2 text-xs text-[#202923] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={completedMutoonIds.includes(m.id)}
+                    onChange={() => toggleCompletedMatn(m.id)}
+                    className="accent-[#173D35]"
+                  />
+                  <span>{m.title}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-2">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-[#202923] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={weeklyEnabled && completedMutoonIds.length > 0}
+                disabled={completedMutoonIds.length === 0}
+                onChange={(e) => setWeeklyEnabled(e.target.checked)}
+                className="accent-[#173D35]"
+              />
+              <span>Enable Weekly Thathbeet (Completed Mutoon Revision)</span>
+            </label>
+            <p className="text-xs text-[#737B75]">
+              {completedMutoonIds.length === 0
+                ? 'Requires at least one completed Mutoon text above before Weekly Thathbeet can be activated.'
+                : 'Weekly Thathbeet will appear in student schedules, submissions, and batch scoring.'}
+            </p>
+          </div>
+
+          {!editingBatch && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FieldWrapper label="Start Date" htmlFor="b-start" required>
+                  <Input
+                    id="b-start"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </FieldWrapper>
+                <FieldWrapper label="Study Days" htmlFor="b-days">
+                  <Input
+                    id="b-days"
+                    value={studyDays}
+                    onChange={(e) => setStudyDays(e.target.value)}
+                  />
+                </FieldWrapper>
+              </div>
+              <FieldWrapper label="Batch Summary" htmlFor="b-sum">
+                <Textarea
+                  id="b-sum"
+                  rows={2}
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Describe the cohort focus and supervision..."
+                />
+              </FieldWrapper>
+            </>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{editingBatch ? 'Save Batch Configuration' : 'Create Batch'}</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

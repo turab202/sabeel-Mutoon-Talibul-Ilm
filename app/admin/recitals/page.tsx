@@ -1,0 +1,493 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  AlertCircle,
+  CalendarPlus,
+  CheckCircle2,
+  ExternalLink,
+  Plus,
+  Users,
+  Video,
+} from 'lucide-react';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Modal } from '@/components/ui/Modal';
+import { FieldWrapper, Input, Select } from '@/components/ui/Input';
+
+export default function AdminRecitalsPage() {
+  const {
+    batches,
+    teachers,
+    students,
+    recitalGroups,
+    recitalSessions,
+    createRecitalGroupMock,
+    createRecitalSessionMock,
+    updateRecitalSessionMock,
+  } = useSabeel();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
+  const [markSession, setMarkSession] = useState<RecitalSession | null>(null);
+
+  // Create Group State
+  const [gBatchId, setGBatchId] = useState(batches[0]?.id ?? 'batch-08');
+  const [gName, setGName] = useState('');
+  const [gTeacherId, setGTeacherId] = useState(teachers[0]?.id ?? '');
+  const [gDay, setGDay] = useState('Sunday');
+  const [gTimeUtc, setGTimeUtc] = useState('16:00 UTC');
+  const [gDisplay, setGDisplay] = useState('Sundays · 9:00 PM PKT');
+  const [gTimeZone, setGTimeZone] = useState('Asia/Karachi (PKT)');
+  const [gZoom, setGZoom] = useState('');
+  const [gError, setGError] = useState<string | null>(null);
+
+  // Create Session State
+  const [sGroupId, setSGroupId] = useState(recitalGroups[0]?.id ?? '');
+  const [sDate, setSDate] = useState('2026-12-13');
+  const [sTimeLabel, setSTimeLabel] = useState('21:00 PKT');
+  const [sRevision, setSRevision] = useState('');
+  const [sZoom, setSZoom] = useState(recitalGroups[0]?.zoomMeetingLink ?? '');
+  const [sInstructions, setSInstructions] = useState(
+    'Join 10 minutes early with microphone tested and Arabic text ready.'
+  );
+  const [sError, setSError] = useState<string | null>(null);
+
+  // Mark Attendance & Recital Marks State
+  const [mStatus, setMStatus] = useState<RecitalParticipationStatus>('attended');
+  const [mMarks, setMMarks] = useState('2.5');
+  const [mNotes, setMNotes] = useState('');
+
+  const handleCreateGroup = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gName.trim() || !gZoom.trim()) {
+      setGError('Please enter a recital group name and valid Zoom link.');
+      return;
+    }
+    createRecitalGroupMock({
+      batchId: gBatchId,
+      name: gName.trim(),
+      teacherId: gTeacherId,
+      dayOfWeek: gDay,
+      timeUtc: gTimeUtc,
+      displaySchedule: gDisplay,
+      timeZone: gTimeZone,
+      zoomMeetingLink: gZoom.trim(),
+    });
+    setNotice(`Created recital group "${gName.trim()}".`);
+    setGName('');
+    setGZoom('');
+    setGroupModalOpen(false);
+  };
+
+  const handleCreateSession = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sDate || !sTimeLabel.trim() || !sRevision.trim() || !sZoom.trim()) {
+      setSError('Please provide date, time label, revision scope, and the Zoom meeting URL.');
+      return;
+    }
+    createRecitalSessionMock({
+      groupId: sGroupId,
+      date: sDate,
+      timeLabel: sTimeLabel.trim(),
+      revisionMaterial: sRevision.trim(),
+      zoomLink: sZoom.trim(),
+      instructions: sInstructions.trim() || undefined,
+      maxRecitalMarks: 2.5,
+    });
+    setNotice(`Scheduled live recital session on ${sDate}.`);
+    setSRevision('');
+    setSessionModalOpen(false);
+  };
+
+  const openMarkModal = (session: RecitalSession) => {
+    setMarkSession(session);
+    setMStatus(session.participationStatus);
+    setMMarks(String(session.recitalMarksAwarded ?? session.maxRecitalMarks ?? 2.5));
+    setMNotes(session.notes ?? '');
+  };
+
+  const handleSaveMark = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!markSession) return;
+    updateRecitalSessionMock({
+      sessionId: markSession.id,
+      participationStatus: mStatus,
+      recitalMarksAwarded: mStatus === 'attended' ? Number(mMarks) || 0 : 0,
+      notes: mNotes.trim() || undefined,
+    });
+    setNotice(`Updated attendance & marks for recital on ${markSession.date}.`);
+    setMarkSession(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">
+            Live Circles &amp; Zoom Rooms · {recitalGroups.length} Recital Groups
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Recital Groups &amp; Live Zoom Schedule
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Create batch recital circles, enter existing Zoom meeting URLs and instructions, and
+            record attendance and session marks.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setGError(null);
+              setGroupModalOpen(true);
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Create Recital Group</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setSError(null);
+              setSGroupId(recitalGroups[0]?.id ?? '');
+              setSZoom(recitalGroups[0]?.zoomMeetingLink ?? '');
+              setSessionModalOpen(true);
+            }}
+          >
+            <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Schedule Session</span>
+          </Button>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {recitalGroups.map((group) => {
+          const batch = batches.find((b) => b.id === group.batchId);
+          const teacher = teachers.find((t) => t.id === group.teacherId);
+          const groupStudents = students.filter((s) => group.studentIds.includes(s.id));
+
+          return (
+            <Card key={group.id}>
+              <CardHeader
+                title={group.name}
+                subtitle={`${batch?.code ?? ''} · ${group.displaySchedule} · ${teacher?.fullName ?? ''}`}
+                action={
+                  <a
+                    href={group.zoomMeetingLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] transition-colors"
+                  >
+                    <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Zoom Room</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                }
+              />
+              <div className="mt-4 flex items-center justify-between text-xs text-[#737B75]">
+                <span>Time Zone: {group.timeZone}</span>
+                <span className="inline-flex items-center gap-1 font-mono-tabular text-[#202923]">
+                  <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                  {groupStudents.length} assigned students
+                </span>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card>
+        <CardHeader
+          title="All Scheduled & Completed Recital Sessions"
+          subtitle="Zoom URLs entered here appear directly on assigned students' recital dashboards"
+        />
+        <div className="mt-4 divide-y divide-[#E7E9E3]">
+          {recitalSessions.map((session) => {
+            const group = recitalGroups.find((g) => g.id === session.groupId);
+            const batch = batches.find((b) => b.id === session.batchId);
+
+            return (
+              <div
+                key={session.id}
+                className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-mono-tabular text-[#737B75]">
+                    {session.date} · {session.timeLabel} · {batch?.code ?? ''}
+                  </p>
+                  <p className="text-sm font-semibold text-[#202923]">
+                    {group?.name ?? 'Recital Circle'}
+                  </p>
+                  <p className="text-sm text-[#525D56]">Scope: {session.revisionMaterial}</p>
+                  {session.instructions && (
+                    <p className="text-xs text-[#737B75]">Instructions: {session.instructions}</p>
+                  )}
+                  {session.recitalMarksAwarded !== undefined && (
+                    <p className="text-xs font-mono-tabular font-medium text-[#173D35]">
+                      Recital Score: {session.recitalMarksAwarded} / {session.maxRecitalMarks ?? 2.5}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <StatusBadge status={session.participationStatus} />
+                  <a
+                    href={session.zoomLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2]"
+                  >
+                    <span>Join Zoom</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                  <Button variant="outline" size="sm" onClick={() => openMarkModal(session)}>
+                    Attendance &amp; Marks
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Modal
+        open={groupModalOpen}
+        onClose={() => setGroupModalOpen(false)}
+        title="Create Recital Group"
+        description="Define a weekly recital circle with its assigned batch, teacher, and permanent Zoom URL."
+      >
+        <form onSubmit={handleCreateGroup} className="space-y-4">
+          {gError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{gError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Batch" htmlFor="rg-batch" required>
+              <Select id="rg-batch" value={gBatchId} onChange={(e) => setGBatchId(e.target.value)}>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </Select>
+            </FieldWrapper>
+
+            <FieldWrapper label="Supervising Teacher" htmlFor="rg-teacher" required>
+              <Select
+                id="rg-teacher"
+                value={gTeacherId}
+                onChange={(e) => setGTeacherId(e.target.value)}
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName}
+                  </option>
+                ))}
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Recital Group Name" htmlFor="rg-name" required>
+            <Input
+              id="rg-name"
+              value={gName}
+              onChange={(e) => setGName(e.target.value)}
+              placeholder="e.g., Batch 08 — Group 2 (Monday 3:00 PM PKT)"
+            />
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FieldWrapper label="Day of Week" htmlFor="rg-day">
+              <Input id="rg-day" value={gDay} onChange={(e) => setGDay(e.target.value)} />
+            </FieldWrapper>
+            <FieldWrapper label="Display Schedule" htmlFor="rg-disp">
+              <Input id="rg-disp" value={gDisplay} onChange={(e) => setGDisplay(e.target.value)} />
+            </FieldWrapper>
+            <FieldWrapper label="Time Zone" htmlFor="rg-tz">
+              <Input id="rg-tz" value={gTimeZone} onChange={(e) => setGTimeZone(e.target.value)} />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Zoom Meeting URL (Existing Room)" htmlFor="rg-zoom" required>
+            <Input
+              id="rg-zoom"
+              type="url"
+              value={gZoom}
+              onChange={(e) => setGZoom(e.target.value)}
+              placeholder="https://zoom.us/j/..."
+            />
+          </FieldWrapper>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setGroupModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Create Recital Group
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={sessionModalOpen}
+        onClose={() => setSessionModalOpen(false)}
+        title="Schedule Recital Session"
+        description="Enter an existing Zoom URL and session instructions for students."
+      >
+        <form onSubmit={handleCreateSession} className="space-y-4">
+          {sError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{sError}</span>
+            </div>
+          )}
+
+          <FieldWrapper label="Recital Group" htmlFor="rs-group" required>
+            <Select
+              id="rs-group"
+              value={sGroupId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSGroupId(nextId);
+                const grp = recitalGroups.find((g) => g.id === nextId);
+                if (grp) setSZoom(grp.zoomMeetingLink);
+              }}
+            >
+              {recitalGroups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </Select>
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Session Date" htmlFor="rs-date" required>
+              <Input
+                id="rs-date"
+                type="date"
+                value={sDate}
+                onChange={(e) => setSDate(e.target.value)}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Time Label" htmlFor="rs-time" required>
+              <Input
+                id="rs-time"
+                value={sTimeLabel}
+                onChange={(e) => setSTimeLabel(e.target.value)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Revision Scope" htmlFor="rs-rev" required>
+            <Input
+              id="rs-rev"
+              value={sRevision}
+              onChange={(e) => setSRevision(e.target.value)}
+              placeholder="e.g., Thalaathatul Usool — Foundations 1–2"
+            />
+          </FieldWrapper>
+
+          <FieldWrapper label="Zoom Meeting Link" htmlFor="rs-zoom" required>
+            <Input
+              id="rs-zoom"
+              type="url"
+              value={sZoom}
+              onChange={(e) => setSZoom(e.target.value)}
+              placeholder="https://zoom.us/j/..."
+            />
+          </FieldWrapper>
+
+          <FieldWrapper label="Student Instructions" htmlFor="rs-inst">
+            <Input
+              id="rs-inst"
+              value={sInstructions}
+              onChange={(e) => setSInstructions(e.target.value)}
+            />
+          </FieldWrapper>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setSessionModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Publish Session
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(markSession)}
+        onClose={() => setMarkSession(null)}
+        title="Record Recital Attendance & Marks"
+        description={markSession ? `${markSession.date} · ${markSession.revisionMaterial}` : undefined}
+      >
+        <form onSubmit={handleSaveMark} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Participation Status" htmlFor="rm-status" required>
+              <Select
+                id="rm-status"
+                value={mStatus}
+                onChange={(e) => setMStatus(e.target.value as RecitalParticipationStatus)}
+              >
+                <option value="scheduled">Scheduled</option>
+                <option value="attended">Attended</option>
+                <option value="excused">Excused</option>
+                <option value="absent">Absent</option>
+              </Select>
+            </FieldWrapper>
+
+            <FieldWrapper label="Session Marks Awarded" htmlFor="rm-marks">
+              <Input
+                id="rm-marks"
+                type="number"
+                step="0.5"
+                min={0}
+                max={markSession?.maxRecitalMarks ?? 5}
+                value={mMarks}
+                onChange={(e) => setMMarks(e.target.value)}
+              />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Session Note" htmlFor="rm-notes">
+            <Input
+              id="rm-notes"
+              value={mNotes}
+              onChange={(e) => setMNotes(e.target.value)}
+              placeholder="Optional attendance or tajwid feedback..."
+            />
+          </FieldWrapper>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setMarkSession(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Save Attendance &amp; Marks
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

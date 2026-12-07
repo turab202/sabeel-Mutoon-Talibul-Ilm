@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Backend foundation: add dependencies (drizzle-orm, @neondatabase/serverless, postgres, bcryptjs, jose, @supabase/supabase-js; dev: drizzle-kit, @types/bcryptjs), expand .env.example with all Section 9.1 variables, create lib/auth.ts, lib/storage.ts, drizzle.config.ts, and add db:generate/db:migrate/db:studio scripts. lib/db.ts is created in FEAT-002 together with the schema it imports (they are inseparable at compile time).",
+  "status": "completed",
+  "steps": [
+    "Edit package.json dependencies: add drizzle-orm, @neondatabase/serverless, postgres, bcryptjs, jose, @supabase/supabase-js (use caret ranges consistent with existing entries, e.g. ^0.44.x for drizzle-orm — run npm install and let it resolve latest stable). Add devDependencies drizzle-kit and @types/bcryptjs. Do NOT add firebase or anything else; do NOT remove @google/genai or any existing package.",
+    "Run npm install; confirm exit 0.",
+    "Edit .env.example keeping GEMINI_API_KEY and APP_URL blocks untouched; add commented placeholder entries (matching the existing comment + quoted-placeholder style) for: JWT_PRIVATE_KEY, JWT_PUBLIC_KEY, SESSION_SECRET, DATABASE_URL, DIRECT_DATABASE_URL, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SUPABASE_ANON_KEY, EMAIL_SMTP_HOST, EMAIL_SMTP_USER, EMAIL_SMTP_PASSWORD, EMAIL_FROM, NEXT_PUBLIC_USE_MOCK_DATA. No real secrets.",
+    "Create lib/auth.ts: jose RS256 helpers reading process.env.JWT_PRIVATE_KEY / JWT_PUBLIC_KEY (PEM) lazily at call time (throw clear error if missing). Export: sign(payload: object): Promise<string> using SignJWT with algorithm RS256, 15 minute expiry, iat now; verify(token: string): Promise<JwtPayload> via jwtVerify (throws on invalid/expired); hashPassword(plain: string): Promise<string> via bcryptjs cost 12; verifyPassword(plain: string, hash: string): Promise<boolean>.",
+    "Create lib/storage.ts: Supabase client from NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY ({ auth: { persistSession: false } }). Export: getPresignedUploadUrl(bucket, path, expiresIn): Promise<{ uploadUrl: string; storageKey: string }> via storage.from(bucket).createSignedUploadUrl(path) (storageKey = path); getSignedUrl(bucket, storageKey, expiresIn): Promise<string> via createSignedUrl; deleteFile(bucket, storageKey): Promise<void> via .remove([storageKey]).",
+    "Create drizzle.config.ts at repo root: import type { Config } from 'drizzle-kit'; export default { schema: './db/schema/index.ts', out: './db/migrations', dialect: 'postgresql', dbCredentials: { url: process.env.DIRECT_DATABASE_URL! } } satisfies Config. NOTE: db/schema/index.ts does not exist yet — either create a placeholder index.ts (empty export) that FEAT-002 fills, or create drizzle.config.ts with the same content in FEAT-002; preferred: create drizzle.config.ts now AND an empty db/schema/index.ts (single line: export {};) so tsc passes.",
+    "Add package.json scripts db:generate: 'drizzle-kit generate', db:migrate: 'drizzle-kit migrate', db:studio: 'drizzle-kit studio', keeping existing scripts (dev, build, start, lint, clean).",
+    "Run npm run build and npx tsc --noEmit; both must exit 0. Record exact outputs in findings."
+  ],
+  "acceptance_criteria": [
+    "npm install exits 0 and `npm ls drizzle-orm drizzle-kit jose bcryptjs @supabase/supabase-js @neondatabase/serverless postgres @types/bcryptjs` shows all nine packages, none missing",
+    ".env.example contains GEMINI_API_KEY, APP_URL, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY, SESSION_SECRET, DATABASE_URL, DIRECT_DATABASE_URL, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SUPABASE_ANON_KEY, EMAIL_SMTP_HOST, EMAIL_SMTP_USER, EMAIL_SMTP_PASSWORD, EMAIL_FROM, NEXT_PUBLIC_USE_MOCK_DATA — each exactly once, all placeholder values",
+    "lib/auth.ts exports sign, verify, hashPassword, verifyPassword and compiles",
+    "lib/storage.ts exports getPresignedUploadUrl, getSignedUrl, deleteFile and compiles",
+    "drizzle.config.ts exists at repo root and type-checks",
+    "package.json contains db:generate, db:migrate, db:studio scripts alongside the original five",
+    "npm run build and npx tsc --noEmit both exit 0"
+  ],
+  "verification": [
+    "npm install — exit 0",
+    "npm ls drizzle-orm drizzle-kit jose bcryptjs @supabase/supabase-js @neondatabase/serverless postgres @types/bcryptjs — all listed, none missing",
+    "npm run build — Next.js production build succeeds with no type errors",
+    "npx tsc --noEmit — no output, exit 0",
+    "git status — no modifications under app/, components/, features/, services/, types/, next.config.ts"
+  ],
+  "blocked_reason": null,
+  "findings": "npm install: exit 0 (first run was slow on this machine, ~30s per tarball; re-run output 'changed 41 packages in 1m'; warnings: @types/bcryptjs@3.0.0 is a deprecated stub — bcryptjs ships its own types; @esbuild-kit/* merged into tsx — both harmless). npm ls: all nine present — drizzle-orm@0.44.7, drizzle-kit@0.31.11, jose@6.2.19, bcryptjs@3.0.3, @supabase/supabase-js@2.120.0, @neondatabase/serverless@0.10.4, postgres@3.4.10, @types/bcryptjs@3.0.0 (+ @google/genai untouched). npm run build: exit 0 — Next.js 15.5.29, 'Compiled successfully in 16.4s', type-check passed, 66/66 static pages generated, no type errors. npx tsc --noEmit: no output, exit 0. Notes for FEAT-002: (1) db/schema/index.ts is a placeholder containing only 'export {};' — replace with 'export *' re-exports when the 14 domain schema files land, and create lib/db.ts then (drizzle-orm/neon-http + @neondatabase/serverless). (2) jose v6 exports JWTPayload (not JwtPayload) — lib/auth.ts uses JWTPayload. (3) Supabase createSignedUploadUrl accepts no expiry (options are { upsert } only) — getPresignedUploadUrl keeps the expiresIn parameter in its signature but ignores it; signed upload URLs are single-use/short-lived by design. (4) drizzle.config.ts at repo root points at ./db/schema/index.ts and ./db/migrations. (5) .env.example has all 15 Section 9.1 vars, each exactly once, placeholder values only; GEMINI_API_KEY and APP_URL blocks untouched. (6) Repo had NO prior commits — this step created the initial commit on main containing the entire project plus the new infra files. (7) No files under app/, components/, features/, services/, types/, next.config.ts, or mock data were modified."
+}

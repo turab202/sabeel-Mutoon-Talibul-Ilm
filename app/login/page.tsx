@@ -1,0 +1,155 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Wrench } from 'lucide-react';
+import { PublicHeader } from '@/components/layouts/PublicHeader';
+import { PublicFooter } from '@/components/layouts/PublicFooter';
+import { Button } from '@/components/ui/Button';
+import { FieldWrapper, Input } from '@/components/ui/Input';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { UserRole } from '@/types/domain';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { setActiveRole, setActiveStudentId } = useSabeel();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.includes('@') || password.length < 4) {
+      setError('Enter a valid email and password, or use the Development Workspace Preview below.');
+      return;
+    }
+    setError(null);
+    if (email.toLowerCase().includes('teacher')) {
+      setActiveRole('teacher');
+      router.push('/teacher');
+    } else if (email.toLowerCase().includes('admin')) {
+      setActiveRole('admin');
+      router.push('/admin');
+    } else {
+      setActiveRole('student');
+      router.push('/student');
+    }
+  };
+
+  const enterPreview = (role: UserRole, studentId?: string) => {
+    setActiveRole(role);
+    if (studentId) setActiveStudentId(studentId);
+    router.push(`/${role}`);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
+      <PublicHeader />
+
+      <main className="flex-1 max-w-md mx-auto w-full px-4 py-12 space-y-6">
+        <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-6">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+              Sign In to SABEEL
+            </h1>
+            <p className="text-sm text-[#737B75]">
+              Access your Sabeelun Najaah student, teacher, or administrator workspace.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <FieldWrapper label="Email Address" htmlFor="login-email" required>
+              <Input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@sabeelunnajaah.org"
+              />
+            </FieldWrapper>
+
+            <FieldWrapper label="Password" htmlFor="login-password" required>
+              <Input
+                id="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+              />
+            </FieldWrapper>
+
+            {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
+
+            <div className="flex items-center justify-between text-xs">
+              <Link
+                href="/forgot-password"
+                className="text-[#173D35] hover:underline underline-offset-2"
+              >
+                Forgot password?
+              </Link>
+              <Link
+                href="/register"
+                className="text-[#737B75] hover:text-[#173D35]"
+              >
+                Apply as a new student
+              </Link>
+            </div>
+
+            <Button type="submit" className="w-full">
+              Sign In
+            </Button>
+          </form>
+        </div>
+
+        {/* Clearly labeled Development-Only Role Switcher */}
+        <div className="bg-[#EFECE0] border border-[#D4D8CE] rounded-xl p-5 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#173D35]">
+            <Wrench className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Development Preview — Not Real Authentication</span>
+          </div>
+          <p className="text-xs text-[#525D56] leading-relaxed">
+            Jump directly into any role workspace to inspect layouts, batch independence, and
+            mock workflows.
+          </p>
+          <div className="grid grid-cols-1 gap-2 pt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-start"
+              onClick={() => enterPreview('student', 'student-abdullah')}
+            >
+              Student · Batch 03 (Weekly Thathbeet Active)
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-start"
+              onClick={() => enterPreview('student', 'student-salman')}
+            >
+              Student · Batch 04 (New Batch · Weekly Paused)
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-start"
+              onClick={() => enterPreview('teacher')}
+            >
+              Teacher / Reviewer Workspace
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-start"
+              onClick={() => enterPreview('admin')}
+            >
+              Administrator Workspace
+            </Button>
+          </div>
+        </div>
+      </main>
+
+      <PublicFooter />
+    </div>
+  );
+}
