@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: 'postgresql://postgres:password@localhost:5432/postgres'
+      DIRECT_DATABASE_URL: 'postgresql://postgres:password@localhost:5432/postgres'
+      NEXT_PUBLIC_SUPABASE_URL: 'https://placeholder.supabase.co'
+      SUPABASE_SERVICE_ROLE_KEY: 'placeholder-service-role-key'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'placeholder-anon-key'
+      JWT_PRIVATE_KEY: 'placeholder-jwt-private-key'
+      JWT_PUBLIC_KEY: 'placeholder-jwt-public-key'
+      SESSION_SECRET: 'placeholder-session-secret'
+      APP_URL: 'http://localhost:3000'
+      NEXT_PUBLIC_USE_MOCK_DATA: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
