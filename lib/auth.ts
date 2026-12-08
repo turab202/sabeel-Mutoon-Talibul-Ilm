@@ -1,12 +1,17 @@
 import { SignJWT, jwtVerify, importPKCS8, importSPKI } from 'jose';
 import type { JWTPayload } from 'jose';
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'crypto';
+import type { UserRole } from '@/types/domain';
 
-/**
- * Auth helpers: RS256 JWTs (jose) + bcryptjs password hashing.
- * Keys are read from env lazily at call time so that importing this
- * module never requires the env vars to be present (build-safe).
- */
+export interface JwtPayload {
+  sub: string;
+  role: UserRole;
+  batchId?: string;
+  teacherBatchIds?: string[];
+  iat: number;
+  exp: number;
+}
 
 function normalizePem(pem: string): string {
   return pem.replace(/\\n/g, '\n');
@@ -14,22 +19,22 @@ function normalizePem(pem: string): string {
 
 async function getPrivateKey(): Promise<CryptoKey> {
   const pem = process.env.JWT_PRIVATE_KEY;
-  if (!pem) {
-    throw new Error('JWT_PRIVATE_KEY is not set. Provide the RS256 private key in PEM format.');
-  }
+  if (!pem) throw new Error('JWT_PRIVATE_KEY is not set');
   return importPKCS8(normalizePem(pem), 'RS256');
 }
 
 async function getPublicKey(): Promise<CryptoKey> {
   const pem = process.env.JWT_PUBLIC_KEY;
-  if (!pem) {
-    throw new Error('JWT_PUBLIC_KEY is not set. Provide the RS256 public key in PEM format.');
-  }
+  if (!pem) throw new Error('JWT_PUBLIC_KEY is not set');
   return importSPKI(normalizePem(pem), 'RS256');
 }
 
-/** Sign a payload as an RS256 JWT with a 15 minute expiry. */
-export async function sign(payload: object): Promise<string> {
+export async function signAccessToken(payload: {
+  sub: string;
+  role: UserRole;
+  batchId?: string;
+  teacherBatchIds?: string[];
+}): Promise<string> {
   const key = await getPrivateKey();
   return new SignJWT(payload as JWTPayload)
     .setProtectedHeader({ alg: 'RS256' })
@@ -38,19 +43,28 @@ export async function sign(payload: object): Promise<string> {
     .sign(key);
 }
 
-/** Verify an RS256 JWT. Throws on invalid or expired tokens. */
-export async function verify(token: string): Promise<JWTPayload> {
+export async function verifyAccessToken(token: string): Promise<JwtPayload> {
   const key = await getPublicKey();
   const { payload } = await jwtVerify(token, key, { algorithms: ['RS256'] });
-  return payload;
+  return payload as unknown as JwtPayload;
 }
 
-/** Hash a password with bcrypt, cost factor 12. */
+export function signRefreshToken(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, 12);
 }
 
-/** Check a plaintext password against a bcrypt hash. */
 export async function verifyPassword(plain: string, hash: string): Promise<boolean> {
   return bcrypt.compare(plain, hash);
 }
+
+// Keep backward-compatible exports for any code that uses the old sign/verify names
+export const sign = signAccessToken;
+export const verify = verifyAccessToken;
