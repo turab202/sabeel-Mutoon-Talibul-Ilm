@@ -34,8 +34,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         })
         .where(eq(schema.users.id, user.id));
 
-      const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
-      console.log('Password reset link:', `${appUrl}/reset-password?token=${rawToken}`);
+      // Log reset URL in non-production only — never write tokens to production logs
+      if (process.env.NODE_ENV !== 'production') {
+        const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+        console.log('[dev] Password reset link:', `${appUrl}/reset-password?token=${rawToken}`);
+      }
     }
 
     return ok({ message: genericMessage });

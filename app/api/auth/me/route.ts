@@ -6,7 +6,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const user = await getAuthUser(request);
     return ok({
       id: user.sub,
-      email: undefined, // email not in JWT payload — only in DB
+      // Email is not stored in the JWT payload — only in the DB.
+      // Return null so the key is always present in the response shape.
+      email: null as null,
       role: user.role,
       batchId: user.batchId,
       teacherBatchIds: user.teacherBatchIds,

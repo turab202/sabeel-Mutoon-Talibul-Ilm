@@ -50,6 +50,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         .limit(1);
       batchId = profile?.batchId;
     } else if (user.role === 'teacher') {
+      // Provisioning invariant: a teacherProfiles row must exist before a teacher's first login.
+      // teacherBatchAssignments.teacherId is a FK to teacherProfiles.id (same UUID as users.id).
+      // A teacher with no teacherProfiles row will get teacherBatchIds: [] — no error is thrown
+      // because the provisioning flow guarantees the profile row is created first.
       const assignments = await db
         .select({ batchId: schema.teacherBatchAssignments.batchId })
         .from(schema.teacherBatchAssignments)
@@ -92,6 +96,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       secure: isProduction,
       sameSite: 'strict',
       maxAge: 30 * 24 * 60 * 60,
+      // Intentionally scoped to /api/auth so the refresh token cookie is only sent to auth
+      // endpoints (refresh, logout). All other API routes authenticate via the Bearer access
+      // token in the Authorization header — they never need or receive this cookie.
       path: '/api/auth',
     });
 
