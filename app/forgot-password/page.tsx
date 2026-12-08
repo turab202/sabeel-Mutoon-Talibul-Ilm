@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2 } from 'lucide-react';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
@@ -10,59 +9,62 @@ import { FieldWrapper, Input } from '@/components/ui/Input';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter a valid email address.');
+    if (!email.includes('@')) {
+      setError('Enter a valid email address.');
       return;
     }
     setError(null);
-    setSent(true);
+    setLoading(true);
+    try {
+      await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      // Always show success to prevent email enumeration
+      setSubmitted(true);
+    } catch {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
       <PublicHeader />
-
-      <main className="flex-1 max-w-md mx-auto w-full px-4 py-12">
+      <main className="flex-1 max-w-md mx-auto w-full px-4 py-12 space-y-6">
         <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-semibold text-[#173D35]">
-              Reset Password
+              Reset Your Password
             </h1>
             <p className="text-sm text-[#737B75]">
-              Enter your registered email address to receive simulated password recovery
-              instructions.
+              Enter your registered email address and we will send you a reset link.
             </p>
           </div>
 
-          {sent ? (
-            <div className="space-y-5">
-              <div className="flex items-start gap-3 bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg p-4 text-sm text-[#1E6B4B]">
-                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-                <p>
-                  If an account matches <span className="font-medium">{email}</span>, recovery
-                  instructions have been queued (mock preview).
-                </p>
-              </div>
+          {submitted ? (
+            <div className="space-y-4">
+              <p className="text-sm text-[#202923]">
+                If that email is registered, a password reset link has been sent. Check your inbox.
+              </p>
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center w-full h-10 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium"
+                className="text-sm text-[#173D35] hover:underline underline-offset-2"
               >
-                Return to Sign In
+                Return to sign in
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <FieldWrapper
-                label="Registered Email"
-                htmlFor="forgot-email"
-                required
-                error={error ?? undefined}
-              >
+              <FieldWrapper label="Email Address" htmlFor="forgot-email" required>
                 <Input
                   id="forgot-email"
                   type="email"
@@ -72,20 +74,24 @@ export default function ForgotPasswordPage() {
                 />
               </FieldWrapper>
 
-              <Button type="submit" className="w-full">
-                Send Recovery Instructions
+              {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
+
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? 'Sending...' : 'Send Reset Link'}
               </Button>
 
-              <div className="text-center pt-1">
-                <Link href="/login" className="text-xs text-[#173D35] hover:underline">
-                  Back to Sign In
+              <div className="text-center">
+                <Link
+                  href="/login"
+                  className="text-xs text-[#737B75] hover:text-[#173D35]"
+                >
+                  Back to sign in
                 </Link>
               </div>
             </form>
           )}
         </div>
       </main>
-
       <PublicFooter />
     </div>
   );
