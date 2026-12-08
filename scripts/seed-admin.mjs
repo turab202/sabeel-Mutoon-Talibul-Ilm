@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/neon-http';
 import { neon } from '@neondatabase/serverless';
 import { eq } from 'drizzle-orm';
-import { users } from '../db/schema/users.js';
+import { users } from '../db/schema/users.ts';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 
