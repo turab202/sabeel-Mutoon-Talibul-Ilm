@@ -50,7 +50,7 @@ export default function StudentSubmissionHistoryPage() {
           {activeStudentBatch.code} · {activeStudent.fullName}
         </p>
         <h1 className="font-display text-2xl font-semibold text-[#173D35]">
-          Submission History &amp; Teacher Feedback
+          Submission History
         </h1>
         <p className="text-sm text-[#525D56]">
           Review every recorded submission, listen back to your audio, and inspect teacher

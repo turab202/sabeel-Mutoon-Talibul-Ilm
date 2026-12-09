@@ -41,7 +41,7 @@ export default function HomePage() {
                 <p className="text-base sm:text-lg text-[#525D56] max-w-2xl leading-relaxed">
                   SABEEL is the official digital learning platform for Sabeelun Najaah. It brings
                   Arabic Mutoon texts, Shaykh audio explanations, daily and weekly Thathbeet
-                  recordings, teacher feedback, group recitals, and examinations together into one
+                  recordings, group recitals, and examinations together into one
                   organized academic workflow.
                 </p>
 
@@ -100,7 +100,7 @@ export default function HomePage() {
               <p className="text-xs text-[#737B75]">Memorization Cycle</p>
               <p className="text-sm font-semibold text-[#202923]">Daily &amp; Weekly Thathbeet</p>
               <p className="text-xs text-[#737B75]">
-                Audio recording review with structured teacher feedback
+                Audio submission tracking — participation counted, memorization verified at recitals
               </p>
             </div>
             <div className="p-5 space-y-1">
@@ -168,7 +168,8 @@ export default function HomePage() {
                   </h3>
                   <p className="text-sm text-[#525D56] leading-relaxed">
                     Record or upload separate audio submissions for Daily Thathbeet (reinforcing
-                    current texts) and New Memorization, then receive direct teacher feedback.
+                    current texts) and New Memorization. Submissions are counted as participation —
+                    memorization is verified at the weekly live recital.
                   </p>
                 </div>
 
