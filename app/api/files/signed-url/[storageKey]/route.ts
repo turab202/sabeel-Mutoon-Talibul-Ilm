@@ -9,8 +9,14 @@ export async function GET(
     const user = await getAuthUser(request);
     const { storageKey } = await params;
 
+    // Decode once for the bucket/path split, then decode again to catch double-encoded
+    // traversal sequences like %252e%252e → %2e%2e → .. .
+    // Check for '..' after both decode passes to block all traversal variants.
     const decoded = decodeURIComponent(storageKey);
-    if (decoded.includes('..')) throw new ApiError(400, 'Invalid storage key');
+    const doubleDecoded = decodeURIComponent(decoded);
+    if (decoded.includes('..') || doubleDecoded.includes('..')) {
+      throw new ApiError(400, 'Invalid storage key');
+    }
     const slashIdx = decoded.indexOf('/');
     if (slashIdx === -1) throw new ApiError(400, 'Invalid storage key');
 
