@@ -51,7 +51,11 @@ export async function POST(request: Request) {
       if (!MATERIAL_TYPES.includes(fileType)) throw new ApiError(400, 'File type not allowed');
       if (fileSizeBytes > MAX_MATERIAL_BYTES) throw new ApiError(400, 'File too large');
       const ext = extFor(fileType);
-      storageKey = `materials/${context ?? 'general'}/${crypto.randomUUID()}.${ext}`;
+      // Sanitise context: allow only alphanumeric, hyphens, and underscores.
+      // This prevents path injection (e.g. context = '../../admin') from escaping the
+      // materials/ prefix. Any other character is stripped; empty context defaults to 'general'.
+      const safeContext = (context ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'general';
+      storageKey = `materials/${safeContext}/${crypto.randomUUID()}.${ext}`;
     } else {
       throw new ApiError(400, 'Invalid bucket');
     }
