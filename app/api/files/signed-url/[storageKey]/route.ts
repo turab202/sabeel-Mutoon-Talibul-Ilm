@@ -10,6 +10,7 @@ export async function GET(
     const { storageKey } = await params;
 
     const decoded = decodeURIComponent(storageKey);
+    if (decoded.includes('..')) throw new ApiError(400, 'Invalid storage key');
     const slashIdx = decoded.indexOf('/');
     if (slashIdx === -1) throw new ApiError(400, 'Invalid storage key');
 

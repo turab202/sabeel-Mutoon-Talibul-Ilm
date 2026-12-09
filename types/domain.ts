@@ -5,6 +5,13 @@ export type AssignmentCategory =
   | 'new_memorization'
   | 'weekly_thathbeet';
 
+/**
+ * DB-persisted values are 'not_submitted' and 'submitted' only.
+ * The additional statuses below ('draft', 'pending_review', 'accepted',
+ * 'correction_needed', 'resubmission_required') exist in the frontend demo
+ * mock layer and are not written to the database. They will be reconciled
+ * when the teacher review dashboard is integrated in Phase 3.
+ */
 export type SubmissionStatus =
   | 'not_submitted'
   | 'draft'
