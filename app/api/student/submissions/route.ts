@@ -57,51 +57,26 @@ export async function POST(request: Request) {
         .from(schema.batches)
         .where(eq(schema.batches.id, batchId))
         .limit(1);
+      if (!batch) throw new ApiError(500, 'Batch not found');
       const [settings] = await db
         .select()
         .from(schema.platformSettings)
         .where(eq(schema.platformSettings.id, 1))
         .limit(1);
-      if (batch && settings) {
-        const active = isWeeklyThathbeetActive(
-          batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
-          settings.weeklyThathbeetDefaultEnabled,
-        );
-        if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
-      }
+      if (!settings) throw new ApiError(500, 'Platform settings not found');
+      const active = isWeeklyThathbeetActive(
+        batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
+        settings.weeklyThathbeetDefaultEnabled,
+      );
+      if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
     }
-
-    const [existing] = await db
-      .select()
-      .from(schema.audioSubmissions)
-      .where(
-        and(
-          eq(schema.audioSubmissions.studentId, user.sub),
-          eq(schema.audioSubmissions.assignmentId, assignmentId),
-        ),
-      )
-      .limit(1);
 
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
 
-    if (existing) {
-      const [updated] = await db
-        .update(schema.audioSubmissions)
-        .set({
-          status: 'submitted',
-          audioStorageKey: storageKey ?? null,
-          submittedAt: now,
-          submissionDate: today,
-          attemptNumber: existing.attemptNumber + 1,
-          updatedAt: now,
-        })
-        .where(eq(schema.audioSubmissions.id, existing.id))
-        .returning();
-      return ok(updated);
-    }
-
-    const [inserted] = await db
+    // Atomic upsert — unique constraint on (student_id, assignment_id) prevents double-insert
+    // races. On conflict (re-submission) we update instead of inserting a duplicate row.
+    const [row] = await db
       .insert(schema.audioSubmissions)
       .values({
         assignmentId,
@@ -119,16 +94,34 @@ export async function POST(request: Request) {
         audioStorageKey: storageKey ?? null,
         attemptNumber: 1,
       })
+      .onConflictDoUpdate({
+        target: [schema.audioSubmissions.studentId, schema.audioSubmissions.assignmentId],
+        set: {
+          status: 'submitted',
+          audioStorageKey: storageKey ?? null,
+          durationSeconds: durationSeconds ?? 0,
+          submittedAt: now,
+          submissionDate: today,
+          attemptNumber: sql`${schema.audioSubmissions.attemptNumber} + 1`,
+          updatedAt: now,
+        },
+      })
       .returning();
 
-    await db
-      .update(schema.studentProfiles)
-      .set({
-        completedAssignments: sql`${schema.studentProfiles.completedAssignments} + 1`,
-      })
-      .where(eq(schema.studentProfiles.id, user.sub));
+    // Increment completed_assignments only on first-time submission (attemptNumber === 1).
+    // On conflict the DB sets attemptNumber = old + 1, so after upsert row.attemptNumber > 1
+    // means it was a re-submission — do not double-count.
+    if (row.attemptNumber === 1) {
+      await db
+        .update(schema.studentProfiles)
+        .set({
+          completedAssignments: sql`${schema.studentProfiles.completedAssignments} + 1`,
+        })
+        .where(eq(schema.studentProfiles.id, user.sub));
+    }
 
-    return ok(inserted, 201);
+    const status = row.attemptNumber === 1 ? 201 : 200;
+    return ok(row, status);
   } catch (error) {
     return err(error);
   }
