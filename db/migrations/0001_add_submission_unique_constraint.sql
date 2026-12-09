@@ -1,0 +1,1 @@
+ALTER TABLE "audio_submissions" ADD CONSTRAINT "audio_submissions_student_assignment_uniq" UNIQUE("student_id","assignment_id");

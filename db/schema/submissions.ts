@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { AnyPgColumn, check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { AnyPgColumn, check, date, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { assignments } from './assignments';
 import { batches } from './batches';
 import { studentProfiles } from './profiles';
@@ -53,5 +53,6 @@ export const audioSubmissions = pgTable(
     index('audio_submissions_audio_storage_key_idx')
       .on(table.audioStorageKey)
       .where(sql`audio_storage_key IS NOT NULL`),
+    unique('audio_submissions_student_assignment_uniq').on(table.studentId, table.assignmentId),
   ],
 );
