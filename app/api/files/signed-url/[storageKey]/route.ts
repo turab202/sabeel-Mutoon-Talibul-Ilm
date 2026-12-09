@@ -17,8 +17,11 @@ export async function GET(
     const filePath = decoded.slice(slashIdx + 1);
 
     if (bucket === 'student-submissions') {
-      // filePath is submissions/{batchId}/{userId}/...
+      // filePath must be submissions/{batchId}/{userId}/filename
       const pathParts = filePath.split('/');
+      if (pathParts[0] !== 'submissions' || pathParts.length < 4) {
+        throw new ApiError(400, 'Invalid storage key');
+      }
       const fileBatchId = pathParts[1]; // index 0 = 'submissions', index 1 = batchId
       if (user.role === 'student') {
         if (user.batchId !== fileBatchId) throw new ApiError(403, 'Access denied');
