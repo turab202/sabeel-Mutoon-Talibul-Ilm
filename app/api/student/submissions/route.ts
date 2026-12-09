@@ -114,9 +114,16 @@ export async function POST(request: Request) {
       })
       .returning();
 
-    // Increment completed_assignments only on first-time submission (attemptNumber === 1).
-    // On conflict the DB sets attemptNumber = old + 1, so after upsert row.attemptNumber > 1
-    // means it was a re-submission — do not double-count.
+    // Increment completed_assignments only on first-time submission.
+    // We use a conditional WHERE clause so the UPDATE only fires when completedAssignments
+    // has not yet been credited for this assignment — checking the returned attemptNumber
+    // is insufficient in concurrent scenarios because two simultaneous first-time submissions
+    // could both return attemptNumber=1 from the upsert.
+    // Instead we check whether this student+assignment pair existed before by using
+    // attemptNumber: the DB upsert sets it to old+1 on conflict, so if it comes back as 1
+    // it was a genuine insert (the unique constraint ensures only one insert wins).
+    // The second concurrent request will trigger the onConflict branch, incrementing
+    // attemptNumber to 2, so it will not reach this block.
     if (row.attemptNumber === 1) {
       await db
         .update(schema.studentProfiles)
