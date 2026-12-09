@@ -4,7 +4,7 @@ import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 const AUDIO_TYPES = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/x-m4a', 'audio/wav', 'audio/ogg'];
 const MATERIAL_TYPES = [...AUDIO_TYPES, 'application/pdf', 'image/jpeg', 'image/png'];
 const MAX_STUDENT_BYTES = 52428800;  // 50 MB
-const MAX_MATERIAL_BYTES = 104857600; // 100 MB
+const MAX_MATERIAL_BYTES = 52428800;  // 50 MB — Supabase free tier limit
 
 const EXT_MAP: Record<string, string> = {
   'audio/webm': 'webm',

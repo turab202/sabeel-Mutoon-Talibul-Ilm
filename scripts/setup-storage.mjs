@@ -21,7 +21,8 @@ const buckets = [
     // overhead is needed for content that is the same for every enrolled student.
     // Student submission audio (student-submissions bucket) is private and always requires a
     // signed URL.
-    options: { public: true, fileSizeLimit: 104857600 },
+    // fileSizeLimit: 50 MB — Supabase free tier maximum per file.
+    options: { public: true, fileSizeLimit: 52428800 },
   },
   {
     name: 'student-submissions',
