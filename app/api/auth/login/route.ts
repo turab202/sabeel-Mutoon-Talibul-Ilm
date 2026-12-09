@@ -63,6 +63,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const accessToken = await signAccessToken({
       sub: user.id,
+      email: user.email,
       role: user.role as 'student' | 'teacher' | 'admin',
       batchId,
       teacherBatchIds,

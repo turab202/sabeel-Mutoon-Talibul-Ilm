@@ -4,14 +4,14 @@ import { getAuthUser, ok, err } from '@/lib/api-helpers';
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const user = await getAuthUser(request);
+    // email is included in the JWT payload (set at login/refresh time) so no DB
+    // round-trip is needed here. The value is always a string when the token is valid.
     return ok({
       id: user.sub,
-      // Email is not stored in the JWT payload — only in the DB.
-      // Return null so the key is always present in the response shape.
-      email: null as null,
+      email: user.email,
       role: user.role,
-      batchId: user.batchId,
-      teacherBatchIds: user.teacherBatchIds,
+      batchId: user.batchId ?? null,
+      teacherBatchIds: user.teacherBatchIds ?? null,
     });
   } catch (error) {
     return err(error);
