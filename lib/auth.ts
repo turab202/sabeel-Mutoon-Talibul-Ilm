@@ -6,6 +6,7 @@ import type { UserRole } from '@/types/domain';
 
 export interface JwtPayload {
   sub: string;
+  email: string;
   role: UserRole;
   batchId?: string;
   teacherBatchIds?: string[];
@@ -31,6 +32,7 @@ async function getPublicKey(): Promise<CryptoKey> {
 
 export async function signAccessToken(payload: {
   sub: string;
+  email: string;
   role: UserRole;
   batchId?: string;
   teacherBatchIds?: string[];
