@@ -1,7 +1,0 @@
-{
-  "task_id": "task-phase0-infra",
-  "task_description": "Implement Phase 0 of the SABEEL backend: backend dependencies, env vars, Drizzle schema for all tables, core lib modules (db, auth, storage, scoring, weekly-thathbeet), drizzle config, db scripts, and GitHub Actions CI, without breaking the existing Next.js build.",
-  "status": "pending",
-  "feature_order": ["FEAT-001", "FEAT-002"],
-  "blocked_reason": null
-}
