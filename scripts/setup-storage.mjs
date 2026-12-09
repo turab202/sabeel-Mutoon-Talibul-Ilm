@@ -16,6 +16,11 @@ const supabase = createClient(url, serviceKey, { auth: { persistSession: false }
 const buckets = [
   {
     name: 'learning-materials',
+    // Learning materials are intentionally public — they are non-sensitive educational content
+    // (Shaykh audio, Matn text, PDFs) that benefits from CDN caching. No per-request signing
+    // overhead is needed for content that is the same for every enrolled student.
+    // Student submission audio (student-submissions bucket) is private and always requires a
+    // signed URL.
     options: { public: true, fileSizeLimit: 104857600 },
   },
   {

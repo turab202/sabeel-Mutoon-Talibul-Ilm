@@ -10,11 +10,17 @@ export async function GET(request: Request) {
   try {
     const user = await getAuthUser(request);
     requireRole(user, 'student');
+    if (!user.batchId) throw new ApiError(400, 'No batch assigned');
 
     const rows = await db
       .select()
       .from(schema.audioSubmissions)
-      .where(eq(schema.audioSubmissions.studentId, user.sub))
+      .where(
+        and(
+          eq(schema.audioSubmissions.studentId, user.sub),
+          eq(schema.audioSubmissions.batchId, user.batchId),
+        ),
+      )
       .orderBy(desc(schema.audioSubmissions.submittedAt));
 
     return ok(rows);

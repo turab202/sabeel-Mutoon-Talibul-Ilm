@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { isWeeklyThathbeetActive } from '@/lib/scoring';
@@ -55,21 +55,29 @@ export async function GET(request: Request) {
       ? assignments
       : assignments.filter((a) => a.category !== 'weekly_thathbeet');
 
-    const withStatus = await Promise.all(
-      filtered.map(async (assignment) => {
-        const [sub] = await db
-          .select({ status: schema.audioSubmissions.status })
-          .from(schema.audioSubmissions)
-          .where(
-            and(
-              eq(schema.audioSubmissions.studentId, user.sub),
-              eq(schema.audioSubmissions.assignmentId, assignment.id),
-            ),
-          )
-          .limit(1);
-        return { ...assignment, submissionStatus: sub?.status ?? 'not_submitted' };
-      }),
-    );
+    // Single query for all submission statuses — avoids N+1 round trips.
+    const assignmentIds = filtered.map((a) => a.id);
+    const submissions =
+      assignmentIds.length > 0
+        ? await db
+            .select({
+              assignmentId: schema.audioSubmissions.assignmentId,
+              status: schema.audioSubmissions.status,
+            })
+            .from(schema.audioSubmissions)
+            .where(
+              and(
+                eq(schema.audioSubmissions.studentId, user.sub),
+                inArray(schema.audioSubmissions.assignmentId, assignmentIds),
+              ),
+            )
+        : [];
+
+    const statusMap = new Map(submissions.map((s) => [s.assignmentId, s.status]));
+    const withStatus = filtered.map((a) => ({
+      ...a,
+      submissionStatus: statusMap.get(a.id) ?? 'not_submitted',
+    }));
 
     return ok(withStatus);
   } catch (error) {

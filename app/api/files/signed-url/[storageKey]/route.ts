@@ -33,7 +33,9 @@ export async function GET(
         throw new ApiError(403, 'Access denied');
       }
     } else if (bucket === 'learning-materials') {
-      // any authenticated user allowed — already authenticated above
+      // Learning materials are program-wide resources. Any authenticated user may fetch a signed
+      // URL — batch isolation is not required for educational content (Shaykh audio, Matn text,
+      // PDFs). All users are enrolled in the same program studying the same Mutoon texts.
     } else {
       throw new ApiError(403, 'Access denied');
     }
