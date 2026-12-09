@@ -1,68 +1,72 @@
-import { drizzle } from 'drizzle-orm/neon-http';
-import { neon } from '@neondatabase/serverless';
-import { eq } from 'drizzle-orm';
-import { users } from '../db/schema/users.ts';
+/**
+ * Seed script: creates the first admin user in Supabase.
+ * Uses the pg driver directly (same as migrate.mjs) — not the Neon HTTP driver.
+ *
+ * Run once:  node scripts/seed-admin.mjs
+ * Idempotent: safe to run multiple times.
+ */
+import pkg from 'pg';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
+import { config } from 'dotenv';
 
-// Load .env.local
-import { readFileSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+config({ path: '.env.local', override: true });
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const envPath = join(__dirname, '..', '.env.local');
-const envContent = readFileSync(envPath, 'utf-8');
-for (const line of envContent.split('\n')) {
-  const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('#')) continue;
-  const eqIdx = trimmed.indexOf('=');
-  if (eqIdx === -1) continue;
-  const key = trimmed.slice(0, eqIdx).trim();
-  const value = trimmed.slice(eqIdx + 1).trim();
-  if (!process.env[key]) process.env[key] = value;
-}
+const { Client } = pkg;
 
-const sql = neon(process.env.DATABASE_URL);
-const db = drizzle(sql);
-
-const ADMIN_EMAIL = 'admin@sabeelunnajaah.org';
+const ADMIN_EMAIL    = 'admin@sabeelunnajaah.org';
 const ADMIN_FULL_NAME = 'SABEEL Admin';
 
+function genUUID() {
+  // crypto.randomUUID() is available in Node 15+
+  return crypto.randomUUID();
+}
+
+const client = new Client({
+  connectionString: process.env.DIRECT_DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  connectionTimeoutMillis: 15000,
+});
+
 async function seedAdmin() {
+  await client.connect();
+  console.log('✅ Connected to Supabase');
   console.log('Checking for existing admin user...');
 
-  const existing = await db
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .where(eq(users.email, ADMIN_EMAIL))
-    .limit(1);
+  const existing = await client.query(
+    'SELECT id, email FROM users WHERE email = $1 LIMIT 1',
+    [ADMIN_EMAIL]
+  );
 
-  if (existing.length > 0) {
-    console.log(`Admin user already exists: ${ADMIN_EMAIL}`);
-    console.log('Seed script is idempotent — no changes made.');
+  if (existing.rows.length > 0) {
+    console.log(`\nAdmin user already exists: ${ADMIN_EMAIL}`);
+    console.log('No changes made.');
+    await client.end();
     process.exit(0);
   }
 
   const tempPassword = randomBytes(12).toString('base64url');
   const passwordHash = await bcrypt.hash(tempPassword, 12);
+  const id = crypto.randomUUID();
+  const now = new Date();
 
-  await db.insert(users).values({
-    email: ADMIN_EMAIL,
-    passwordHash,
-    role: 'admin',
-    fullName: ADMIN_FULL_NAME,
-    isActive: true,
-  });
+  await client.query(
+    `INSERT INTO users (id, email, password_hash, role, full_name, is_active, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, ADMIN_EMAIL, passwordHash, 'admin', ADMIN_FULL_NAME, true, now, now]
+  );
 
-  console.log('\n✅ Admin user created successfully!');
-  console.log(`Email: ${ADMIN_EMAIL}`);
-  console.log(`Temporary password: ${tempPassword}`);
-  console.log('\n⚠️  IMPORTANT: Change this password immediately after first login.');
+  console.log('\n✅ Admin user created!');
+  console.log(`   Email:    ${ADMIN_EMAIL}`);
+  console.log(`   Password: ${tempPassword}`);
+  console.log('\n⚠️  Change this password immediately after first login.');
+
+  await client.end();
   process.exit(0);
 }
 
-seedAdmin().catch((err) => {
-  console.error('Seed failed:', err);
+seedAdmin().catch(async (e) => {
+  console.error('Seed failed:', e.message);
+  try { await client.end(); } catch {}
   process.exit(1);
 });
