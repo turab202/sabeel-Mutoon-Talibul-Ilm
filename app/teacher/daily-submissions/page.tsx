@@ -7,8 +7,8 @@ export default function TeacherDailySubmissionsPage() {
   return (
     <TeacherSubmissionReviewWorkspace
       fixedCategory="daily_thathbeet"
-      title="Daily Thathbeet Submissions"
-      subtitle="Review daily revision recordings across your assigned cohorts to verify ongoing retention of previously memorized portions."
+      title="Daily Thathbeet Participation"
+      subtitle="Track daily Thathbeet submissions for your assigned cohorts. Memorization checks take place during weekly live recitals."
     />
   );
 }

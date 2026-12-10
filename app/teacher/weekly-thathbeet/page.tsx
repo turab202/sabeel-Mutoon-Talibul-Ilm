@@ -60,8 +60,8 @@ export default function TeacherWeeklyThathbeetPage() {
 
       <TeacherSubmissionReviewWorkspace
         fixedCategory="weekly_thathbeet"
-        title="Weekly Thathbeet Submissions"
-        subtitle="Review full-text revision recordings submitted by cohorts with completed Mutoon books."
+        title="Weekly Thathbeet Participation"
+        subtitle="Track weekly full-book revision submissions only for assigned cohorts with completed Mutoon books. Memorization is checked during live recitals."
       />
     </div>
   );
