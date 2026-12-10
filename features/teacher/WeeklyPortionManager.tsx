@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Headphones,
   Image as ImageIcon,
@@ -10,12 +11,23 @@ import {
   Upload,
 } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { AssignmentCategory } from '@/types/domain';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { WeeklyPortionPackCard } from '@/components/shared/WeeklyPortionPackCard';
 
+/**
+ * Weekly Portions — unified workspace for publishing weekly learning portions and assignments.
+ *
+ * Assignment Management has been merged here. Teachers now have one destination to:
+ *  1. Define the assignment (category, title, portion label, due date, week)
+ *  2. Attach the learning materials (Arabic text/photo, recitation audio, Shaykh explanation)
+ *
+ * On submit, both createAssignmentMock and pushWeeklyPortionMock are called so that
+ * students see both the assignment in their workspace and the material in Learning Materials.
+ */
 export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const {
     activeTeacher,
@@ -24,6 +36,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     mutoon,
     weeklyPortions,
     pushWeeklyPortionMock,
+    createAssignmentMock,
   } = useSabeel();
 
   const scopedBatches = useMemo(
@@ -38,7 +51,9 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // ── Form state ──────────────────────────────────────────────────────────────
   const defaultBatch = scopedBatches[0] ?? batches[0];
+
   const [formBatchId, setFormBatchId] = useState<string>(defaultBatch?.id ?? 'batch-04');
   const batchCourses = useMemo(
     () => courses.filter((c) => c.batchId === formBatchId),
@@ -47,9 +62,18 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [formCourseId, setFormCourseId] = useState<string>(
     batchCourses[0]?.id ?? courses[0]?.id ?? ''
   );
+  const [formCategory, setFormCategory] = useState<AssignmentCategory>('new_memorization');
+  const [formMutoonId, setFormMutoonId] = useState<string>(
+    defaultBatch?.currentMutoonId ?? mutoon[0]?.id ?? ''
+  );
+
+  // Assignment scheduling fields
+  const [formTitle, setFormTitle] = useState('');
+  const [formPortion, setFormPortion] = useState('');
+  const [formDueDate, setFormDueDate] = useState('2026-12-13 23:59');
   const [weekNumber, setWeekNumber] = useState('4');
-  const [title, setTitle] = useState('');
-  const [portionLabel, setPortionLabel] = useState('');
+
+  // Material fields
   const [arabicTextSlide, setArabicTextSlide] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
   const [photoFileName, setPhotoFileName] = useState<string | null>(null);
@@ -62,37 +86,76 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [expAudioFileName, setExpAudioFileName] = useState<string | null>(null);
   const [explanationNotes, setExplanationNotes] = useState('');
   const [bookPageRef, setBookPageRef] = useState('');
+
   const [formError, setFormError] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const expAudioInputRef = useRef<HTMLInputElement | null>(null);
 
+  // ── Derived state ────────────────────────────────────────────────────────────
+  const selectedBatch = useMemo(
+    () => scopedBatches.find((b) => b.id === formBatchId) ?? scopedBatches[0],
+    [scopedBatches, formBatchId]
+  );
+
+  const isWeeklyEligible = Boolean(
+    selectedBatch?.weeklyThathbeetEnabled && (selectedBatch?.completedMutoonIds?.length ?? 0) > 0
+  );
+
+  const availableMutoon = useMemo(() => {
+    if (!selectedBatch) return mutoon;
+    if (formCategory === 'weekly_thathbeet') {
+      return mutoon.filter((m) => selectedBatch.completedMutoonIds.includes(m.id));
+    }
+    return mutoon;
+  }, [mutoon, selectedBatch, formCategory]);
+
   const visiblePacks = useMemo(() => {
     return weeklyPortions
       .filter((p) => {
-        if (mode === 'teacher' && !activeTeacher.assignedBatchIds.includes(p.batchId)) {
-          return false;
-        }
+        if (mode === 'teacher' && !activeTeacher.assignedBatchIds.includes(p.batchId)) return false;
         if (batchFilter !== 'all' && p.batchId !== batchFilter) return false;
         return true;
       })
       .sort((a, b) => b.weekNumber - a.weekNumber);
   }, [weeklyPortions, mode, activeTeacher.assignedBatchIds, batchFilter]);
 
+  // ── Handlers ─────────────────────────────────────────────────────────────────
   const handleBatchChange = (nextBatchId: string) => {
     setFormBatchId(nextBatchId);
     const matchingCourses = courses.filter((c) => c.batchId === nextBatchId);
     setFormCourseId(matchingCourses[0]?.id ?? '');
+    const nextBatch = scopedBatches.find((b) => b.id === nextBatchId);
     setWeekNumber(nextBatchId === 'batch-04' ? '4' : '15');
+    if (nextBatch) setFormMutoonId(nextBatch.currentMutoonId);
+    // Reset weekly thathbeet if batch not eligible
+    const nextEligible = Boolean(
+      nextBatch?.weeklyThathbeetEnabled && (nextBatch?.completedMutoonIds?.length ?? 0) > 0
+    );
+    if (!nextEligible && formCategory === 'weekly_thathbeet') {
+      setFormCategory('new_memorization');
+    }
+  };
+
+  const handleCategoryChange = (nextCat: AssignmentCategory) => {
+    setFormCategory(nextCat);
+    if (!selectedBatch) return;
+    if (nextCat === 'weekly_thathbeet') {
+      const firstCompleted = selectedBatch.completedMutoonIds[0];
+      if (firstCompleted) setFormMutoonId(firstCompleted);
+    } else {
+      setFormMutoonId(selectedBatch.currentMutoonId);
+    }
   };
 
   const openModal = () => {
-    const startBatch =
-      batchFilter !== 'all' ? batchFilter : scopedBatches[0]?.id ?? 'batch-04';
+    const startBatch = batchFilter !== 'all' ? batchFilter : scopedBatches[0]?.id ?? 'batch-04';
     handleBatchChange(startBatch);
-    setTitle('');
-    setPortionLabel('');
+    setFormCategory('new_memorization');
+    setFormTitle('');
+    setFormPortion('');
+    setFormDueDate('2026-12-13 23:59');
     setArabicTextSlide('');
     setPhotoUrl(undefined);
     setPhotoFileName(null);
@@ -109,28 +172,52 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     setModalOpen(true);
   };
 
-  const handlePush = (e: React.FormEvent) => {
+  const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !portionLabel.trim() || !audioTitle.trim() || !explanationNotes.trim()) {
-      setFormError(
-        'Please provide a title, portion label, audio title, and written explanation notes.'
-      );
+
+    if (!formTitle.trim() || !formPortion.trim() || !formDueDate.trim()) {
+      setFormError('Please fill in assignment title, portion label, and due date.');
+      return;
+    }
+    if (!audioTitle.trim() || !explanationNotes.trim()) {
+      setFormError('Please provide a Matn audio title and written explanation notes.');
       return;
     }
     if (!photoUrl && !arabicTextSlide.trim()) {
-      setFormError('Please either upload a portion photo or enter the Arabic portion text for the slide.');
+      setFormError(
+        'Please either upload a portion photo or enter the Arabic portion text for the slide.'
+      );
+      return;
+    }
+    if (formCategory === 'weekly_thathbeet' && !isWeeklyEligible) {
+      setFormError(
+        'Weekly Thathbeet cannot be assigned to a batch that has not completed a prior Mutoon text.'
+      );
       return;
     }
 
-    const durationSec = Math.max(60, (Number(audioMinutes) || 12) * 60);
+    // 1. Create the assignment record (students see this in their memorization workspace)
+    createAssignmentMock({
+      batchId: formBatchId,
+      mutoonId: formMutoonId,
+      category: formCategory,
+      title: formTitle.trim(),
+      portionLabel: formPortion.trim(),
+      arabicExcerpt: arabicTextSlide.trim() || formPortion.trim(),
+      dueDate: formDueDate.trim(),
+      weekNumber: Number(weekNumber) || 1,
+    });
+
+    // 2. Push the weekly portion pack (students see this in Learning Materials)
+    const durationSec = Math.max(60, (Number(audioMinutes) || 15) * 60);
     pushWeeklyPortionMock({
       batchId: formBatchId,
       courseId: formCourseId,
       weekNumber: Number(weekNumber) || 1,
-      title: title.trim(),
-      portionLabel: portionLabel.trim(),
+      title: formTitle.trim(),
+      portionLabel: formPortion.trim(),
       photoUrl,
-      arabicTextSlide: arabicTextSlide.trim() || portionLabel.trim(),
+      arabicTextSlide: arabicTextSlide.trim() || formPortion.trim(),
       audioTitle: audioTitle.trim(),
       audioUrl,
       audioDurationSeconds: durationSec,
@@ -144,32 +231,32 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
 
     const batch = batches.find((b) => b.id === formBatchId);
     setNotice(
-      `Pushed Week ${weekNumber} portion pack (photo, audio & explanation) to ${
-        batch?.code ?? 'batch'
-      }. Students can view it immediately in Learning Materials.`
+      `Week ${weekNumber} ${formCategory === 'new_memorization' ? 'New Memorization' : formCategory === 'daily_thathbeet' ? 'Daily Thathbeet' : 'Weekly Thathbeet'} portion published to ${batch?.code ?? 'batch'}. Students can access the assignment and learning materials immediately.`
     );
     setModalOpen(false);
   };
 
+  // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
-            Weekly Study Packs · Photo / Slide, Recitation Audio &amp; Explanation
+            Weekly Planning · Assignments, Materials &amp; Audio
           </p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">
-            Weekly Portion Materials (Photo, Audio &amp; Sharh)
+            Weekly Portions
           </h1>
           <p className="text-sm text-[#525D56]">
-            Push each week&apos;s new portion photo, teacher audio recording, and explanation
-            directly to a batch—replacing scattered WhatsApp group messages.
+            Prepare and publish each week&apos;s learning portions for your batches — define the
+            assignment category and due date, then attach the Arabic text, recitation audio, and
+            Shaykh explanation all in one place.
           </p>
         </div>
-
         <Button onClick={openModal}>
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Push Weekly Portion Pack</span>
+          <span>Publish Weekly Portion</span>
         </Button>
       </div>
 
@@ -180,11 +267,12 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
         </div>
       )}
 
+      {/* Batch filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <select
           value={batchFilter}
           onChange={(e) => setBatchFilter(e.target.value)}
-          aria-label="Filter weekly portion packs by batch"
+          aria-label="Filter weekly portions by batch"
           className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs font-medium text-[#202923]"
         >
           <option value="all">
@@ -196,19 +284,19 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
             </option>
           ))}
         </select>
-
         <span className="text-xs text-[#737B75] font-mono-tabular">
-          {visiblePacks.length} weekly portion pack(s)
+          {visiblePacks.length} published portion{visiblePacks.length !== 1 ? 's' : ''}
         </span>
       </div>
 
+      {/* Published portions list */}
       {visiblePacks.length === 0 ? (
         <EmptyState
-          title="No weekly portion packs published for this filter"
-          description="Click Push Weekly Portion Pack above to publish the portion photo, recitation audio, and explanation for a cohort."
+          title="No weekly portions published yet"
+          description="Click Publish Weekly Portion to prepare and push this week's assignment, Arabic text, audio, and explanation to your batch."
           action={
             <Button size="sm" onClick={openModal}>
-              Push Weekly Portion Pack
+              Publish Weekly Portion
             </Button>
           }
         />
@@ -229,13 +317,14 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
         </div>
       )}
 
+      {/* Unified publish modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Push Weekly Portion Pack"
-        description="Publish this week's new portion photo/slide, audio recording, and explanation to a batch."
+        title="Publish Weekly Portion"
+        description="Define the assignment category and schedule, then attach the Arabic text, recitation audio, and Shaykh explanation."
       >
-        <form onSubmit={handlePush} className="space-y-4">
+        <form onSubmit={handlePublish} className="space-y-4">
           {formError && (
             <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -243,70 +332,129 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <FieldWrapper label="Target Batch" htmlFor="wp-batch" required>
+          {/* ── Assignment fields ── */}
+          <div className="rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-4">
+            <p className="text-xs font-semibold text-[#173D35] flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Assignment Details</span>
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FieldWrapper label="Target Batch" htmlFor="wp-batch" required>
+                <Select
+                  id="wp-batch"
+                  value={formBatchId}
+                  onChange={(e) => handleBatchChange(e.target.value)}
+                >
+                  {scopedBatches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} — {b.level}
+                    </option>
+                  ))}
+                </Select>
+              </FieldWrapper>
+
+              <FieldWrapper label="Course" htmlFor="wp-course">
+                <Select
+                  id="wp-course"
+                  value={formCourseId}
+                  onChange={(e) => setFormCourseId(e.target.value)}
+                >
+                  {batchCourses.length === 0 ? (
+                    <option value="">Active Batch Book</option>
+                  ) : (
+                    batchCourses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </FieldWrapper>
+
+              <FieldWrapper label="Week #" htmlFor="wp-week" required>
+                <Input
+                  id="wp-week"
+                  type="number"
+                  min={1}
+                  value={weekNumber}
+                  onChange={(e) => setWeekNumber(e.target.value)}
+                />
+              </FieldWrapper>
+            </div>
+
+            <FieldWrapper label="Assignment Category" htmlFor="wp-category" required>
               <Select
-                id="wp-batch"
-                value={formBatchId}
-                onChange={(e) => handleBatchChange(e.target.value)}
+                id="wp-category"
+                value={formCategory}
+                onChange={(e) => handleCategoryChange(e.target.value as AssignmentCategory)}
               >
-                {scopedBatches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.level}
+                <option value="daily_thathbeet">Daily Thathbeet</option>
+                <option value="new_memorization">New Memorization</option>
+                <option value="weekly_thathbeet" disabled={!isWeeklyEligible}>
+                  Weekly Thathbeet{!isWeeklyEligible ? ' (Requires Completed Matn)' : ''}
+                </option>
+              </Select>
+            </FieldWrapper>
+
+            {!isWeeklyEligible && selectedBatch && (
+              <p className="text-xs text-[#525D56] bg-[#FFFFFF] border border-[#E7E9E3] rounded-lg px-3 py-2">
+                Weekly Thathbeet is not yet active for{' '}
+                <strong className="text-[#202923]">{selectedBatch.code}</strong> — this batch
+                has not completed a prior Mutoon text.
+              </p>
+            )}
+
+            <FieldWrapper label="Mutoon Text" htmlFor="wp-mutoon" required>
+              <Select
+                id="wp-mutoon"
+                value={formMutoonId}
+                onChange={(e) => setFormMutoonId(e.target.value)}
+              >
+                {availableMutoon.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} ({m.arabicTitle})
                   </option>
                 ))}
               </Select>
             </FieldWrapper>
 
-            <FieldWrapper label="Course" htmlFor="wp-course">
-              <Select
-                id="wp-course"
-                value={formCourseId}
-                onChange={(e) => setFormCourseId(e.target.value)}
-              >
-                {batchCourses.length === 0 ? (
-                  <option value="">Active Batch Book</option>
-                ) : (
-                  batchCourses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))
-                )}
-              </Select>
-            </FieldWrapper>
-
-            <FieldWrapper label="Week #" htmlFor="wp-week" required>
-              <Input
-                id="wp-week"
-                type="number"
-                min={1}
-                value={weekNumber}
-                onChange={(e) => setWeekNumber(e.target.value)}
-              />
-            </FieldWrapper>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FieldWrapper label="Pack Title" htmlFor="wp-title" required>
+            <FieldWrapper label="Assignment Title" htmlFor="wp-title" required>
               <Input
                 id="wp-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Week 4 New Portion — Types of Worship"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                placeholder="e.g., New Memorization — Hadith 19 & 20"
               />
             </FieldWrapper>
+
             <FieldWrapper label="Portion Label" htmlFor="wp-portion" required>
               <Input
                 id="wp-portion"
-                value={portionLabel}
-                onChange={(e) => setPortionLabel(e.target.value)}
-                placeholder="e.g., Al-Usool Ath-Thalaathah: Lines 21–32"
+                value={formPortion}
+                onChange={(e) => setFormPortion(e.target.value)}
+                placeholder="e.g., Al-Arba'een: Hadith 19–20"
               />
             </FieldWrapper>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FieldWrapper
+                label="Due Date & Time"
+                htmlFor="wp-due"
+                hint={selectedBatch?.timeZone}
+                required
+              >
+                <Input
+                  id="wp-due"
+                  value={formDueDate}
+                  onChange={(e) => setFormDueDate(e.target.value)}
+                  placeholder="YYYY-MM-DD HH:mm"
+                />
+              </FieldWrapper>
+            </div>
           </div>
 
-          {/* 1. Portion Photo / Slide */}
+          {/* ── 1. Portion Photo / Arabic Slide ── */}
           <div className="rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#173D35] flex items-center gap-1.5">
@@ -343,7 +491,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
             )}
 
             <FieldWrapper
-              label="Arabic Matn Text (Generates Sabeelun Najaah Slide if no image uploaded)"
+              label="Arabic Matn Text (generates a slide if no image uploaded)"
               htmlFor="wp-arabic"
             >
               <Textarea
@@ -359,7 +507,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
             </FieldWrapper>
           </div>
 
-          {/* 2. Portion Audio */}
+          {/* ── 2. Matn Recited Audio ── */}
           <div className="rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#173D35] flex items-center gap-1.5">
@@ -403,7 +551,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
                     id="wp-atitle"
                     value={audioTitle}
                     onChange={(e) => setAudioTitle(e.target.value)}
-                    placeholder="e.g., Teacher Portion Reading — Week 4"
+                    placeholder="e.g., Matn Portion Reading — Week 4"
                   />
                 </FieldWrapper>
               </div>
@@ -419,7 +567,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
             </div>
           </div>
 
-          {/* 3. Explanation */}
+          {/* ── 3. Explanation (Sharh) ── */}
           <div className="rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#173D35]">3. Explanation of the Shaykh (Sharh)</p>
