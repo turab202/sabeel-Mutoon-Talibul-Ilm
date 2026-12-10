@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -13,6 +13,7 @@ import {
   CalendarDays,
   CalendarRange,
   ChevronRight,
+  ChevronDown,
   ClipboardCheck,
   ExternalLink,
   FileText,
@@ -24,7 +25,7 @@ import {
   Library,
   ListChecks,
   Megaphone,
-  Menu,
+  MoreHorizontal,
   MessageSquareText,
   Mic,
   Repeat,
@@ -37,7 +38,11 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { ROLE_META, WORKSPACE_NAVIGATION } from '@/config/navigation';
+import {
+  MOBILE_PRIMARY_NAVIGATION,
+  ROLE_META,
+  WORKSPACE_NAVIGATION,
+} from '@/config/navigation';
 import { UserRole } from '@/types/domain';
 import { DevRoleSwitcher } from '@/components/shared/DevRoleSwitcher';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
@@ -83,7 +88,8 @@ export function WorkspaceShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const { setActiveRole, activeStudent, activeStudentBatch, activeTeacher, notifications } =
     useSabeel();
 
@@ -94,11 +100,68 @@ export function WorkspaceShell({
   const navItems = WORKSPACE_NAVIGATION[role];
   const currentNav = navItems.find((item) => item.href === pathname);
   const resolvedTitle = pageTitle ?? currentNav?.label ?? ROLE_META[role].label;
+  const sections = useMemo(
+    () => Array.from(new Set(navItems.map((item) => item.section ?? 'General'))),
+    [navItems]
+  );
+  const currentSection = currentNav?.section ?? 'Overview';
+  const mobilePrimaryItems = MOBILE_PRIMARY_NAVIGATION[role];
+  const mobilePrimaryHrefs = new Set(mobilePrimaryItems.map((item) => item.href));
+  const moreSections = sections
+    .map((section) => ({
+      section,
+      items: navItems.filter(
+        (item) => (item.section ?? 'General') === section && !mobilePrimaryHrefs.has(item.href)
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
   const unreadCount = notifications.filter(
     (n) => n.recipientRole === role && !n.read
   ).length;
 
-  const sections = Array.from(new Set(navItems.map((n) => n.section ?? 'General')));
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(`sabeel-nav-groups-${role}`);
+        const parsed = saved ? (JSON.parse(saved) as Record<string, boolean>) : {};
+        if (active) {
+          setExpandedSections(
+            Object.fromEntries(
+              sections.map((section) => [
+                section,
+                section === currentSection ||
+                  (typeof parsed[section] === 'boolean'
+                    ? parsed[section]
+                    : section === 'Overview'),
+              ])
+            )
+          );
+        }
+      } catch {
+        if (active) {
+          setExpandedSections(
+            Object.fromEntries(
+              sections.map((section) => [section, section === currentSection || section === 'Overview'])
+            )
+          );
+        }
+      }
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [currentSection, role, sections]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [moreOpen]);
 
   const identityName =
     role === 'student'
@@ -128,45 +191,69 @@ export function WorkspaceShell({
         </div>
       </div>
 
-      <nav aria-label={`${role} navigation`} className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav aria-label={`${role} navigation`} className="flex-1 overflow-y-auto px-3 py-4 space-y-2">
         {sections.map((section) => {
-          const items = navItems.filter((n) => (n.section ?? 'General') === section);
+          const items = navItems.filter((item) => (item.section ?? 'General') === section);
+          const expanded = Boolean(expandedSections[section]);
           return (
-            <div key={section} className="space-y-1">
-              <p className="px-3 text-[11px] font-medium text-[#737B75]">{section}</p>
-              {items.map((item) => {
-                const Icon = ICON_MAP[item.iconName] ?? LayoutDashboard;
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
-                      active
-                        ? 'bg-[#173D35] text-[#FFFFFF] font-medium'
-                        : 'text-[#525D56] hover:bg-[#F7F5ED] hover:text-[#202923]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.label === 'Notifications' && unreadCount > 0 && (
-                      <span
-                        className={`text-[11px] font-mono-tabular px-1.5 py-0.5 rounded ${
+            <section key={section}>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => {
+                  const next = { ...expandedSections, [section]: !expanded };
+                  setExpandedSections(next);
+                  try {
+                    window.localStorage.setItem(`sabeel-nav-groups-${role}`, JSON.stringify(next));
+                  } catch {
+                    return;
+                  }
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#525D56] hover:bg-[#F7F5ED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]"
+              >
+                <span>{section}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${expanded ? '' : '-rotate-90'}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {expanded && (
+                <div className="mt-1 space-y-1">
+                  {items.map((item) => {
+                    const Icon = ICON_MAP[item.iconName] ?? LayoutDashboard;
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
                           active
-                            ? 'bg-[#FFFFFF]/20 text-[#FFFFFF]'
-                            : 'bg-[#EFECE0] text-[#173D35]'
+                            ? 'bg-[#173D35] text-[#FFFFFF] font-medium'
+                            : 'text-[#525D56] hover:bg-[#F7F5ED] hover:text-[#202923]'
                         }`}
                       >
-                        {unreadCount}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.label === 'Notifications' && unreadCount > 0 && (
+                          <span
+                            className={`text-[11px] font-mono-tabular px-1.5 py-0.5 rounded ${
+                              active
+                                ? 'bg-[#FFFFFF]/20 text-[#FFFFFF]'
+                                : 'bg-[#EFECE0] text-[#173D35]'
+                            }`}
+                          >
+                            {unreadCount}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           );
         })}
       </nav>
@@ -190,39 +277,9 @@ export function WorkspaceShell({
       <div className="flex-1 flex min-h-0">
         <aside className="hidden lg:block w-[264px] shrink-0">{SidebarContent}</aside>
 
-        {drawerOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div
-              className="fixed inset-0 bg-[#202923]/40"
-              onClick={() => setDrawerOpen(false)}
-              aria-hidden="true"
-            />
-            <div className="relative w-72 max-w-[85vw] h-full z-10">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close workspace navigation"
-                className="absolute top-4 right-3 p-1.5 rounded-lg text-[#737B75] hover:bg-[#F7F5ED]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              {SidebarContent}
-            </div>
-          </div>
-        )}
-
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="bg-[#FFFFFF] border-b border-[#E7E9E3] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open workspace navigation"
-                className="lg:hidden p-2 -ml-2 rounded-lg text-[#202923] hover:bg-[#F7F5ED] cursor-pointer"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm min-w-0">
                 <span className="text-[#737B75] whitespace-nowrap shrink-0">SABEEL</span>
                 <ChevronRight className="w-3.5 h-3.5 text-[#737B75] shrink-0" aria-hidden="true" />
@@ -235,38 +292,132 @@ export function WorkspaceShell({
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              {role === 'student' && (
-                <Link
-                  href="/student/submissions"
-                  className="inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
-                >
-                  Submit Audio
-                </Link>
-              )}
               {role === 'teacher' && (
                 <Link
-                  href="/teacher/audio-review"
+                  href="/teacher/recitals"
                   className="inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Review Queue
+                  Live Recitals
                 </Link>
               )}
               {role === 'admin' && (
                 <Link
-                  href="/admin/batches"
+                  href="/admin/registrations"
                   className="inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Configure Batches
+                  Applications
                 </Link>
               )}
             </div>
           </header>
 
-          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl w-full mx-auto">
+          <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 sm:pt-8 lg:pb-8 max-w-6xl w-full mx-auto">
             {children}
           </main>
         </div>
       </div>
+
+      <nav
+        aria-label="Primary workspace navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#E7E9E3] bg-[#FFFFFF] pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {mobilePrimaryItems.map((item) => {
+          const navItem = navItems.find((candidate) => candidate.href === item.href);
+          const Icon = ICON_MAP[navItem?.iconName ?? ''] ?? LayoutDashboard;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${
+                active ? 'text-[#173D35]' : 'text-[#737B75]'
+              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6A66B]`}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span className="max-w-full truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          aria-controls="workspace-more-menu"
+          onClick={() => setMoreOpen((open) => !open)}
+          className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${
+            moreOpen || !mobilePrimaryHrefs.has(pathname)
+              ? 'text-[#173D35]'
+              : 'text-[#737B75]'
+          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6A66B]`}
+        >
+          <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
+          <button
+            type="button"
+            aria-label="Close More menu"
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-[#202923]/40"
+          />
+          <div
+            id="workspace-more-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More workspace destinations"
+            className="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-xl border-t border-[#E7E9E3] bg-[#FFFFFF] px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#202923]">More</h2>
+              <button
+                type="button"
+                aria-label="Close More menu"
+                onClick={() => setMoreOpen(false)}
+                className="rounded-lg p-2 text-[#525D56] hover:bg-[#F7F5ED]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              {moreSections.map(({ section, items }) => (
+                <section key={section}>
+                  <h3 className="mb-1 px-2 text-xs font-semibold text-[#737B75]">{section}</h3>
+                  <div className="grid grid-cols-1 gap-1">
+                    {items.map((item) => {
+                      const Icon = ICON_MAP[item.iconName] ?? LayoutDashboard;
+                      const active = pathname === item.href;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMoreOpen(false)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm ${
+                            active
+                              ? 'bg-[#173D35] font-medium text-[#FFFFFF]'
+                              : 'text-[#525D56] hover:bg-[#F7F5ED]'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{item.label}</span>
+                          {item.label === 'Notifications' && unreadCount > 0 && (
+                            <span className="ml-auto rounded bg-[#EFECE0] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[#173D35]">
+                              {unreadCount}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
