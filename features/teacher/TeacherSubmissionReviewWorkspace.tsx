@@ -20,11 +20,13 @@ import { TeacherSubmissionBreakdown } from '@/features/teacher/TeacherSubmission
 export function TeacherSubmissionReviewWorkspace({
   fixedCategory,
   mode = 'all',
+  legacyReviewTools = false,
   title,
   subtitle,
 }: {
   fixedCategory?: AssignmentCategory;
   mode?: 'all' | 'feedback_followup';
+  legacyReviewTools?: boolean;
   title: string;
   subtitle: string;
 }) {
@@ -41,6 +43,15 @@ export function TeacherSubmissionReviewWorkspace({
     () => batches.filter((b) => activeTeacher.assignedBatchIds.includes(b.id)),
     [batches, activeTeacher.assignedBatchIds]
   );
+  const eligibleWeeklyBatchIds = useMemo(
+    () =>
+      new Set(
+        assignedBatches
+          .filter((batch) => batch.weeklyThathbeetEnabled && batch.completedMutoonIds.length > 0)
+          .map((batch) => batch.id)
+      ),
+    [assignedBatches]
+  );
 
   const [batchFilter, setBatchFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AssignmentCategory>(
@@ -48,7 +59,7 @@ export function TeacherSubmissionReviewWorkspace({
   );
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'needs_review' | 'corrections' | 'accepted'
+    'all' | 'needs_review' | 'corrections' | 'accepted' | 'submitted' | 'not_submitted'
   >(mode === 'feedback_followup' ? 'corrections' : 'all');
 
   const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
@@ -69,7 +80,8 @@ export function TeacherSubmissionReviewWorkspace({
     return submissions
       .filter((sub) => {
         if (!activeTeacher.assignedBatchIds.includes(sub.batchId)) return false;
-        if (sub.status === 'not_submitted') return false;
+        if (legacyReviewTools && (sub.status === 'not_submitted' || sub.status === 'draft')) return false;
+        if (sub.category === 'weekly_thathbeet' && !eligibleWeeklyBatchIds.has(sub.batchId)) return false;
         if (batchFilter !== 'all' && sub.batchId !== batchFilter) return false;
         if (categoryFilter !== 'all' && sub.category !== categoryFilter) return false;
 
@@ -87,6 +99,10 @@ export function TeacherSubmissionReviewWorkspace({
         if (statusFilter === 'accepted') {
           return sub.status === 'accepted';
         }
+        if (statusFilter === 'submitted') {
+          return sub.status !== 'not_submitted' && sub.status !== 'draft';
+        }
+        if (statusFilter === 'not_submitted') return sub.status === 'not_submitted';
         return true;
       })
       .sort((a, b) => {
@@ -102,6 +118,8 @@ export function TeacherSubmissionReviewWorkspace({
     categoryFilter,
     dateFilter,
     statusFilter,
+    legacyReviewTools,
+    eligibleWeeklyBatchIds,
   ]);
 
   const groupedByDate = useMemo(() => {
@@ -137,7 +155,8 @@ export function TeacherSubmissionReviewWorkspace({
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs text-[#737B75]">
-              Audio Assessment · Organized by Submission Date · {assignedBatches.length} Assigned Batches
+              {legacyReviewTools ? 'Legacy Review Tools · Coordination Pending' : 'Submission Participation · Status Only'}
+              {' · '}{assignedBatches.length} Assigned Batches
             </p>
             <h1 className="font-display text-2xl font-semibold text-[#173D35]">{title}</h1>
             <p className="text-sm text-[#525D56]">{subtitle}</p>
@@ -190,14 +209,25 @@ export function TeacherSubmissionReviewWorkspace({
           </div>
         </div>
 
+        {legacyReviewTools && (
+          <div role="note" className="border-l-4 border-[#C6A66B] bg-[#FAF8F2] px-4 py-3 text-xs text-[#525D56]">
+            Individual audio review is not part of the confirmed teaching workflow. Memorization is checked during weekly live recitals. The legacy controls below remain available only pending program coordination.
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EFECE0] rounded-lg border border-[#E7E9E3] w-fit">
-          {(
-            [
-              { id: 'all', label: 'All Submissions' },
-              { id: 'needs_review', label: 'Awaiting Review' },
-              { id: 'corrections', label: 'Correction / Resubmit' },
-              { id: 'accepted', label: 'Accepted' },
-            ] as const
+          {(legacyReviewTools
+            ? [
+                { id: 'all', label: 'All Records' },
+                { id: 'needs_review', label: 'Awaiting Review' },
+                { id: 'corrections', label: 'Correction / Resubmit' },
+                { id: 'accepted', label: 'Accepted' },
+              ] as const
+            : [
+                { id: 'all', label: 'All' },
+                { id: 'submitted', label: 'Recorded' },
+                { id: 'not_submitted', label: 'Not Submitted' },
+              ] as const
           ).map((tab) => (
             <button
               key={tab.id}
@@ -215,17 +245,19 @@ export function TeacherSubmissionReviewWorkspace({
         </div>
       </div>
 
-      <TeacherSubmissionBreakdown
-        fixedCategory={fixedCategory}
-        controlledBatchId={batchFilter}
-        controlledDate={dateFilter !== 'all' ? dateFilter : undefined}
-        compact
-      />
+      {legacyReviewTools && (
+        <TeacherSubmissionBreakdown
+          fixedCategory={fixedCategory}
+          controlledBatchId={batchFilter}
+          controlledDate={dateFilter !== 'all' ? dateFilter : undefined}
+          compact
+        />
+      )}
 
       {filteredSubmissions.length === 0 ? (
         <EmptyState
-          title="No audio submissions match the active filters"
-          description="Adjust date, batch, category, or review status filters above to inspect other submissions."
+          title="No participation records match these filters"
+          description="Adjust the date, batch, category, or submission status filters."
         />
       ) : (
         <div className="space-y-6">
@@ -236,7 +268,7 @@ export function TeacherSubmissionReviewWorkspace({
                   <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {group.date === 'Undated'
-                      ? 'Undated Recordings'
+                      ? 'Unscheduled Records'
                       : `${formatShortDateLabel(group.date)} · ${group.date}`}
                   </span>
                 </div>
@@ -251,125 +283,112 @@ export function TeacherSubmissionReviewWorkspace({
                   const batch = batches.find((b) => b.id === sub.batchId);
                   const assignment = assignments.find((a) => a.id === sub.assignmentId);
                   const feedbackValue = draftFeedback[sub.id] ?? sub.teacherFeedback ?? '';
+                  const participationStatus =
+                    sub.status === 'not_submitted'
+                      ? 'Not submitted'
+                      : sub.status === 'draft'
+                      ? 'Draft saved'
+                      : 'Recorded';
 
                   return (
-                    <Card key={sub.id}>
-                      <CardHeader
-                        title={`${student?.fullName ?? 'Student'} — ${sub.portionLabel}`}
-                        subtitle={`${batch?.code ?? ''} · ${sub.mutoonTitle} · ${
-                          sub.category === 'daily_thathbeet'
-                            ? 'Daily Thathbeet'
-                            : sub.category === 'new_memorization'
-                            ? 'New Memorization (Once in Week)'
-                            : 'Weekly Thathbeet (Once in Week)'
-                        } · Submitted ${sub.submittedAt ?? group.date} · Attempt ${sub.attemptNumber}`}
-                        action={<StatusBadge status={sub.status} />}
-                      />
-
-                      <div className="mt-5 space-y-4">
-                        {assignment?.arabicExcerpt && (
-                          <ArabicTextBlock
-                            title="Assigned Reference Text"
-                            sourceLabel={assignment.portionLabel}
-                            text={assignment.arabicExcerpt}
-                            size="sm"
-                          />
-                        )}
-
-                        <AudioPlayer
-                          title={`${student?.fullName ?? 'Student'} Audio Recording`}
-                          subtitle={`Submitted ${sub.submittedAt ?? 'Draft'} · Source: ${
-                            sub.recordingSource === 'audio_upload' ? 'Audio Upload' : 'Browser Mic'
-                          }`}
-                          durationSeconds={sub.durationSeconds || 90}
-                          srcUrl={sub.audioUrl}
-                        />
-
-                        <FieldWrapper
-                          label="Teacher Feedback & Correction Notes"
-                          htmlFor={`review-fb-${sub.id}`}
-                          hint="Feedback is immediately visible to the student in their dashboard and submission history."
-                        >
-                          <Textarea
-                            id={`review-fb-${sub.id}`}
-                            rows={2}
-                            value={feedbackValue}
-                            onChange={(e) => {
-                              setSavedNoticeId(null);
-                              setDraftFeedback((prev) => ({ ...prev, [sub.id]: e.target.value }));
-                            }}
-                            placeholder="Specify line accuracy, harakaat corrections, or fluency feedback..."
-                          />
-                        </FieldWrapper>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <Button
-                            size="sm"
-                            onClick={() =>
-                              handleAction(
-                                sub.id,
-                                'accepted',
-                                'Recitation accurate and fluent. Accepted.'
-                              )
-                            }
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Accept</span>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              handleAction(
-                                sub.id,
-                                'correction_needed',
-                                'Review highlighted vowel markings and submit an updated recording.'
-                              )
-                            }
-                          >
-                            <MessageSquareText className="w-3.5 h-3.5" />
-                            <span>Request Correction</span>
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() =>
-                              handleAction(
-                                sub.id,
-                                'resubmission_required',
-                                'Full portion resubmission required due to incomplete recitation.'
-                              )
-                            }
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Require Resubmission</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              handleAction(
-                                sub.id,
-                                'pending_review',
-                                'Marked in review by teacher.'
-                              )
-                            }
-                          >
-                            <span>Mark Pending Review</span>
-                          </Button>
+                    <React.Fragment key={sub.id}>
+                      <div className="flex flex-col gap-2 border-b border-[#E7E9E3] py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#202923]">
+                            {student?.fullName ?? 'Student'} · {sub.portionLabel}
+                          </p>
+                          <p className="mt-1 text-xs text-[#737B75]">
+                            {batch?.code ?? ''} · {sub.mutoonTitle} ·{' '}
+                            {sub.category === 'daily_thathbeet'
+                              ? 'Daily Thathbeet'
+                              : sub.category === 'new_memorization'
+                              ? 'New Memorization'
+                              : 'Weekly Thathbeet'}
+                          </p>
                         </div>
-
-                        {savedNoticeId === sub.id && (
-                          <div className="flex items-center gap-2 text-xs font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg px-3.5 py-2">
-                            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>
-                              Review saved and student notification dispatched. Switch to Student role to
-                              verify live update.
-                            </span>
-                          </div>
-                        )}
+                        <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                          <span className="text-xs text-[#525D56]">{participationStatus}</span>
+                          <span className="text-xs font-mono-tabular text-[#737B75]">
+                            {sub.submittedAt ?? 'No submission'}
+                          </span>
+                        </div>
                       </div>
-                    </Card>
+
+                      {legacyReviewTools && (
+                        <details className="rounded-lg border border-[#ECD5B4] bg-[#FAF8F2] px-4 py-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-[#8A5A18]">
+                            Legacy individual-audio review controls · coordination pending
+                          </summary>
+                          <Card className="mt-3">
+                            <CardHeader
+                              title={`${student?.fullName ?? 'Student'} — ${sub.portionLabel}`}
+                              subtitle={`${batch?.code ?? ''} · ${sub.mutoonTitle} · Submitted ${sub.submittedAt ?? group.date} · Attempt ${sub.attemptNumber}`}
+                              action={<StatusBadge status={sub.status} />}
+                            />
+
+                            <div className="mt-5 space-y-4">
+                              {assignment?.arabicExcerpt && (
+                                <ArabicTextBlock
+                                  title="Assigned Reference Text"
+                                  sourceLabel={assignment.portionLabel}
+                                  text={assignment.arabicExcerpt}
+                                  size="sm"
+                                />
+                              )}
+
+                              <AudioPlayer
+                                title={`${student?.fullName ?? 'Student'} Audio Recording`}
+                                subtitle={`Submitted ${sub.submittedAt ?? 'Draft'} · Source: ${sub.recordingSource === 'audio_upload' ? 'Audio Upload' : 'Browser Mic'}`}
+                                durationSeconds={sub.durationSeconds || 90}
+                                srcUrl={sub.audioUrl}
+                              />
+
+                              <FieldWrapper
+                                label="Legacy teacher feedback"
+                                htmlFor={`review-fb-${sub.id}`}
+                                hint="Use only after the program confirms this workflow."
+                              >
+                                <Textarea
+                                  id={`review-fb-${sub.id}`}
+                                  rows={2}
+                                  value={feedbackValue}
+                                  onChange={(e) => {
+                                    setSavedNoticeId(null);
+                                    setDraftFeedback((prev) => ({ ...prev, [sub.id]: e.target.value }));
+                                  }}
+                                  placeholder="Legacy individual-audio feedback..."
+                                />
+                              </FieldWrapper>
+
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <Button size="sm" onClick={() => handleAction(sub.id, 'accepted', 'Recitation accurate and fluent. Accepted.')}>
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Accept</span>
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => handleAction(sub.id, 'correction_needed', 'Review highlighted vowel markings and submit an updated recording.')}>
+                                  <MessageSquareText className="h-3.5 w-3.5" />
+                                  <span>Request Correction</span>
+                                </Button>
+                                <Button variant="danger" size="sm" onClick={() => handleAction(sub.id, 'resubmission_required', 'Full portion resubmission required due to incomplete recitation.')}>
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span>Require Resubmission</span>
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => handleAction(sub.id, 'pending_review', 'Marked in review by teacher.')}>
+                                  Mark Pending Review
+                                </Button>
+                              </div>
+
+                              {savedNoticeId === sub.id && (
+                                <div className="flex items-center gap-2 rounded-lg border border-[#C2DFD2] bg-[#EFF7F3] px-3.5 py-2 text-xs font-medium text-[#1E6B4B]">
+                                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  <span>Legacy review action saved.</span>
+                                </div>
+                              )}
+                            </div>
+                          </Card>
+                        </details>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </div>
