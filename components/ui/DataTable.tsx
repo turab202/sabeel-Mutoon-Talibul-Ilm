@@ -102,9 +102,26 @@ export function DataTable<T>({
       {filtered.length === 0 ? (
         <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : (
-        <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+        <>
+          <div className="space-y-3 xl:hidden">
+            {filtered.map((row) => (
+              <article
+                key={rowKey(row)}
+                className="space-y-3 rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] p-4"
+              >
+                {columns.map((col) => (
+                  <div key={col.key} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3">
+                    <p className="min-w-0 break-words text-xs font-medium text-[#737B75]">{col.header}</p>
+                    <div className="min-w-0 break-words text-sm text-[#202923]">{col.render(row)}</div>
+                  </div>
+                ))}
+              </article>
+            ))}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] xl:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max border-collapse text-left">
               <thead>
                 <tr className="bg-[#FAF8F2] border-b border-[#E7E9E3] text-xs font-medium text-[#737B75]">
                   {columns.map((col) => (
@@ -138,9 +155,10 @@ export function DataTable<T>({
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

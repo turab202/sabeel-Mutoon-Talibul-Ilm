@@ -57,7 +57,7 @@ export function DevRoleSwitcher() {
               >
                 {students.slice(0, 2).map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.fullName} ({s.batchId === 'batch-03' ? 'Batch 03 · Weekly Active' : 'Batch 04 · New Batch'})
+                    {s.fullName} ({s.batchId === 'batch-03' ? 'Batch 03 · Weekly Active' : 'Batch 04 · Weekly Active'})
                   </option>
                 ))}
               </select>

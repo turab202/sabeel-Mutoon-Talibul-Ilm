@@ -37,8 +37,8 @@ export function Modal({
       aria-modal="true"
       aria-labelledby="modal-title"
     >
-      <div className="w-full max-w-lg bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden shadow-lg">
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#E7E9E3]">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] shadow-lg">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E7E9E3] px-6 py-4">
           <div>
             <h3 id="modal-title" className="text-base font-semibold text-[#202923]">
               {title}
@@ -55,9 +55,9 @@ export function Modal({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-6 py-5 max-h-[70vh] overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
-          <div className="px-6 py-4 bg-[#FAF8F2] border-t border-[#E7E9E3] flex items-center justify-end gap-3">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-[#E7E9E3] bg-[#FAF8F2] px-6 py-4">
             {footer}
           </div>
         )}
