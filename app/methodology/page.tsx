@@ -22,9 +22,9 @@ export default function MethodologyPage() {
     {
       number: '03',
       title: 'New Memorization',
-      subtitle: 'Category B · Assigned Daily Portion',
+      subtitle: 'Category B · Weekly Batch-Scheduled Assignment',
       description:
-        'Students record and submit their newly assigned lines for the day. Teachers review each audio submission, mark status (Accepted, Correction Needed, or Resubmission Required), and provide written corrective notes.',
+        'Students study and submit the new portion assigned for their batch each week. Audio submissions track participation; teachers check memorization during the weekly live recital.',
     },
     {
       number: '04',

@@ -2,35 +2,19 @@
 
 import React from 'react';
 import Link from 'next/link';
-import {
-  Award,
-  BarChart3,
-  BookOpen,
-  CalendarRange,
-  ClipboardCheck,
-  GraduationCap,
-  Layers,
-  Megaphone,
-  Settings,
-  UserPlus,
-  Users,
-  Video,
-} from 'lucide-react';
+import { Bell, CalendarDays, Layers } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { Card, CardHeader } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export default function AdminOverviewPage() {
   const {
     batches,
-    students,
     teachers,
     mutoon,
     applications,
-    submissions,
-    studentResults,
     examinations,
-    announcements,
+    recitalSessions,
+    notifications,
   } = useSabeel();
 
   const openApplications = applications.filter(
@@ -40,241 +24,192 @@ export default function AdminOverviewPage() {
       a.status === 'interview_scheduled'
   );
 
-  const publishedResults = studentResults.filter((r) => r.status === 'published');
-  const draftResults = studentResults.filter((r) => r.status === 'draft');
-  const examGraded = publishedResults.filter((r) => r.examPassStatus !== 'not_applicable');
-  const examPassed = examGraded.filter((r) => r.examPassStatus === 'pass').length;
-  const passRate =
-    examGraded.length > 0 ? Math.round((examPassed / examGraded.length) * 100) : 0;
-
-  const pendingSubmissions = submissions.filter(
-    (s) => s.status === 'submitted' || s.status === 'pending_review'
-  ).length;
-
-  const activeAnnouncements = announcements.filter((a) => !a.archived);
-
-  const quickLinks = [
-    { label: 'Batch Management', href: '/admin/batches', Icon: Layers },
-    { label: 'Student Roster', href: '/admin/students', Icon: Users },
-    { label: 'Teacher Management', href: '/admin/teachers', Icon: GraduationCap },
-    { label: 'Admissions Queue', href: '/admin/registrations', Icon: UserPlus },
-    { label: 'Mutoon Library', href: '/admin/mutoon', Icon: BookOpen },
-    { label: 'Schedule Builder', href: '/admin/schedules', Icon: CalendarRange },
-    { label: 'Weekly Recitals', href: '/admin/recitals', Icon: Video },
-    { label: 'Examinations', href: '/admin/examinations', Icon: ClipboardCheck },
-    { label: 'Results & Marksheets', href: '/admin/results', Icon: Award },
-    { label: 'Reports & Analytics', href: '/admin/reports', Icon: BarChart3 },
-    { label: 'Announcements', href: '/admin/announcements', Icon: Megaphone },
-    { label: 'Scoring & Settings', href: '/admin/settings', Icon: Settings },
-  ];
+  const unreadNotifications = notifications.filter(
+    (notification) => notification.recipientRole === 'admin' && !notification.read
+  );
+  const upcomingRecitals = recitalSessions
+    .filter((session) => session.participationStatus === 'scheduled')
+    .slice(0, 3);
+  const upcomingExaminations = examinations
+    .filter((exam) => exam.availabilityStatus !== 'completed')
+    .slice(0, 3);
+  const upcomingActivities = [
+    ...upcomingRecitals.map((session) => ({
+      id: session.id,
+      title: session.revisionMaterial,
+      date: session.date,
+      detail: `${session.timeLabel} · ${session.timeZone}`,
+      href: '/admin/recitals',
+      kind: 'Live recital',
+    })),
+    ...upcomingExaminations.map((exam) => ({
+      id: exam.id,
+      title: exam.title,
+      date: exam.scheduledDate,
+      detail: `${exam.timeSlot} · ${exam.timeZone}`,
+      href: '/admin/examinations',
+      kind: exam.type === 'oral' ? 'Oral examination' : 'Written examination',
+    })),
+  ]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 4);
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-5">
+      <div className="space-y-5 border-b border-[#E7E9E3] pb-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs text-[#737B75]">Sabeelun Najaah Platform Governance</p>
+            <p className="text-xs text-[#737B75]">Sabeelun Najaah Administration</p>
             <h1 className="font-display text-2xl font-semibold text-[#173D35]">
               Administrator Overview
             </h1>
             <p className="text-sm text-[#525D56]">
-              Cohort oversight across independent Mutoon curricula, admissions, study schedules,
-              audio review queues, examinations, and private results publication.
+              Review pending applications, important alerts, batch status, and upcoming program activity.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href="/admin/batches"
+              href="/admin/registrations"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] transition-colors"
             >
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Manage Batches</span>
+              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Review Applications</span>
             </Link>
             <Link
-              href="/admin/results"
+              href="/admin/batches"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2] transition-colors"
             >
-              <Award className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
-              <span>Publish Results</span>
+              <Layers className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
+              <span>Manage Batches</span>
             </Link>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-4 border-t border-[#E7E9E3]">
+        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-[#E7E9E3]">
           <div>
-            <p className="text-xs text-[#737B75]">Active Batches</p>
-            <p className="text-xl font-semibold font-mono-tabular text-[#173D35]">
-              {batches.length}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-[#737B75]">Enrolled Students</p>
-            <p className="text-xl font-semibold font-mono-tabular text-[#202923]">
-              {batches.reduce((acc, b) => acc + b.studentCount, 0)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-[#737B75]">Open Applications</p>
+            <p className="text-xs text-[#737B75]">Applications to review</p>
             <p className="text-xl font-semibold font-mono-tabular text-[#B4690E]">
               {openApplications.length}
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#737B75]">Pending Audio Reviews</p>
-            <p className="text-xl font-semibold font-mono-tabular text-[#3B5B6D]">
-              {pendingSubmissions}
+            <p className="text-xs text-[#737B75]">Unread notifications</p>
+            <p className="text-xl font-semibold font-mono-tabular text-[#173D35]">
+              {unreadNotifications.length}
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#737B75]">Exam Pass Rate</p>
-            <p className="text-xl font-semibold font-mono-tabular text-[#1E6B4B]">{passRate}%</p>
-          </div>
-          <div>
-            <p className="text-xs text-[#737B75]">Cataloged Mutoon</p>
+            <p className="text-xs text-[#737B75]">Configured batches</p>
             <p className="text-xl font-semibold font-mono-tabular text-[#202923]">
-              {mutoon.length}
+              {batches.length}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Quick Operations Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {quickLinks.map((item) => {
-          const Icon = item.Icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-3.5 hover:border-[#173D35]/40 hover:bg-[#FAF8F2] transition-colors flex items-center gap-2.5"
-            >
-              <div className="w-8 h-8 rounded-lg bg-[#F7F5ED] border border-[#E7E9E3] flex items-center justify-center shrink-0">
-                <Icon className="w-4 h-4 text-[#173D35]" aria-hidden="true" />
-              </div>
-              <span className="text-xs font-medium text-[#202923] leading-tight">
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader
-            title="Independent Batch Configurations"
-            subtitle="Each batch maintains its own current text, completed Mutoon, time zone, and Weekly Thathbeet eligibility"
-            action={
-              <Link
-                href="/admin/batches"
-                className="text-xs font-medium text-[#173D35] hover:underline"
-              >
-                Manage All Batches
-              </Link>
-            }
-          />
-          <div className="mt-4 space-y-3">
-            {batches.map((batch) => {
-              const teacher = teachers.find((t) => t.id === batch.leadTeacherId);
-              const currentMatn = mutoon.find((m) => m.id === batch.currentMutoonId);
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-[#202923]">Batch Overview</h2>
+            <Link href="/admin/batches" className="text-xs font-medium text-[#173D35] hover:underline">
+              All batches
+            </Link>
+          </div>
+          <div className="divide-y divide-[#E7E9E3] border-y border-[#E7E9E3]">
+            {batches.slice(0, 5).map((batch) => {
+              const teacher = teachers.find((item) => item.id === batch.leadTeacherId);
+              const currentMatn = mutoon.find((item) => item.id === batch.currentMutoonId);
               return (
-                <div
-                  key={batch.id}
-                  className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono-tabular text-[#737B75]">
-                      {batch.code} · {batch.level} · {batch.timeZone}
-                    </span>
+                <div key={batch.id} className="flex flex-col gap-1 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-[#202923]">
+                      {batch.code} · {batch.name}
+                    </p>
                     <StatusBadge status={batch.status} />
                   </div>
-                  <p className="text-sm font-semibold text-[#202923]">{batch.name}</p>
                   <p className="text-xs text-[#525D56]">
-                    Current Matn: <strong className="text-[#202923]">{currentMatn?.title ?? '—'}</strong> ·
-                    Completed: {batch.completedMutoonIds.length}
+                    {currentMatn?.title ?? 'No current Mutoon'} · {batch.studentCount} students · {teacher?.fullName ?? 'No lead teacher'}
                   </p>
                   <p className="text-xs text-[#737B75]">
-                    Lead: {teacher?.fullName ?? 'Unassigned'} · Weekly Thathbeet:{' '}
-                    {batch.weeklyThathbeetEnabled ? 'Enabled' : 'Paused (no completed Mutoon)'}
+                    {batch.timeZone} · Weekly Thathbeet {batch.weeklyThathbeetEnabled && batch.completedMutoonIds.length > 0 ? 'assigned' : 'not applicable'}
                   </p>
                 </div>
               );
             })}
           </div>
-        </Card>
+        </section>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader
-              title="Recent Registration Applications"
-              action={
-                <Link
-                  href="/admin/registrations"
-                  className="text-xs font-medium text-[#173D35] hover:underline"
-                >
-                  Review Queue
-                </Link>
-              }
-            />
-            <div className="mt-4 divide-y divide-[#E7E9E3]">
-              {applications.slice(0, 4).map((app) => (
-                <div
-                  key={app.id}
-                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#202923] truncate">{app.fullName}</p>
-                    <p className="text-xs text-[#737B75] font-mono-tabular">
-                      {app.referenceCode} · {app.country}
-                    </p>
-                  </div>
-                  <StatusBadge status={app.status} />
-                </div>
-              ))}
+        <div className="space-y-7">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[#202923]">Applications Needing Attention</h2>
+              <Link href="/admin/registrations" className="text-xs font-medium text-[#173D35] hover:underline">
+                All applications
+              </Link>
             </div>
-            <div className="mt-4 pt-3 border-t border-[#E7E9E3] text-xs text-[#737B75] flex items-center justify-between">
-              <span>Tracked students: {students.length}</span>
-              <span>Published results: {publishedResults.length} · Drafts: {draftResults.length}</span>
-            </div>
-          </Card>
-
-          <Card>
-            <CardHeader
-              title="Active Notices & Exam Summary"
-              action={
-                <Link
-                  href="/admin/announcements"
-                  className="text-xs font-medium text-[#173D35] hover:underline"
-                >
-                  Manage Notices
-                </Link>
-              }
-            />
-            <div className="mt-4 space-y-3">
-              {activeAnnouncements.slice(0, 3).map((ann) => (
-                <div
-                  key={ann.id}
-                  className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3 flex items-start justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#202923] truncate">{ann.title}</p>
-                    <p className="text-xs text-[#737B75] mt-0.5">
-                      {ann.publishedAt} · {ann.audience === 'all' ? 'All Batches' : ann.audience}
-                    </p>
+            {openApplications.length > 0 ? (
+              <div className="divide-y divide-[#E7E9E3] border-y border-[#E7E9E3]">
+                {openApplications.slice(0, 4).map((application) => (
+                  <div key={application.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#202923]">{application.fullName}</p>
+                      <p className="text-xs text-[#737B75]">
+                        {application.referenceCode} · {application.country}
+                      </p>
+                    </div>
+                    <StatusBadge status={application.status} />
                   </div>
-                  {ann.priority === 'important' && (
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#FDF8F0] border border-[#ECD5B4] text-[#B4690E] shrink-0">
-                      Pinned
-                    </span>
-                  )}
-                </div>
-              ))}
-              <div className="pt-2 border-t border-[#E7E9E3] flex items-center justify-between text-xs text-[#737B75]">
-                <span>Scheduled / Active Exams: {examinations.length}</span>
-                <span>Teachers: {teachers.length}</span>
+                ))}
               </div>
+            ) : (
+              <p className="border-y border-[#E7E9E3] py-3 text-sm text-[#737B75]">No applications need attention.</p>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[#202923]">Important Notifications</h2>
+              <Link href="/admin/notifications" className="text-xs font-medium text-[#173D35] hover:underline">
+                View all
+              </Link>
             </div>
-          </Card>
+            {unreadNotifications.length > 0 ? (
+              <div className="divide-y divide-[#E7E9E3] border-y border-[#E7E9E3]">
+                {unreadNotifications.slice(0, 3).map((notification) => (
+                  <Link key={notification.id} href={notification.href} className="block py-3 hover:bg-[#FAF8F2]">
+                    <p className="text-sm font-medium text-[#202923]">{notification.title}</p>
+                    <p className="mt-1 text-xs text-[#737B75]">{notification.message}</p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="border-y border-[#E7E9E3] py-3 text-sm text-[#737B75]">No unread notifications.</p>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[#202923]">Upcoming Program Activity</h2>
+              <CalendarDays className="h-4 w-4 text-[#737B75]" aria-hidden="true" />
+            </div>
+            {upcomingActivities.length > 0 ? (
+              <div className="divide-y divide-[#E7E9E3] border-y border-[#E7E9E3]">
+                {upcomingActivities.map((activity) => (
+                  <Link key={activity.id} href={activity.href} className="flex items-start justify-between gap-3 py-3 hover:bg-[#FAF8F2]">
+                    <div className="min-w-0">
+                      <p className="text-xs text-[#737B75]">{activity.kind} · {activity.date}</p>
+                      <p className="mt-1 truncate text-sm font-medium text-[#202923]">{activity.title}</p>
+                      <p className="mt-1 text-xs text-[#737B75]">{activity.detail}</p>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium text-[#173D35]">Open</span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="border-y border-[#E7E9E3] py-3 text-sm text-[#737B75]">No upcoming recitals or examinations are scheduled.</p>
+            )}
+          </section>
         </div>
       </div>
     </div>

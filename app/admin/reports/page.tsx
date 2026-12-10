@@ -169,15 +169,44 @@ export default function AdminReportsPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader
-          title="Per-Batch Performance Breakdown"
-          subtitle="Submission progress, published marksheets, and Weekly Thathbeet status across cohorts"
-          action={<BarChart3 className="w-4 h-4 text-[#737B75]" aria-hidden="true" />}
-        />
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#202923]">Per-Batch Performance Breakdown</h2>
+          <p className="mt-1 text-sm text-[#737B75]">
+            Submission progress, published marksheets, and batch-specific Weekly Thathbeet status
+          </p>
+        </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+        <div className="divide-y divide-[#E7E9E3] border-y border-[#E7E9E3] xl:hidden">
+          {batches.map((batch) => {
+            const batchSubmissions = submissions.filter((submission) => submission.batchId === batch.id);
+            const batchResults = studentResults.filter(
+              (result) => result.batchId === batch.id && result.status === 'published'
+            );
+            return (
+              <article key={batch.id} className="space-y-2 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[#202923]">{batch.name}</p>
+                    <p className="text-xs font-mono-tabular text-[#737B75]">
+                      {batch.code} · {batch.level}
+                    </p>
+                  </div>
+                  <StatusBadge status={batch.status} />
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <p className="text-[#737B75]">Students <span className="font-mono-tabular font-medium text-[#202923]">{batch.studentCount}</span></p>
+                  <p className="text-[#737B75]">Submissions <span className="font-mono-tabular font-medium text-[#202923]">{batchSubmissions.length}</span></p>
+                  <p className="text-[#737B75]">Published results <span className="font-mono-tabular font-medium text-[#202923]">{batchResults.length}</span></p>
+                  <p className="text-[#737B75]">Weekly Thathbeet <span className="font-medium text-[#202923]">{batch.weeklyThathbeetEnabled && batch.completedMutoonIds.length > 0 ? 'Assigned' : 'Not applicable'}</span></p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] xl:block">
+          <table className="w-full min-w-max border-collapse text-left text-sm">
             <thead>
               <tr className="bg-[#FAF8F2] border-b border-[#E7E9E3] text-xs font-medium text-[#737B75]">
                 <th className="px-4 py-3">Batch</th>
@@ -189,27 +218,27 @@ export default function AdminReportsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7E9E3]">
-              {batches.map((b) => {
-                const bSubs = submissions.filter((s) => s.batchId === b.id);
-                const bRes = studentResults.filter(
-                  (r) => r.batchId === b.id && r.status === 'published'
+              {batches.map((batch) => {
+                const batchSubmissions = submissions.filter((submission) => submission.batchId === batch.id);
+                const batchResults = studentResults.filter(
+                  (result) => result.batchId === batch.id && result.status === 'published'
                 );
                 return (
-                  <tr key={b.id} className="hover:bg-[#FAF8F2]/60">
+                  <tr key={batch.id} className="hover:bg-[#FAF8F2]/60">
                     <td className="px-4 py-3.5">
-                      <p className="font-medium text-[#202923]">{b.name}</p>
+                      <p className="font-medium text-[#202923]">{batch.name}</p>
                       <p className="text-xs font-mono-tabular text-[#737B75]">
-                        {b.code} · {b.level}
+                        {batch.code} · {batch.level}
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={b.status} />
+                      <StatusBadge status={batch.status} />
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular">{b.studentCount}</td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular">{bSubs.length}</td>
-                    <td className="px-4 py-3.5 text-right font-mono-tabular">{bRes.length}</td>
+                    <td className="px-4 py-3.5 text-right font-mono-tabular">{batch.studentCount}</td>
+                    <td className="px-4 py-3.5 text-right font-mono-tabular">{batchSubmissions.length}</td>
+                    <td className="px-4 py-3.5 text-right font-mono-tabular">{batchResults.length}</td>
                     <td className="px-4 py-3.5 text-right text-xs">
-                      {b.weeklyThathbeetEnabled ? 'Active' : 'Paused'}
+                      {batch.weeklyThathbeetEnabled && batch.completedMutoonIds.length > 0 ? 'Assigned' : 'Not applicable'}
                     </td>
                   </tr>
                 );
@@ -217,7 +246,7 @@ export default function AdminReportsPage() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
     </div>
   );
 }
