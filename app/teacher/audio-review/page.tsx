@@ -6,8 +6,9 @@ import { TeacherSubmissionReviewWorkspace } from '@/features/teacher/TeacherSubm
 export default function TeacherAudioReviewPage() {
   return (
     <TeacherSubmissionReviewWorkspace
-      title="Audio Playback & Review"
-      subtitle="Listen to student recordings across Daily Thathbeet, New Memorization, and Weekly Thathbeet, and issue acceptance or correction directives."
+      legacyReviewTools
+      title="Legacy Audio Review Tools"
+      subtitle="This preserved route contains legacy individual-recording actions. They are not part of the confirmed teaching workflow."
     />
   );
 }

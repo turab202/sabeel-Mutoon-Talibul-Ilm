@@ -7,8 +7,9 @@ export default function TeacherFeedbackPage() {
   return (
     <TeacherSubmissionReviewWorkspace
       mode="feedback_followup"
-      title="Feedback, Corrections & Resubmissions"
-      subtitle="Track recordings flagged for line corrections or full resubmission and review updated student attempts."
+      legacyReviewTools
+      title="Legacy Audio Feedback Tools"
+      subtitle="Preserved for coordination review. Memorization feedback belongs with the weekly live recital workflow."
     />
   );
 }
