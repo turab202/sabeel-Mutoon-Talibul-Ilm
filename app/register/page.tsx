@@ -590,7 +590,9 @@ export default function RegisterPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
+                  <h3 className="text-sm font-semibold text-[#173D35]">1. Personal Details</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldWrapper
                     label="Email Address"
                     htmlFor="reg-email"
@@ -723,9 +725,12 @@ export default function RegisterPage() {
                       ))}
                     </Select>
                   </FieldWrapper>
-                </div>
+                  </div>
+                </section>
 
                 {/* Gender */}
+                <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
+                  <h3 className="text-sm font-semibold text-[#173D35]">2. Cohort & Recital Preference</h3>
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[#202923]">
                     Gender <span className="text-[#B42318]">*</span>
@@ -805,8 +810,11 @@ export default function RegisterPage() {
                     ))}
                   </div>
                 </div>
+                </section>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
+                  <h3 className="text-sm font-semibold text-[#173D35]">3. Study Readiness</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldWrapper label="Arabic Reading Fluency" htmlFor="reg-arabic">
                     <Select
                       id="reg-arabic"
@@ -864,11 +872,12 @@ export default function RegisterPage() {
                     placeholder="Any Mutoon or foundational texts studied previously"
                   />
                 </FieldWrapper>
+                </section>
 
                 {/* Program Expectations Covenant */}
                 <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#173D35]">
-                    Please Read What Is Expected of You <span className="text-[#B42318]">*</span>
+                    4. Program Commitments <span className="text-[#B42318]">*</span>
                   </h3>
                   <ul className="space-y-1.5 text-xs text-[#525D56] list-disc pl-4 leading-relaxed">
                     <li>You are expected to memorize the text portion assigned to you.</li>

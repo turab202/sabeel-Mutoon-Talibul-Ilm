@@ -208,6 +208,8 @@ export default function AdminStudentsPage() {
           )}
 
           {!editingStudent && (
+            <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+              <h3 className="text-sm font-semibold text-[#202923]">Student Identity</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FieldWrapper label="Full Name" htmlFor="st-name" required>
                 <Input
@@ -227,8 +229,11 @@ export default function AdminStudentsPage() {
                 />
               </FieldWrapper>
             </div>
+            </section>
           )}
 
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Placement & Status</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Assigned Batch" htmlFor="st-batch" required>
               <Select
@@ -283,6 +288,7 @@ export default function AdminStudentsPage() {
               </FieldWrapper>
             )}
           </div>
+          </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>

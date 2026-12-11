@@ -321,7 +321,9 @@ export default function AdminBatchesPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Cohort Identity</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Batch Code" htmlFor="b-code" required>
               <Input
                 id="b-code"
@@ -343,7 +345,7 @@ export default function AdminBatchesPage() {
                 <option value="completed">Completed</option>
               </Select>
             </FieldWrapper>
-          </div>
+            </div>
 
           <FieldWrapper label="Batch Name" htmlFor="b-name" required>
             <Input
@@ -353,7 +355,10 @@ export default function AdminBatchesPage() {
               placeholder="e.g., Mutoon Talib Al-'Ilm Level 1 — Batch 9 (Sisters Only)"
             />
           </FieldWrapper>
+          </section>
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Enrollment & Level</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <FieldWrapper label="Audience Rule" htmlFor="b-aud">
               <Select
@@ -402,6 +407,10 @@ export default function AdminBatchesPage() {
             />
           </FieldWrapper>
 
+          </section>
+
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Teaching Configuration</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Cohort Time Zone" htmlFor="b-tz" required>
               <Input
@@ -479,8 +488,11 @@ export default function AdminBatchesPage() {
             </p>
           </div>
 
+          </section>
+
           {!editingBatch && (
-            <>
+            <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+              <h3 className="text-sm font-semibold text-[#202923]">New Cohort Details</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FieldWrapper label="Start Date" htmlFor="b-start" required>
                   <Input
@@ -507,7 +519,7 @@ export default function AdminBatchesPage() {
                   placeholder="Describe the cohort focus and supervision..."
                 />
               </FieldWrapper>
-            </>
+            </section>
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">

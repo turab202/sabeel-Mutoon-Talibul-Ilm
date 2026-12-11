@@ -164,6 +164,8 @@ export default function AdminTeachersPage() {
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Teacher Identity</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Full Name" htmlFor="t-name" required>
               <Input
@@ -208,7 +210,10 @@ export default function AdminTeachersPage() {
               onChange={(e) => setDisciplines(e.target.value)}
             />
           </FieldWrapper>
+          </section>
 
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Batch Assignment</h3>
           <div className="space-y-2">
             <p className="text-sm font-medium text-[#202923]">Assign Batches</p>
             <div className="space-y-2 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
@@ -230,6 +235,7 @@ export default function AdminTeachersPage() {
               ))}
             </div>
           </div>
+          </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>
