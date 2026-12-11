@@ -64,13 +64,31 @@ export function WeeklyPortionPackCard({
               <span>3. Explanation of the Shaykh (Sharh)</span>
             </p>
 
-            {pack.explanationAudioTitle && (
-              <AudioPlayer
-                title={pack.explanationAudioTitle}
-                subtitle={pack.bookPageReference ?? 'Recorded commentary'}
-                durationSeconds={pack.explanationAudioDurationSeconds ?? 900}
-                srcUrl={pack.explanationAudioUrl}
-              />
+            {pack.explanationAudioTitle && pack.explanationAudioUrl && (
+              (() => {
+                const isYoutube = /youtube\.com|youtu\.be/.test(pack.explanationAudioUrl);
+                return isYoutube ? (
+                  <a
+                    href={pack.explanationAudioUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 w-full rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] px-4 py-3 text-sm font-medium text-[#173D35] hover:bg-[#FAF8F2] transition-colors"
+                  >
+                    <svg className="w-4 h-4 shrink-0 text-[#FF0000]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.75 15.5v-7l6.5 3.5-6.5 3.5z"/>
+                    </svg>
+                    <span className="truncate">{pack.explanationAudioTitle}</span>
+                    <span className="ml-auto text-xs text-[#737B75] shrink-0">Watch on YouTube →</span>
+                  </a>
+                ) : (
+                  <AudioPlayer
+                    title={pack.explanationAudioTitle}
+                    subtitle={pack.bookPageReference ?? 'Recorded commentary'}
+                    durationSeconds={pack.explanationAudioDurationSeconds ?? 900}
+                    srcUrl={pack.explanationAudioUrl}
+                  />
+                );
+              })()
             )}
 
             <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 space-y-1.5">
