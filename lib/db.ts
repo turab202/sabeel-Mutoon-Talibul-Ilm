@@ -7,16 +7,11 @@ export { schema };
 /**
  * Returns a Drizzle client over Neon's HTTP driver.
  *
- * Call this inside each API route handler rather than using the module-level
- * singleton — this ensures DATABASE_URL is read at request time, so a missing
- * env var produces a clear per-request 500 error rather than crashing the
- * Next.js server process at module-load time.
+ * DATABASE_URL is validated lazily — only when a query is actually executed,
+ * not when the module is imported. This allows Next.js to build the app
+ * without DATABASE_URL being set in the build environment (e.g. GitHub Actions CI).
  *
- * Example:
- *   export async function GET(req: NextRequest) {
- *     const db = getDb();
- *     const rows = await db.select().from(schema.users);
- *   }
+ * Usage: const db = getDb(); inside each API route handler.
  */
 export function getDb() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -31,9 +26,13 @@ export function getDb() {
 }
 
 /**
- * Module-level convenience export.
- * Safe in production (DATABASE_URL is always set on Vercel).
- * In local dev without .env.local, this will throw at the first import of
- * lib/db — use getDb() inside handlers if you need deferred initialisation.
+ * Lazy proxy — the actual Drizzle client is only created on first use,
+ * not at module import time. This prevents build failures when DATABASE_URL
+ * is absent in the build environment while still allowing `import { db }`
+ * syntax across all route files.
  */
-export const db = getDb();
+export const db = new Proxy({} as ReturnType<typeof getDb>, {
+  get(_target, prop) {
+    return getDb()[prop as keyof ReturnType<typeof getDb>];
+  },
+});
