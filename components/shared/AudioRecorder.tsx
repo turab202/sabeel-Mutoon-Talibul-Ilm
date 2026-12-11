@@ -121,10 +121,10 @@ export function AudioRecorder({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-[#E7E9E3]">
         <div>
           <h3 className="text-sm font-semibold text-[#202923]">
-            {isResubmission ? 'Record Corrected Recitation (From Memory)' : 'Record or Upload Recitation (From Memory)'}
+            {isResubmission ? 'Record Updated Recitation (From Memory)' : 'Record or Upload Recitation (From Memory)'}
           </h3>
           <p className="text-xs text-[#737B75] mt-0.5">
-            Recite without reading from the screen · local browser preview stays in-session
+            Recite without reading from the screen · Your live recital will check memorization
           </p>
         </div>
         <span className="text-xs font-mono-tabular text-[#525D56]">
@@ -210,12 +210,12 @@ export function AudioRecorder({
                 onSubmitAudio(recordedSeconds, source, audioUrl);
                 setFeedbackBanner(
                   isResubmission
-                    ? 'Corrected resubmission recorded and queued for teacher review.'
-                    : 'Audio submission recorded and queued for teacher review.'
+                    ? 'Updated recording saved and marked for participation.'
+                    : 'Recording submitted and marked for participation.'
                 );
               }}
             >
-              {isResubmission ? 'Submit Corrected Recording' : 'Submit for Review'}
+              {isResubmission ? 'Submit Updated Recording' : 'Submit Recording'}
             </Button>
           </div>
         </div>
