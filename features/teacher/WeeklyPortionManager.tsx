@@ -88,12 +88,15 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [expYoutubeUrl, setExpYoutubeUrl] = useState('');
   const [explanationNotes, setExplanationNotes] = useState('');
   const [bookPageRef, setBookPageRef] = useState('');
+  const [bookPdfUrl, setBookPdfUrl] = useState<string | undefined>(undefined);
+  const [bookPdfFileName, setBookPdfFileName] = useState<string | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const expAudioInputRef = useRef<HTMLInputElement | null>(null);
+  const bookPdfInputRef = useRef<HTMLInputElement | null>(null);
 
   // ── Derived state ────────────────────────────────────────────────────────────
   const selectedBatch = useMemo(
@@ -172,6 +175,8 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     setExpYoutubeUrl('');
     setExplanationNotes('');
     setBookPageRef('');
+    setBookPdfUrl(undefined);
+    setBookPdfFileName(null);
     setFormError(null);
     setModalOpen(true);
   };
@@ -246,7 +251,7 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
       explanationAudioUrl: resolvedExpAudioUrl,
       explanationAudioDurationSeconds: (expSource === 'audio' && expAudioTitle.trim()) ? 900 : undefined,
       explanationNotes: explanationNotes.trim(),
-      bookPageReference: bookPageRef.trim() || undefined,
+      bookPageReference: (bookPdfUrl ?? bookPageRef.trim()) || undefined,
       authorName: mode === 'admin' ? 'Sabeelun Najaah Academic Office' : activeTeacher.fullName,
     });
 
@@ -673,14 +678,48 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
                   }
                 />
               </FieldWrapper>
-              <FieldWrapper label="Book / Page Reference" htmlFor="wp-pageref">
-                <Input
-                  id="wp-pageref"
-                  value={bookPageRef}
-                  onChange={(e) => setBookPageRef(e.target.value)}
-                  placeholder="e.g., Shaykh Al-Fawzan Sharh, pp. 29–34"
+
+              {/* PDF upload for book pages */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-[#202923]">
+                  Book Pages (PDF) <span className="text-[#737B75] font-normal">— Optional</span>
+                </label>
+                <input
+                  ref={bookPdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setBookPdfFileName(file.name);
+                    setBookPdfUrl(URL.createObjectURL(file));
+                    if (!bookPageRef.trim())
+                      setBookPageRef(file.name.replace(/\.[^.]+$/, ''));
+                  }}
                 />
-              </FieldWrapper>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center"
+                  onClick={() => bookPdfInputRef.current?.click()}
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{bookPdfFileName ? 'Change PDF' : 'Upload Book Pages (PDF)'}</span>
+                </Button>
+                {bookPdfFileName && (
+                  <p className="text-xs text-[#1E6B4B] truncate">📄 {bookPdfFileName}</p>
+                )}
+                {!bookPdfFileName && (
+                  <Input
+                    value={bookPageRef}
+                    onChange={(e) => setBookPageRef(e.target.value)}
+                    placeholder="Or enter reference text, e.g. pp. 29–34"
+                    className="text-xs"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -696,14 +735,48 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
                   }
                 />
               </FieldWrapper>
-              <FieldWrapper label="Book / Page Reference" htmlFor="wp-pageref">
-                <Input
-                  id="wp-pageref"
-                  value={bookPageRef}
-                  onChange={(e) => setBookPageRef(e.target.value)}
-                  placeholder="e.g., Shaykh Al-Fawzan Sharh, pp. 29–34"
+
+              {/* PDF upload for book pages */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-[#202923]">
+                  Book Pages (PDF) <span className="text-[#737B75] font-normal">— Optional</span>
+                </label>
+                <input
+                  ref={bookPdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setBookPdfFileName(file.name);
+                    setBookPdfUrl(URL.createObjectURL(file));
+                    if (!bookPageRef.trim())
+                      setBookPageRef(file.name.replace(/\.[^.]+$/, ''));
+                  }}
                 />
-              </FieldWrapper>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center"
+                  onClick={() => bookPdfInputRef.current?.click()}
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{bookPdfFileName ? 'Change PDF' : 'Upload Book Pages (PDF)'}</span>
+                </Button>
+                {bookPdfFileName && (
+                  <p className="text-xs text-[#1E6B4B] truncate">📄 {bookPdfFileName}</p>
+                )}
+                {!bookPdfFileName && (
+                  <Input
+                    value={bookPageRef}
+                    onChange={(e) => setBookPageRef(e.target.value)}
+                    placeholder="Or enter reference text, e.g. pp. 29–34"
+                    className="text-xs"
+                  />
+                )}
+              </div>
             </div>
 
             <FieldWrapper label="Written Explanation Notes" htmlFor="wp-notes" required>
