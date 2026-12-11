@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SABEEL portal favicon">
+  <rect width="64" height="64" rx="14" fill="#173D35"/>
+  <rect x="5.5" y="5.5" width="53" height="53" rx="10.5" fill="none" stroke="#C6A66B" stroke-width="2"/>
+  <path d="M32 49V23" fill="none" stroke="#F7F5ED" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M32 23C27.2 19.4 21.5 18.2 14.5 19.5V43.8C21.5 42.5 27.2 44 32 48.2V23Z" fill="#F7F5ED"/>
+  <path d="M32 23C36.8 19.4 42.5 18.2 49.5 19.5V43.8C42.5 42.5 36.8 44 32 48.2V23Z" fill="#EFECE0"/>
+  <path d="M32 23C27.2 20 21.5 18.8 14.5 20.1" fill="none" stroke="#C6A66B" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M32 23C36.8 20 42.5 18.8 49.5 20.1" fill="none" stroke="#C6A66B" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M18.5 25.5L27.7 28.1M18.5 30.2L27.7 32.8M18.5 34.9L27.7 37.5" fill="none" stroke="#173D35" stroke-width="1.15" stroke-linecap="round" opacity="0.72"/>
+  <path d="M36.3 28.1L45.5 25.5M36.3 32.8L45.5 30.2M36.3 37.5L45.5 34.9" fill="none" stroke="#173D35" stroke-width="1.15" stroke-linecap="round" opacity="0.72"/>
+  <circle cx="32" cy="15.5" r="3.2" fill="#C6A66B"/>
+  <path d="M32 10.8V12.2M32 18.8V20.2M27.3 15.5H28.7M35.3 15.5H36.7" fill="none" stroke="#C6A66B" stroke-width="1.4" stroke-linecap="round"/>
+</svg>

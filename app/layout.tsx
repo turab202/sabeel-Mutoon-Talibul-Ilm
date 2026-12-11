@@ -47,6 +47,11 @@ export const metadata: Metadata = {
     description:
       'Structured digital learning, memorization, and revision platform for Sabeelun Najaah.',
   },
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
