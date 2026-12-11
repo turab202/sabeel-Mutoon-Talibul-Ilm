@@ -48,7 +48,7 @@ export default function StudentResultsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-[#737B75]">
             <Lock className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
@@ -83,10 +83,10 @@ export default function StudentResultsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
       {/* Exam Passing Policy Note */}
-      <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 flex items-start gap-3 text-xs text-[#525D56]">
+      <div className="border-l-4 border-[#C6A66B] bg-[#FAF8F2] px-4 py-3 flex items-start gap-3 text-xs text-[#525D56]">
         <ShieldCheck className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
         <p className="leading-relaxed">
           <strong className="text-[#202923]">Examination Passing Policy ({activeStudentBatch.code}):</strong>{' '}
@@ -109,7 +109,7 @@ export default function StudentResultsPage() {
           {filteredResults.map((res) => {
             const batch = batches.find((b) => b.id === res.batchId);
             return (
-              <Card key={res.id}>
+              <section key={res.id} className="border-y border-[#E7E9E3] py-4">
                 <CardHeader
                   title={res.mutoonTitle}
                   subtitle={`${batch?.code ?? ''} · ${RESULT_TYPE_LABELS[res.resultType]} · Published ${res.publishedAt ?? '—'}`}
@@ -176,7 +176,7 @@ export default function StudentResultsPage() {
                     <strong className="text-[#202923]">Teacher Remarks:</strong> {res.teacherRemarks}
                   </p>
                 )}
-              </Card>
+              </section>
             );
           })}
         </div>

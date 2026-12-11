@@ -317,7 +317,7 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             {scope === 'admin' ? 'Program-Wide Marksheets' : 'Assigned Cohort Marksheets'} · Staff
@@ -348,7 +348,7 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
             <span>Add Result Entry</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {notice && (
         <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
@@ -434,6 +434,8 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Student &amp; Result</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Student" htmlFor="res-student" required>
               <Select
@@ -475,7 +477,10 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
               ))}
             </Select>
           </FieldWrapper>
+          </section>
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Coursework &amp; Recital Marks</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {activeConfig.useThathbeet && (
               <FieldWrapper label={`Thathbeet / ${activeConfig.maxThathbeet}`} htmlFor="res-th">
@@ -590,7 +595,10 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
               </FieldWrapper>
             )}
           </div>
+          </section>
 
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Summary &amp; Remarks</h3>
           <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
               <span className="text-[#737B75]">Marksheet Total: </span>
@@ -619,6 +627,7 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
               placeholder="Optional remarks shared privately with the student..."
             />
           </FieldWrapper>
+          </section>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>

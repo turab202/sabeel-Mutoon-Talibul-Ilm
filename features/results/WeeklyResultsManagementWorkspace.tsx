@@ -215,7 +215,7 @@ export function WeeklyResultsManagementWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             Ongoing Study Tracking · Distinct from Final Examinations
@@ -241,7 +241,7 @@ export function WeeklyResultsManagementWorkspace({
             <span>Add Weekly Result</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {notice && (
         <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
@@ -301,6 +301,8 @@ export function WeeklyResultsManagementWorkspace({
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Student &amp; Week</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Student" htmlFor="wres-student" required>
               <Select
@@ -353,6 +355,10 @@ export function WeeklyResultsManagementWorkspace({
             </div>
           </div>
 
+          </section>
+
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Weekly Scores</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <FieldWrapper
               label={`Daily / ${activeConfig?.maxThathbeet ?? 20}`}
@@ -416,6 +422,10 @@ export function WeeklyResultsManagementWorkspace({
             <span>Attended Weekly Live Recital</span>
           </label>
 
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Recital &amp; Feedback</h3>
           <FieldWrapper label="Teacher Weekly Feedback" htmlFor="wres-fb">
             <Textarea
               id="wres-fb"
@@ -425,6 +435,7 @@ export function WeeklyResultsManagementWorkspace({
               placeholder="Feedback on Daily Thathbeet retention, New Memorization, and recital fluency..."
             />
           </FieldWrapper>
+          </section>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>

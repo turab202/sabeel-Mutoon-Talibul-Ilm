@@ -21,7 +21,7 @@ export default function StudentWeeklyResultsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1.5">
+      <header className="border-b border-[#E7E9E3] pb-5 space-y-1.5">
         <div className="flex items-center gap-2 text-xs text-[#737B75]">
           <Lock className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
           <span>
@@ -34,7 +34,7 @@ export default function StudentWeeklyResultsPage() {
           Thathbeet, and Live Recital participation. Weekly evaluations are tracked separately from
           final module examinations.
         </p>
-      </div>
+      </header>
 
       {myWeeklyResults.length === 0 ? (
         <EmptyState
@@ -77,7 +77,7 @@ export default function StudentWeeklyResultsPage() {
           {/* Active Week Breakdown */}
           {activeWeek && (
             <div className="lg:col-span-8">
-              <Card>
+              <section className="border-y border-[#E7E9E3] py-4">
                 <CardHeader
                   title={activeWeek.weekLabel}
                   subtitle={`${activeWeek.mutoonTitle} · Published ${activeWeek.publishedAt ?? '—'}`}
@@ -149,7 +149,7 @@ export default function StudentWeeklyResultsPage() {
                     recorded separately under My Results.
                   </span>
                 </div>
-              </Card>
+              </section>
             </div>
           )}
         </div>
