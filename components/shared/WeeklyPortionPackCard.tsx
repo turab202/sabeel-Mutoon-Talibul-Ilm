@@ -93,10 +93,29 @@ export function WeeklyPortionPackCard({
 
             <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 space-y-1.5">
               {pack.bookPageReference && (
-                <p className="text-xs font-medium text-[#173D35] flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{pack.bookPageReference}</span>
-                </p>
+                (() => {
+                  const isPdf = pack.bookPageReference.startsWith('blob:') ||
+                    pack.bookPageReference.toLowerCase().endsWith('.pdf') ||
+                    pack.bookPageReference.includes('/pdf') ||
+                    pack.bookPageReference.startsWith('https') && pack.bookPageReference.includes('.pdf');
+                  return isPdf ? (
+                    <a
+                      href={pack.bookPageReference}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 text-xs font-medium text-[#173D35] hover:underline"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#B4690E]" aria-hidden="true" />
+                      <span>Open Book Pages (PDF)</span>
+                      <span className="text-[#737B75]">↗</span>
+                    </a>
+                  ) : (
+                    <p className="text-xs font-medium text-[#173D35] flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{pack.bookPageReference}</span>
+                    </p>
+                  );
+                })()
               )}
               <p className="text-sm text-[#202923] leading-relaxed">
                 {pack.explanationNotes}
