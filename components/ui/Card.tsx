@@ -39,7 +39,7 @@ export function CardHeader({
       )}
     >
       <div>
-        <h2 className="text-lg font-semibold text-[#202923] tracking-tight">{title}</h2>
+        <h2 className="text-lg font-semibold text-[#202923]">{title}</h2>
         {subtitle && <p className="text-sm text-[#737B75] mt-0.5">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
