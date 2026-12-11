@@ -165,6 +165,8 @@ export default function AdminCoursesPage() {
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Batch &amp; Mutoon</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Target Batch" htmlFor="c-batch" required>
               <Select
@@ -194,7 +196,10 @@ export default function AdminCoursesPage() {
               </Select>
             </FieldWrapper>
           </div>
+          </section>
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Course Details</h3>
           <FieldWrapper label="Course Title" htmlFor="c-title" required>
             <Input
               id="c-title"
@@ -241,6 +246,7 @@ export default function AdminCoursesPage() {
               />
             </FieldWrapper>
           </div>
+          </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>

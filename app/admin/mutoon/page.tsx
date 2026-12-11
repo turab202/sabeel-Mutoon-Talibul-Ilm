@@ -134,6 +134,8 @@ export default function AdminMutoonPage() {
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Text Identity</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="English Title" htmlFor="m-title" required>
               <Input
@@ -177,7 +179,10 @@ export default function AdminMutoonPage() {
               />
             </FieldWrapper>
           </div>
+          </section>
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Curriculum Details</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <FieldWrapper label="Discipline" htmlFor="m-disc">
               <Select
@@ -224,6 +229,10 @@ export default function AdminMutoonPage() {
             </FieldWrapper>
           </div>
 
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Text Content</h3>
           <FieldWrapper label="Summary" htmlFor="m-sum">
             <Input
               id="m-sum"
@@ -245,6 +254,8 @@ export default function AdminMutoonPage() {
               placeholder="أدخل نص المتن مع التشكيل..."
             />
           </FieldWrapper>
+
+          </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>

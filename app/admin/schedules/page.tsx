@@ -217,6 +217,8 @@ export default function AdminSchedulesPage() {
             </div>
           )}
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Batch &amp; Week</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Batch" htmlFor="as-batch" required>
               <Select
@@ -242,7 +244,10 @@ export default function AdminSchedulesPage() {
               />
             </FieldWrapper>
           </div>
+          </section>
 
+          <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+            <h3 className="text-sm font-semibold text-[#202923]">Date &amp; Deadline</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FieldWrapper label="Date" htmlFor="as-date" required>
               <Input
@@ -267,7 +272,10 @@ export default function AdminSchedulesPage() {
               />
             </FieldWrapper>
           </div>
+          </section>
 
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#202923]">Study Portions &amp; Audio</h3>
           <FieldWrapper label="Daily Thathbeet Portion" htmlFor="as-daily" required>
             <Input
               id="as-daily"
@@ -305,6 +313,8 @@ export default function AdminSchedulesPage() {
               placeholder="e.g., Sharh Hadith 19 — Shaykh Sa'eed Hassan"
             />
           </FieldWrapper>
+
+          </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>
