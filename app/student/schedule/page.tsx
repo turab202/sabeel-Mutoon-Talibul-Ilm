@@ -92,7 +92,7 @@ export default function StudentSchedulePage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             {activeStudentBatch.code} · {currentMatn?.title ?? 'Active Mutoon'} · Week{' '}
@@ -137,7 +137,7 @@ export default function StudentSchedulePage() {
             ))}
           </div>
         )}
-      </div>
+      </header>
 
       {/* Three Cadence Checkpoints */}
       <Card>

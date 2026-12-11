@@ -24,7 +24,7 @@ export default function StudentRecitalsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+      <header className="border-b border-[#E7E9E3] pb-5 space-y-1">
         <p className="text-xs text-[#737B75]">
           {activeStudentBatch.code} · Your Time Zone: {activeStudent.timeZone}
         </p>
@@ -32,13 +32,12 @@ export default function StudentRecitalsPage() {
           Weekly Group Recitals
         </h1>
         <p className="text-sm text-[#525D56]">
-          Only your assigned recital circle, revision material, Zoom link, and attendance record
-          appear below.
+          Join your assigned group and prepare the revision portion shown for the live recital.
         </p>
-      </div>
+      </header>
 
       {myGroup ? (
-        <Card>
+        <section>
           <CardHeader
             title={myGroup.name}
             subtitle={`Instructor: ${groupTeacher?.fullName ?? 'Assigned Teacher'} · Cohort Schedule: ${myGroup.displaySchedule}`}
@@ -71,7 +70,7 @@ export default function StudentRecitalsPage() {
               Update My Time Zone
             </Link>
           </div>
-        </Card>
+        </section>
       ) : (
         <EmptyState
           title="No Recital Group Assigned"

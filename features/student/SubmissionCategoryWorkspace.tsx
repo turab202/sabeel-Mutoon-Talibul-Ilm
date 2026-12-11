@@ -40,16 +40,16 @@ const CATEGORY_COPY: Record<
       'Recite from memory every day (Sun–Sat by 11:59 PM cohort time) reinforcing the Mutoon portions you are currently studying.',
   },
   new_memorization: {
-    code: 'Category B · Once in Week (Sun–Sat)',
+    code: 'This Week · Batch-Scheduled Assignment',
     heading: 'New Memorization',
     subtitle:
-      'Recite your newly memorized Mutoon lines from memory once during the Sun–Sat week. Study the text and Shaykh audio in Lessons first, then record here without reading.',
+      'Study the assigned portion, then submit one recording during the Sun–Sat week. Your memorization is checked during the weekly live recital.',
   },
   weekly_thathbeet: {
-    code: 'Category C · Once in Week (Completed Mutoon)',
+    code: 'This Week · Only When Assigned',
     heading: 'Weekly Thathbeet',
     subtitle:
-      'Recite full-book audio recordings from memory for completed Mutoon courses once during the Sun–Sat week (completed courses have no exams — only Weekly Thathbeet).',
+      'Submit the assigned full-book revision once during the Sun–Sat week. This appears only for batches that have completed Mutoon and received a revision assignment.',
   },
 };
 
@@ -174,7 +174,7 @@ export function SubmissionCategoryWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="border-b border-[#E7E9E3] pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             {meta.code} · {activeStudentBatch.name}

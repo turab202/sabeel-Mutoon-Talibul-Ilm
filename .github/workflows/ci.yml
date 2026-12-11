@@ -15,9 +15,10 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: 'https://placeholder.supabase.co'
       SUPABASE_SERVICE_ROLE_KEY: 'placeholder-service-role-key'
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'placeholder-anon-key'
-      JWT_PRIVATE_KEY: 'placeholder-jwt-private-key'
-      JWT_PUBLIC_KEY: 'placeholder-jwt-public-key'
-      SESSION_SECRET: 'placeholder-session-secret'
+      # JWT keys stored as GitHub repository secrets (never inline in this file)
+      JWT_PRIVATE_KEY: ${{ secrets.CI_JWT_PRIVATE_KEY }}
+      JWT_PUBLIC_KEY: ${{ secrets.CI_JWT_PUBLIC_KEY }}
+      SESSION_SECRET: ${{ secrets.CI_SESSION_SECRET }}
       APP_URL: 'http://localhost:3000'
       NEXT_PUBLIC_USE_MOCK_DATA: 'true'
     steps:

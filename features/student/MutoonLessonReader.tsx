@@ -82,7 +82,7 @@ export function MutoonLessonReader() {
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             Mutoon &amp; Lesson Reader · {activeStudentBatch.code}
@@ -171,7 +171,7 @@ export function MutoonLessonReader() {
             </>
           )}
         </div>
-      </div>
+      </header>
 
       {materialTab === 'weekly_packs' ? (
         batchPortionPacks.length === 0 ? (
@@ -200,7 +200,7 @@ export function MutoonLessonReader() {
           {/* Two-Column Reader Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Lesson Selector List */}
-        <div className="lg:col-span-4 bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-4 space-y-2">
+        <div className="lg:col-span-4 border-r-0 lg:border-r border-[#E7E9E3] pr-0 lg:pr-4 space-y-2">
           <p className="px-2 py-1 text-xs font-medium text-[#737B75]">
             Lessons ({visibleLessons.length})
           </p>

@@ -40,7 +40,7 @@ export default function StudentExaminationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <header className="border-b border-[#E7E9E3] pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
             Assessments · {activeStudentBatch.code}
@@ -76,7 +76,7 @@ export default function StudentExaminationsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
       {activeStudentBatch.completedMutoonIds.length > 0 && (
         <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl px-5 py-3.5 text-xs text-[#525D56]">
