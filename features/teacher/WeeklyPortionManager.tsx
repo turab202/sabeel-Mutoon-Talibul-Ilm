@@ -84,6 +84,8 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [expAudioTitle, setExpAudioTitle] = useState('');
   const [expAudioUrl, setExpAudioUrl] = useState<string | undefined>(undefined);
   const [expAudioFileName, setExpAudioFileName] = useState<string | null>(null);
+  const [expSource, setExpSource] = useState<'audio' | 'youtube'>('audio');
+  const [expYoutubeUrl, setExpYoutubeUrl] = useState('');
   const [explanationNotes, setExplanationNotes] = useState('');
   const [bookPageRef, setBookPageRef] = useState('');
 
@@ -166,6 +168,8 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     setExpAudioTitle('');
     setExpAudioUrl(undefined);
     setExpAudioFileName(null);
+    setExpSource('audio');
+    setExpYoutubeUrl('');
     setExplanationNotes('');
     setBookPageRef('');
     setFormError(null);
@@ -196,6 +200,23 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
       return;
     }
 
+    // Validate YouTube URL if provided
+    let resolvedExpAudioUrl = expAudioUrl;
+    let resolvedExpAudioTitle = expAudioTitle.trim() || undefined;
+    if (expSource === 'youtube') {
+      if (!expYoutubeUrl.trim()) {
+        setFormError('Please enter a YouTube link or switch to audio upload.');
+        return;
+      }
+      const ytPattern = /^https?:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/;
+      if (!ytPattern.test(expYoutubeUrl.trim())) {
+        setFormError('Please enter a valid YouTube link (e.g. https://youtube.com/watch?v=...).');
+        return;
+      }
+      resolvedExpAudioUrl = expYoutubeUrl.trim();
+      resolvedExpAudioTitle = expAudioTitle.trim() || 'Shaykh Explanation (YouTube)';
+    }
+
     // 1. Create the assignment record (students see this in their memorization workspace)
     createAssignmentMock({
       batchId: formBatchId,
@@ -221,9 +242,9 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
       audioTitle: audioTitle.trim(),
       audioUrl,
       audioDurationSeconds: durationSec,
-      explanationAudioTitle: expAudioTitle.trim() || undefined,
-      explanationAudioUrl: expAudioUrl,
-      explanationAudioDurationSeconds: expAudioTitle.trim() ? 900 : undefined,
+      explanationAudioTitle: resolvedExpAudioTitle,
+      explanationAudioUrl: resolvedExpAudioUrl,
+      explanationAudioDurationSeconds: (expSource === 'audio' && expAudioTitle.trim()) ? 900 : undefined,
       explanationNotes: explanationNotes.trim(),
       bookPageReference: bookPageRef.trim() || undefined,
       authorName: mode === 'admin' ? 'Sabeelun Najaah Academic Office' : activeTeacher.fullName,
@@ -571,46 +592,108 @@ export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
           <div className="rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#173D35]">3. Explanation of the Shaykh (Sharh)</p>
-              <div>
-                <input
-                  ref={expAudioInputRef}
-                  type="file"
-                  accept="audio/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setExpAudioFileName(file.name);
-                    setExpAudioUrl(URL.createObjectURL(file));
-                    if (!expAudioTitle.trim())
-                      setExpAudioTitle(file.name.replace(/\.[^.]+$/, ''));
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => expAudioInputRef.current?.click()}
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    {expAudioFileName ? 'Change Sharh Audio' : 'Upload Sharh Audio (Optional)'}
-                  </span>
-                </Button>
+              {/* Audio / YouTube toggle */}
+              <div className="flex items-center gap-1 p-0.5 bg-[#FFFFFF] rounded-lg border border-[#E7E9E3]">
+                {(['audio', 'youtube'] as const).map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setExpSource(src)}
+                    className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                      expSource === src
+                        ? 'bg-[#173D35] text-[#FFFFFF]'
+                        : 'text-[#525D56] hover:text-[#202923]'
+                    }`}
+                  >
+                    {src === 'audio' ? 'Upload Audio' : 'YouTube Link'}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {expAudioFileName && (
-              <p className="text-xs text-[#1E6B4B]">Attached explanation audio: {expAudioFileName}</p>
+            {expSource === 'audio' ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={expAudioInputRef}
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setExpAudioFileName(file.name);
+                      setExpAudioUrl(URL.createObjectURL(file));
+                      if (!expAudioTitle.trim())
+                        setExpAudioTitle(file.name.replace(/\.[^.]+$/, ''));
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => expAudioInputRef.current?.click()}
+                  >
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {expAudioFileName ? 'Change Sharh Audio' : 'Upload Sharh Audio (Optional)'}
+                    </span>
+                  </Button>
+                  {expAudioFileName && (
+                    <p className="text-xs text-[#1E6B4B]">Attached: {expAudioFileName}</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <FieldWrapper
+                label="YouTube Link"
+                htmlFor="wp-youtube"
+                hint="Paste the full YouTube URL for the Shaykh's lesson video"
+              >
+                <Input
+                  id="wp-youtube"
+                  type="url"
+                  value={expYoutubeUrl}
+                  onChange={(e) => setExpYoutubeUrl(e.target.value)}
+                  placeholder="https://youtube.com/watch?v=..."
+                />
+              </FieldWrapper>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FieldWrapper label="Explanation Audio Title (Optional)" htmlFor="wp-eatitle">
+              <FieldWrapper label="Explanation Title (displayed to students)" htmlFor="wp-eatitle2">
                 <Input
-                  id="wp-eatitle"
+                  id="wp-eatitle2"
                   value={expAudioTitle}
                   onChange={(e) => setExpAudioTitle(e.target.value)}
-                  placeholder="e.g., Shaykh Sa'eed Hassan — Sharh Lesson 4"
+                  placeholder={
+                    expSource === 'youtube'
+                      ? "e.g., Shaykh Sa'eed Hassan — Lesson 4 (YouTube)"
+                      : "e.g., Shaykh Sa'eed Hassan — Sharh Lesson 4"
+                  }
+                />
+              </FieldWrapper>
+              <FieldWrapper label="Book / Page Reference" htmlFor="wp-pageref">
+                <Input
+                  id="wp-pageref"
+                  value={bookPageRef}
+                  onChange={(e) => setBookPageRef(e.target.value)}
+                  placeholder="e.g., Shaykh Al-Fawzan Sharh, pp. 29–34"
+                />
+              </FieldWrapper>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FieldWrapper label="Explanation Title (displayed to students)" htmlFor="wp-eatitle2">
+                <Input
+                  id="wp-eatitle2"
+                  value={expAudioTitle}
+                  onChange={(e) => setExpAudioTitle(e.target.value)}
+                  placeholder={
+                    expSource === 'youtube'
+                      ? "e.g., Shaykh Sa'eed Hassan — Lesson 4 (YouTube)"
+                      : "e.g., Shaykh Sa'eed Hassan — Sharh Lesson 4"
+                  }
                 />
               </FieldWrapper>
               <FieldWrapper label="Book / Page Reference" htmlFor="wp-pageref">
