@@ -15,6 +15,13 @@
       "when": 1796781821735,
       "tag": "0001_add_submission_unique_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797062987645,
+      "tag": "0002_salty_sabretooth",
+      "breakpoints": true
     }
   ]
 }
