@@ -1,0 +1,132 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, X } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { FieldWrapper, Input } from '@/components/ui/Input';
+
+interface EligibilityRow {
+  studentId: string;
+  studentName: string;
+  eligibilitySource: string;
+  exceptionReason: string | null;
+}
+
+interface Props {
+  paperId: string;
+  onClose(): void;
+}
+
+export function EligibilityPanel({ paperId, onClose }: Props) {
+  const [rows, setRows] = useState<EligibilityRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exceptionStudentId, setExceptionStudentId] = useState('');
+  const [exceptionReason, setExceptionReason] = useState('');
+  const [grantingException, setGrantingException] = useState(false);
+  const [grantError, setGrantError] = useState<string | null>(null);
+
+  const loadEligibility = () => {
+    setLoading(true);
+    setError(null);
+    fetch(`/api/admin/exam-papers/${paperId}/eligibility`)
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load eligibility.');
+        return r.json();
+      })
+      .then((data) => setRows(Array.isArray(data) ? data : data.eligibility ?? []))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Error loading eligibility.'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { loadEligibility(); }, [paperId]);
+
+  const handleGrantException = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!exceptionStudentId.trim()) { setGrantError('Student ID is required.'); return; }
+    setGrantingException(true);
+    setGrantError(null);
+    try {
+      const res = await fetch(`/api/admin/exam-papers/${paperId}/eligibility`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: exceptionStudentId.trim(), exceptionReason: exceptionReason.trim() }),
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Failed to grant exception.'); }
+      setExceptionStudentId('');
+      setExceptionReason('');
+      loadEligibility();
+    } catch (err: unknown) {
+      setGrantError(err instanceof Error ? err.message : 'Failed to grant exception.');
+    } finally {
+      setGrantingException(false);
+    }
+  };
+
+  const sourceLabel = (src: string) => {
+    if (src === 'recital_attendance') return 'Recital';
+    if (src === 'admin_exception') return 'Exception';
+    return 'Automatic';
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#FAF8F2] overflow-y-auto">
+      <div className="max-w-3xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-[#202923]">Exam Eligibility</h2>
+          <Button variant="outline" size="sm" onClick={onClose}>
+            <X className="w-4 h-4" /> Close
+          </Button>
+        </div>
+
+        {loading && <p className="text-sm text-[#737B75]">Loading…</p>}
+        {error && <p className="text-sm text-[#B42318]">{error}</p>}
+
+        {!loading && !error && rows.length === 0 && (
+          <p className="text-sm text-[#737B75] text-center py-8">No eligible students found.</p>
+        )}
+
+        {rows.length > 0 && (
+          <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl divide-y divide-[#E7E9E3]">
+            {rows.map((row) => (
+              <div key={row.studentId} className="flex items-center justify-between px-4 py-3">
+                <div>
+                  <p className="text-sm font-medium text-[#202923]">{row.studentName}</p>
+                  {row.exceptionReason && (
+                    <p className="text-xs text-[#737B75] mt-0.5">{row.exceptionReason}</p>
+                  )}
+                </div>
+                <span className="text-xs font-medium px-2 py-1 rounded bg-[#EFF7F3] text-[#1E6B4B] border border-[#C2DFD2]">
+                  {sourceLabel(row.eligibilitySource)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-[#202923]">Grant Exception</h3>
+          {grantError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{grantError}</span>
+            </div>
+          )}
+          <form onSubmit={handleGrantException} className="space-y-3">
+            <FieldWrapper label="Student ID" htmlFor="el-sid" required>
+              <Input id="el-sid" value={exceptionStudentId} onChange={(e) => setExceptionStudentId(e.target.value)} placeholder="student-xxx" />
+            </FieldWrapper>
+            <FieldWrapper label="Exception Reason" htmlFor="el-reason">
+              <Input id="el-reason" value={exceptionReason} onChange={(e) => setExceptionReason(e.target.value)} placeholder="Reason for exception" />
+            </FieldWrapper>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={grantingException}>
+                {grantingException ? 'Granting…' : 'Grant Exception'}
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
