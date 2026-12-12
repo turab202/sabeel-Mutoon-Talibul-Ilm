@@ -1,23 +1,24 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Award,
   CalendarPlus,
   CheckCircle2,
-  ClipboardCheck,
   ExternalLink,
   Video,
 } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Examination, ExaminationType } from '@/types/domain';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 export default function TeacherExaminationsPage() {
   const {
@@ -47,9 +48,6 @@ export default function TeacherExaminationsPage() {
   const [newDate, setNewDate] = useState('2026-12-18');
   const [newTimeSlot, setNewTimeSlot] = useState('17:00 – 17:20 GMT');
   const [newZoomLink, setNewZoomLink] = useState('https://zoom.us/j/98123456100');
-  const [newFormUrl, setNewFormUrl] = useState(
-    'https://docs.google.com/forms/d/e/1FAIpQLSeMockSabeelExam/viewform'
-  );
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [gradingExam, setGradingExam] = useState<Examination | null>(null);
@@ -59,14 +57,27 @@ export default function TeacherExaminationsPage() {
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
+  type ApiExam = Examination & { participationSummary: Record<string, number> };
+  const [apiExams, setApiExams] = useState<ApiExam[] | null>(null);
+
+  useEffect(() => {
+    if (isMock) return;
+    fetch('/api/teacher/examinations')
+      .then((r) => r.json())
+      .then((data) => setApiExams(Array.isArray(data) ? data : data.examinations ?? []))
+      .catch(() => setApiExams(null));
+  }, []);
+
+  const displayExaminations = isMock ? examinations : (apiExams ?? examinations);
+
   const filteredExams = useMemo(() => {
-    return examinations.filter((exam) => {
+    return displayExaminations.filter((exam) => {
       if (!activeTeacher.assignedBatchIds.includes(exam.batchId)) return false;
       if (typeFilter !== 'all' && exam.type !== typeFilter) return false;
       if (batchFilter !== 'all' && exam.batchId !== batchFilter) return false;
       return true;
     });
-  }, [examinations, activeTeacher.assignedBatchIds, typeFilter, batchFilter]);
+  }, [displayExaminations, activeTeacher.assignedBatchIds, typeFilter, batchFilter]);
 
   const handleOpenGrade = (exam: Examination) => {
     setGradingExam(exam);
@@ -85,10 +96,6 @@ export default function TeacherExaminationsPage() {
       setCreateError('Oral examinations require a Zoom meeting link.');
       return;
     }
-    if (newType === 'written' && !newFormUrl.trim()) {
-      setCreateError('Written examinations require a Google Form assessment URL.');
-      return;
-    }
 
     const result = createExaminationMock({
       batchId: newBatchId,
@@ -98,7 +105,6 @@ export default function TeacherExaminationsPage() {
       scheduledDate: newDate.trim(),
       timeSlot: newTimeSlot.trim(),
       zoomLink: newType === 'oral' ? newZoomLink.trim() : undefined,
-      googleFormUrl: newType === 'written' ? newFormUrl.trim() : undefined,
     });
 
     if (!result.ok) {
@@ -285,6 +291,26 @@ export default function TeacherExaminationsPage() {
                     </div>
                   </div>
 
+                  {exam.type === 'written' && (() => {
+                    const summary = (exam as any).participationSummary as Record<string, number> | undefined;
+                    if (!isMock && summary) {
+                      return (
+                        <p className="text-xs text-[#525D56] bg-[#F7F5ED] border border-[#E7E9E3] rounded-lg px-3.5 py-2.5">
+                          <strong className="text-[#173D35]">Participation:</strong>{' '}
+                          Graded: {summary.graded ?? 0} · In Progress: {summary.in_progress ?? 0} · Submitted: {summary.submitted ?? 0}
+                        </p>
+                      );
+                    }
+                    if (isMock) {
+                      return (
+                        <p className="text-xs text-[#525D56] bg-[#F7F5ED] border border-[#E7E9E3] rounded-lg px-3.5 py-2.5">
+                          {exam.scoreLabel ? `Awaiting results: ${exam.scoreLabel}` : 'Awaiting results'}
+                        </p>
+                      );
+                    }
+                    return null;
+                  })()}
+
                   {exam.teacherFeedback && (
                     <div className="text-sm text-[#525D56] bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg px-4 py-3">
                       <span className="font-medium text-[#173D35]">Recorded Feedback: </span>
@@ -303,21 +329,6 @@ export default function TeacherExaminationsPage() {
                         >
                           <Video className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
                           <span>Open Oral Zoom Room</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
-                      {exam.type === 'written' && exam.googleFormUrl && (
-                        <a
-                          href={exam.googleFormUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2] transition-colors"
-                        >
-                          <ClipboardCheck
-                            className="w-3.5 h-3.5 text-[#173D35]"
-                            aria-hidden="true"
-                          />
-                          <span>Open Google Form</span>
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       )}
@@ -471,17 +482,7 @@ export default function TeacherExaminationsPage() {
                 placeholder="https://zoom.us/j/..."
               />
             </FieldWrapper>
-          ) : (
-            <FieldWrapper label="Google Form URL" htmlFor="exam-gform" required>
-              <Input
-                id="exam-gform"
-                type="url"
-                value={newFormUrl}
-                onChange={(e) => setNewFormUrl(e.target.value)}
-                placeholder="https://docs.google.com/forms/..."
-              />
-            </FieldWrapper>
-          )}
+          ) : null}
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button
