@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
@@ -25,23 +25,19 @@ export function EligibilityPanel({ paperId, onClose }: Props) {
   const [exceptionReason, setExceptionReason] = useState('');
   const [grantingException, setGrantingException] = useState(false);
   const [grantError, setGrantError] = useState<string | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
 
-  const loadEligibility = () => {
-    setLoading(true);
-    setError(null);
+  useEffect(() => {
     fetch(`/api/admin/exam-papers/${paperId}/eligibility`)
       .then((r) => {
         if (!r.ok) throw new Error('Failed to load eligibility.');
         return r.json();
       })
-      .then((data) => setRows(Array.isArray(data) ? data : data.eligibility ?? []))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Error loading eligibility.'))
-      .finally(() => setLoading(false));
-  };
+      .then((data) => { setRows(Array.isArray(data) ? data : data.eligibility ?? []); setLoading(false); })
+      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Error loading eligibility.'); setLoading(false); });
+  }, [paperId, refreshCount]);
 
-  useEffect(() => { loadEligibility(); }, [paperId]);
-
-  const handleGrantException = async (e: React.FormEvent) => {
+  const handleGrantException = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!exceptionStudentId.trim()) { setGrantError('Student ID is required.'); return; }
     setGrantingException(true);
@@ -55,13 +51,14 @@ export function EligibilityPanel({ paperId, onClose }: Props) {
       if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Failed to grant exception.'); }
       setExceptionStudentId('');
       setExceptionReason('');
-      loadEligibility();
+      setLoading(true);
+      setRefreshCount((n) => n + 1);
     } catch (err: unknown) {
       setGrantError(err instanceof Error ? err.message : 'Failed to grant exception.');
     } finally {
       setGrantingException(false);
     }
-  };
+  }, [paperId, exceptionStudentId, exceptionReason]);
 
   const sourceLabel = (src: string) => {
     if (src === 'recital_attendance') return 'Recital';

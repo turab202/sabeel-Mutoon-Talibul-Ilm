@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -37,28 +37,34 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Populate/reset form when modal opens — deferred to avoid synchronous setState in effect
+  const prevOpenRef = useRef(false);
   useEffect(() => {
-    if (!open) return;
-    if (question) {
-      setQuestionText(question.questionText);
-      setArabicText(question.arabicText ?? '');
-      setMarks(String(question.marks));
-      setExplanation(question.explanation ?? '');
-      const opts = question.options.slice(0, 4);
-      setOptions(
-        opts.map((o) => ({ optionText: o.optionText, arabicText: o.arabicText ?? '', isCorrect: o.isCorrect }))
-      );
-      const ci = opts.findIndex((o) => o.isCorrect);
-      setCorrectIndex(ci >= 0 ? ci : 0);
-    } else {
-      setQuestionText('');
-      setArabicText('');
-      setMarks('1');
-      setExplanation('');
-      setOptions(makeDefaultOptions());
-      setCorrectIndex(0);
-    }
-    setError(null);
+    if (!open) { prevOpenRef.current = false; return; }
+    if (prevOpenRef.current) return;
+    prevOpenRef.current = true;
+
+    // Defer to avoid calling setState synchronously in effect body
+    Promise.resolve().then(() => {
+      if (question) {
+        setQuestionText(question.questionText);
+        setArabicText(question.arabicText ?? '');
+        setMarks(String(question.marks));
+        setExplanation(question.explanation ?? '');
+        const opts = question.options.slice(0, 4);
+        setOptions(opts.map((o) => ({ optionText: o.optionText, arabicText: o.arabicText ?? '', isCorrect: o.isCorrect })));
+        const ci = opts.findIndex((o) => o.isCorrect);
+        setCorrectIndex(ci >= 0 ? ci : 0);
+      } else {
+        setQuestionText('');
+        setArabicText('');
+        setMarks('1');
+        setExplanation('');
+        setOptions(makeDefaultOptions());
+        setCorrectIndex(0);
+      }
+      setError(null);
+    });
   }, [open, question]);
 
   const updateOption = (idx: number, field: keyof OptionDraft, value: string | boolean) => {
@@ -86,11 +92,7 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
         ? `/api/admin/exam-questions/${question.id}`
         : `/api/admin/exam-papers/${paperId}/questions`;
       const method = question ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Request failed'); }
       const data = await res.json();
       onSaved(data);
@@ -103,11 +105,7 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={question ? 'Edit Question' : 'Add Question'}
-    >
+    <Modal open={open} onClose={onClose} title={question ? 'Edit Question' : 'Add Question'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
@@ -130,27 +128,11 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
             <div key={idx} className="space-y-1.5 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-[#173D35] w-14 shrink-0">Option {label}</span>
-                <Input
-                  value={options[idx]?.optionText ?? ''}
-                  onChange={(e) => updateOption(idx, 'optionText', e.target.value)}
-                  placeholder={`Option ${label}`}
-                />
+                <Input value={options[idx]?.optionText ?? ''} onChange={(e) => updateOption(idx, 'optionText', e.target.value)} placeholder={`Option ${label}`} />
               </div>
-              <Input
-                value={options[idx]?.arabicText ?? ''}
-                onChange={(e) => updateOption(idx, 'arabicText', e.target.value)}
-                dir="rtl"
-                lang="ar"
-                className="font-arabic"
-                placeholder="Arabic text (optional)"
-              />
+              <Input value={options[idx]?.arabicText ?? ''} onChange={(e) => updateOption(idx, 'arabicText', e.target.value)} dir="rtl" lang="ar" className="font-arabic" placeholder="Arabic text (optional)" />
               <label className="flex items-center gap-2 text-xs text-[#525D56] cursor-pointer">
-                <input
-                  type="radio"
-                  name="correct-option"
-                  checked={correctIndex === idx}
-                  onChange={() => setCorrectIndex(idx)}
-                />
+                <input type="radio" name="correct-option" checked={correctIndex === idx} onChange={() => setCorrectIndex(idx)} />
                 Correct answer
               </label>
             </div>

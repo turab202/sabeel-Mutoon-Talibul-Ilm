@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Eye } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
@@ -13,7 +13,7 @@ import { ExamPreviewModal } from './ExamPreviewModal';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
-export default function ExamBuilderPage() {
+function ExamBuilderInner() {
   const { examinations: mockExams } = useSabeel();
   const searchParams = useSearchParams();
   const urlExamId = searchParams.get('examId');
@@ -21,45 +21,45 @@ export default function ExamBuilderPage() {
   const [selectedExamId, setSelectedExamId] = useState<string | null>(urlExamId);
   const [paper, setPaper] = useState<ExamPaper | null>(null);
   const [questions, setQuestions] = useState<AdminExamQuestionWithOptions[]>([]);
-  const [examinations, setExaminations] = useState<any[]>([]);
+  const [realExaminations, setRealExaminations] = useState<any[]>([]);
   const [papers, setPapers] = useState<ExamPaper[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!isMock);
   const [saving, setSaving] = useState(false);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<AdminExamQuestionWithOptions | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  const examinations = isMock ? mockExams : realExaminations;
+
   // Load examinations and papers on mount (real mode only)
   useEffect(() => {
-    if (isMock) {
-      setExaminations(mockExams);
-      return;
-    }
-    setLoading(true);
+    if (isMock) return;
     Promise.all([
       fetch('/api/admin/examinations').then((r) => r.json()),
       fetch('/api/admin/exam-papers').then((r) => r.json()),
     ])
       .then(([exams, paps]) => {
-        setExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
+        setRealExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
         setPapers(Array.isArray(paps) ? paps : paps.papers ?? []);
+        setLoading(false);
       })
-      .finally(() => setLoading(false));
-  }, [mockExams]);
+      .catch(() => setLoading(false));
+  }, []);
 
-  // When selectedExamId changes, find the paper and load questions
+  // When selectedExamId changes, find the paper and load questions (real mode only)
   useEffect(() => {
-    if (!selectedExamId) { setPaper(null); setQuestions([]); return; }
-    if (isMock) { setPaper(null); setQuestions([]); return; }
+    if (isMock || !selectedExamId) return;
     const found = papers.find((p) => p.examinationId === selectedExamId) ?? null;
-    setPaper(found);
-    if (found) {
-      fetch(`/api/admin/exam-papers/${found.id}/questions`)
-        .then((r) => r.json())
-        .then((data) => setQuestions(Array.isArray(data) ? data : data.questions ?? []));
-    } else {
-      setQuestions([]);
-    }
+    Promise.resolve().then(() => {
+      setPaper(found);
+      if (found) {
+        fetch(`/api/admin/exam-papers/${found.id}/questions`)
+          .then((r) => r.json())
+          .then((data) => setQuestions(Array.isArray(data) ? data : data.questions ?? []));
+      } else {
+        setQuestions([]);
+      }
+    });
   }, [selectedExamId, papers]);
 
   const computedTotalMarks = useMemo(
@@ -131,7 +131,11 @@ export default function ExamBuilderPage() {
       fetch(`/api/admin/exam-questions/${a.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIndex: b.orderIndex }) }),
       fetch(`/api/admin/exam-questions/${b.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIndex: a.orderIndex }) }),
     ]);
-    setQuestions((prev) => { const arr = [...prev]; [arr[idx], arr[idx - 1]] = [{ ...arr[idx], orderIndex: arr[idx - 1].orderIndex }, { ...arr[idx - 1], orderIndex: arr[idx].orderIndex }]; return arr; });
+    setQuestions((prev) => {
+      const arr = [...prev];
+      [arr[idx], arr[idx - 1]] = [{ ...arr[idx], orderIndex: arr[idx - 1].orderIndex }, { ...arr[idx - 1], orderIndex: arr[idx].orderIndex }];
+      return arr;
+    });
   };
 
   const handleMoveDown = async (id: string) => {
@@ -142,7 +146,11 @@ export default function ExamBuilderPage() {
       fetch(`/api/admin/exam-questions/${a.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIndex: b.orderIndex }) }),
       fetch(`/api/admin/exam-questions/${b.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIndex: a.orderIndex }) }),
     ]);
-    setQuestions((prev) => { const arr = [...prev]; [arr[idx], arr[idx + 1]] = [{ ...arr[idx], orderIndex: arr[idx + 1].orderIndex }, { ...arr[idx + 1], orderIndex: arr[idx].orderIndex }]; return arr; });
+    setQuestions((prev) => {
+      const arr = [...prev];
+      [arr[idx], arr[idx + 1]] = [{ ...arr[idx], orderIndex: arr[idx + 1].orderIndex }, { ...arr[idx + 1], orderIndex: arr[idx].orderIndex }];
+      return arr;
+    });
   };
 
   if (loading) {
@@ -205,11 +213,20 @@ export default function ExamBuilderPage() {
       />
 
       <ExamPreviewModal
+        key={previewOpen ? 'open' : 'closed'}
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
         questions={questions}
         paper={paper}
       />
     </div>
+  );
+}
+
+export default function ExamBuilderPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-[#737B75]">Loading…</div>}>
+      <ExamBuilderInner />
+    </Suspense>
   );
 }

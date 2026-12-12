@@ -17,21 +17,11 @@ export function ExamPreviewModal({ open, onClose, questions, paper }: Props) {
 
   const total = questions.length;
   const question = questions[currentIndex] ?? null;
-
   const handlePrev = () => setCurrentIndex((i) => Math.max(0, i - 1));
   const handleNext = () => setCurrentIndex((i) => Math.min(total - 1, i + 1));
 
-  React.useEffect(() => {
-    if (open) setCurrentIndex(0);
-  }, [open]);
-
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Exam Preview"
-      description={paper?.title ?? undefined}
-    >
+    <Modal open={open} onClose={onClose} title="Exam Preview" description={paper?.title ?? undefined}>
       {total === 0 ? (
         <p className="text-sm text-[#737B75] text-center py-8">No questions to preview.</p>
       ) : (
@@ -47,18 +37,14 @@ export function ExamPreviewModal({ open, onClose, questions, paper }: Props) {
                   {question.questionText}
                 </p>
                 {question.arabicText && (
-                  <p
-                    dir="rtl"
-                    lang="ar"
-                    className="font-arabic text-base text-[#202923] leading-loose"
-                  >
+                  <p dir="rtl" lang="ar" className="font-arabic text-base text-[#202923] leading-loose">
                     {question.arabicText}
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                {question.options.map((opt, idx) => (
+                {question.options.map((opt) => (
                   <label
                     key={opt.id}
                     className="flex items-start gap-3 p-3 rounded-lg border border-[#E7E9E3] bg-[#FFFFFF] opacity-70 cursor-not-allowed"
@@ -67,11 +53,7 @@ export function ExamPreviewModal({ open, onClose, questions, paper }: Props) {
                     <div>
                       <span className="text-sm text-[#202923]">{opt.optionText}</span>
                       {opt.arabicText && (
-                        <p
-                          dir="rtl"
-                          lang="ar"
-                          className="font-arabic text-sm text-[#525D56] mt-0.5"
-                        >
+                        <p dir="rtl" lang="ar" className="font-arabic text-sm text-[#525D56] mt-0.5">
                           {opt.arabicText}
                         </p>
                       )}
@@ -80,9 +62,7 @@ export function ExamPreviewModal({ open, onClose, questions, paper }: Props) {
                 ))}
               </div>
 
-              <p className="text-xs text-[#737B75]">
-                Marks: {question.marks}
-              </p>
+              <p className="text-xs text-[#737B75]">Marks: {question.marks}</p>
             </div>
           )}
 

@@ -18,30 +18,29 @@ const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 export default function AdminExaminationsPage() {
   const { batches, mutoon, examinations: mockExaminations } = useSabeel();
 
-  const [examinations, setExaminations] = useState<any[]>([]);
+  const [realExaminations, setRealExaminations] = useState<any[]>([]);
   const [papers, setPapers] = useState<ExamPaper[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!isMock);
   const [createOpen, setCreateOpen] = useState(false);
   const [resultsForPaperId, setResultsForPaperId] = useState<string | null>(null);
   const [eligibilityForPaperId, setEligibilityForPaperId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const examinations = isMock ? mockExaminations : realExaminations;
+
   useEffect(() => {
-    if (isMock) {
-      setExaminations(mockExaminations);
-      return;
-    }
-    setLoading(true);
+    if (isMock) return;
     Promise.all([
       fetch('/api/admin/examinations').then((r) => r.json()),
       fetch('/api/admin/exam-papers').then((r) => r.json()),
     ])
       .then(([exams, paps]) => {
-        setExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
+        setRealExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
         setPapers(Array.isArray(paps) ? paps : paps.papers ?? []);
+        setLoading(false);
       })
-      .finally(() => setLoading(false));
-  }, [mockExaminations]);
+      .catch(() => setLoading(false));
+  }, []);
 
   const paperByExamId = useMemo(() => {
     const map = new Map<string, ExamPaper>();
@@ -50,7 +49,7 @@ export default function AdminExaminationsPage() {
   }, [papers]);
 
   const handleCreated = (exam: any) => {
-    setExaminations((prev) => [exam, ...prev]);
+    setRealExaminations((prev) => [exam, ...prev]);
     setNotice(`Scheduled examination "${exam.title}".`);
   };
 

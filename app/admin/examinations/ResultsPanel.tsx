@@ -26,16 +26,13 @@ export function ResultsPanel({ paperId, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
     fetch(`/api/admin/exam-papers/${paperId}/results`)
       .then((r) => {
         if (!r.ok) throw new Error('Failed to load results.');
         return r.json();
       })
-      .then((data) => setRows(Array.isArray(data) ? data : data.results ?? []))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Error loading results.'))
-      .finally(() => setLoading(false));
+      .then((data) => { setRows(Array.isArray(data) ? data : data.results ?? []); setLoading(false); })
+      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Error loading results.'); setLoading(false); });
   }, [paperId]);
 
   return (
