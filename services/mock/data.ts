@@ -921,7 +921,7 @@ export const MOCK_SUBMISSIONS: AudioSubmission[] = [
     category: 'new_memorization',
     mutoonTitle: "Al-Arba'een An-Nawawiyyah",
     portionLabel: 'Hadith 17–18 (Week 14)',
-    status: 'correction_needed',
+    status: 'submitted',
     durationSeconds: 95,
     assignedDate: '2026-12-05',
     submissionDate: '2026-12-01',
@@ -929,7 +929,7 @@ export const MOCK_SUBMISSIONS: AudioSubmission[] = [
     reviewedAt: '2026-12-02 09:00',
     reviewerName: 'Ustadh Tariq Al-Harbi',
     teacherFeedback:
-      'In Hadith 17, verify the kasrah in «وَلْيُرِحْ ذَبِيحَتَهُ» and re-record the final two lines.',
+      'Keep the steady rhythm and clear the final two lines in the next recital.',
     recordingSource: 'browser_mic',
     attemptNumber: 1,
   },
@@ -1393,7 +1393,7 @@ export const MOCK_RECITAL_GROUPS: RecitalGroup[] = [
     timeUtc: '16:00 UTC',
     displaySchedule: 'Saturdays · 19:00 AST / 16:00 GMT',
     timeZone: 'Asia/Riyadh (UTC+3)',
-    zoomMeetingLink: 'https://zoom.us/j/94201847210',
+    zoomMeetingLink: 'https://us06web.zoom.us/j/7364533982?pwd=pKchhEHzDepkpg7O5AVaf3lVyZdsyc.1&omn=83062023919',
     studentIds: ['student-abdullah', 'student-aisha'],
   },
   {
@@ -1405,8 +1405,20 @@ export const MOCK_RECITAL_GROUPS: RecitalGroup[] = [
     timeUtc: '17:30 UTC',
     displaySchedule: 'Sundays · 17:30 GMT / 12:30 EST',
     timeZone: 'Europe/London (UTC+0)',
-    zoomMeetingLink: 'https://zoom.us/j/94201849951',
+    zoomMeetingLink: 'https://us05web.zoom.us/j/82966957221?pwd=5ulkuqbcS016t79audWbbQDcBrlTcb.1',
     studentIds: ['student-salman', 'student-hamzah'],
+  },
+  {
+    id: 'rg-b02-a',
+    batchId: 'batch-02',
+    name: 'Group A — Saturday Early Morning Circle',
+    teacherId: 'teacher-yusuf',
+    dayOfWeek: 'Saturday',
+    timeUtc: '03:00 UTC',
+    displaySchedule: 'Saturdays · 06:00 KSA / 03:00 GMT',
+    timeZone: 'Asia/Riyadh (UTC+3)',
+    zoomMeetingLink: 'https://us04web.zoom.us/j/74346910999?pwd=3QKMdNnT0SHU7K0N0Vr6bsuD2gogtN.1',
+    studentIds: [],
   },
 ];
 
@@ -1419,7 +1431,7 @@ export const MOCK_RECITAL_SESSIONS: RecitalSession[] = [
     timeLabel: '19:00 AST (16:00 GMT)',
     timeZone: 'Asia/Riyadh (UTC+3)',
     revisionMaterial: "Al-Usool Ath-Thalaathah (Complete) + Al-Arba'een Hadith 1–18",
-    zoomLink: 'https://zoom.us/j/94201847210',
+    zoomLink: 'https://us06web.zoom.us/j/7364533982?pwd=pKchhEHzDepkpg7O5AVaf3lVyZdsyc.1&omn=83062023919',
     instructions:
       'Join 10 minutes before your slot, prepare your camera/microphone check, and have your annotated Matn ready for reference.',
     maxRecitalMarks: 2.5,
@@ -1433,7 +1445,7 @@ export const MOCK_RECITAL_SESSIONS: RecitalSession[] = [
     timeLabel: '19:00 AST (16:00 GMT)',
     timeZone: 'Asia/Riyadh (UTC+3)',
     revisionMaterial: "Al-Qawaa'id Al-Arba' + Al-Arba'een Hadith 1–15",
-    zoomLink: 'https://zoom.us/j/94201847210',
+    zoomLink: 'https://us06web.zoom.us/j/7364533982?pwd=pKchhEHzDepkpg7O5AVaf3lVyZdsyc.1&omn=83062023919',
     instructions: 'Live group recital covering Principles 1–4 and Hadith 12–15.',
     recitalMarksAwarded: 2.5,
     maxRecitalMarks: 2.5,
@@ -1448,7 +1460,7 @@ export const MOCK_RECITAL_SESSIONS: RecitalSession[] = [
     timeLabel: '17:30 GMT (12:30 EST)',
     timeZone: 'Europe/London (UTC+0)',
     revisionMaterial: 'Al-Usool Ath-Thalaathah Section 1 (Lines 1–20)',
-    zoomLink: 'https://zoom.us/j/94201849951',
+    zoomLink: 'https://us05web.zoom.us/j/82966957221?pwd=5ulkuqbcS016t79audWbbQDcBrlTcb.1',
     instructions: 'Each student recites Lines 1–20 clearly with full Harakaat.',
     maxRecitalMarks: 2.5,
     participationStatus: 'scheduled',
@@ -1567,8 +1579,8 @@ export const MOCK_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-01',
     recipientRole: 'student',
-    title: 'Correction requested on New Memorization',
-    message: 'Ustadh Tariq left feedback on Hadith 17–18. Resubmission requested.',
+    title: 'New Memorization submission recorded',
+    message: 'Your Hadith 17–18 recording has been added to your submission history.',
     createdAt: '2026-12-02 09:05',
     read: false,
     href: '/student/new-memorization',
@@ -1826,7 +1838,7 @@ export const MOCK_STUDENT_RESULTS: StudentResultRecord[] = [
     publishedAt: null,
     updatedAt: '2026-12-02',
     publishedBy: 'Ustadh Tariq Al-Harbi',
-    teacherRemarks: 'Draft marks pending Hadith 17–18 resubmission check.',
+    teacherRemarks: 'Draft marks pending final verification for Hadith 17–18.',
   },
   {
     id: 'res-salman-sec1-assess',
@@ -1879,7 +1891,7 @@ export const MOCK_WEEKLY_RESULTS: WeeklyResultRecord[] = [
     weeklyTotal: 47.5,
     weeklyMax: 52.5,
     teacherFeedback:
-      'Consistent daily revision. Complete Hadith 17–18 harakaat correction for full marks next week.',
+      'Consistent daily revision. Continue building accuracy and fluency for next week.',
     publishedAt: '2026-12-01',
   },
   {
@@ -1950,7 +1962,7 @@ export const MOCK_WEEKLY_RESULTS: WeeklyResultRecord[] = [
     weeklyTotal: 34.5,
     weeklyMax: 42.5,
     teacherFeedback:
-      'Good daily Thathbeet streak. Ensure the full Surah Al-Asr proof is included in New Memorization resubmission.',
+      'Good daily Thathbeet streak. Continue including the full Surah Al-Asr proof in New Memorization.',
     publishedAt: '2026-12-01',
   },
 ];
