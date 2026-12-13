@@ -1,0 +1,82 @@
+import { and, eq } from 'drizzle-orm';
+import { db, schema } from '@/lib/db';
+import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
+import { hasPermission } from '@/lib/permissions';
+import { hashPassword } from '@/lib/auth';
+
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_users'))) throw new ApiError(403, 'Forbidden');
+
+    const { searchParams } = new URL(request.url);
+    const batchIdFilter = searchParams.get('batchId');
+    const statusFilter = searchParams.get('status');
+
+    const rows = await db
+      .select({
+        id: schema.studentProfiles.id,
+        batchId: schema.studentProfiles.batchId,
+        recitalGroupId: schema.studentProfiles.recitalGroupId,
+        timeZone: schema.studentProfiles.timeZone,
+        enrolledAt: schema.studentProfiles.enrolledAt,
+        status: schema.studentProfiles.status,
+        dailyThathbeetStreak: schema.studentProfiles.dailyThathbeetStreak,
+        completedAssignments: schema.studentProfiles.completedAssignments,
+        totalAssigned: schema.studentProfiles.totalAssigned,
+        fullName: schema.users.fullName,
+        email: schema.users.email,
+        isActive: schema.users.isActive,
+        createdAt: schema.users.createdAt,
+      })
+      .from(schema.studentProfiles)
+      .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
+      .where(
+        and(
+          batchIdFilter ? eq(schema.studentProfiles.batchId, batchIdFilter) : undefined,
+          statusFilter ? eq(schema.studentProfiles.status, statusFilter) : undefined,
+        ),
+      );
+
+    return ok(rows);
+  } catch (error) {
+    return err(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_users'))) throw new ApiError(403, 'Forbidden');
+
+    const body = await request.json();
+    const { email, password, fullName, batchId, timeZone, recitalGroupId } = body ?? {};
+
+    if (!email || !password || !fullName || !batchId || !timeZone) {
+      throw new ApiError(400, 'Missing required fields');
+    }
+
+    const passwordHash = await hashPassword(password);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const [newUser] = await db
+      .insert(schema.users)
+      .values({ email, passwordHash, role: 'student', fullName })
+      .returning();
+
+    const [profile] = await db
+      .insert(schema.studentProfiles)
+      .values({
+        id: newUser.id, batchId,
+        recitalGroupId: recitalGroupId ?? null,
+        timeZone, enrolledAt: today, status: 'active',
+      })
+      .returning();
+
+    return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile }, 201);
+  } catch (error) {
+    return err(error);
+  }
+}

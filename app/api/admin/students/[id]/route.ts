@@ -1,0 +1,65 @@
+import { eq } from 'drizzle-orm';
+import { db, schema } from '@/lib/db';
+import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
+import { hasPermission } from '@/lib/permissions';
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_users'))) throw new ApiError(403, 'Forbidden');
+    const { id } = await params;
+
+    const [row] = await db
+      .select({
+        id: schema.studentProfiles.id,
+        batchId: schema.studentProfiles.batchId,
+        recitalGroupId: schema.studentProfiles.recitalGroupId,
+        timeZone: schema.studentProfiles.timeZone,
+        enrolledAt: schema.studentProfiles.enrolledAt,
+        status: schema.studentProfiles.status,
+        fullName: schema.users.fullName,
+        email: schema.users.email,
+        isActive: schema.users.isActive,
+      })
+      .from(schema.studentProfiles)
+      .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
+      .where(eq(schema.studentProfiles.id, id))
+      .limit(1);
+
+    if (!row) throw new ApiError(404, 'Student not found');
+    return ok(row);
+  } catch (error) {
+    return err(error);
+  }
+}
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_users'))) throw new ApiError(403, 'Forbidden');
+    const { id } = await params;
+
+    const body = await request.json();
+    const { fullName, batchId, recitalGroupId, timeZone, status } = body ?? {};
+
+    if (fullName !== undefined) {
+      await db.update(schema.users).set({ fullName, updatedAt: new Date() }).where(eq(schema.users.id, id));
+    }
+
+    const profileUpdate: Record<string, unknown> = {};
+    if (batchId !== undefined) profileUpdate.batchId = batchId;
+    if (recitalGroupId !== undefined) profileUpdate.recitalGroupId = recitalGroupId;
+    if (timeZone !== undefined) profileUpdate.timeZone = timeZone;
+    if (status !== undefined) profileUpdate.status = status;
+
+    if (Object.keys(profileUpdate).length > 0) {
+      await db.update(schema.studentProfiles).set(profileUpdate).where(eq(schema.studentProfiles.id, id));
+    }
+
+    return ok({ updated: true });
+  } catch (error) {
+    return err(error);
+  }
+}
