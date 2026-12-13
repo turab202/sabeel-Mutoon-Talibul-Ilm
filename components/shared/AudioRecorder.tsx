@@ -113,15 +113,13 @@ export function AudioRecorder({
   };
 
   const hasClip = !isRecording && recordedSeconds > 0;
-  const isResubmission =
-    existingStatus === 'correction_needed' || existingStatus === 'resubmission_required';
 
   return (
     <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-[#E7E9E3]">
         <div>
           <h3 className="text-sm font-semibold text-[#202923]">
-            {isResubmission ? 'Record Updated Recitation (From Memory)' : 'Record or Upload Recitation (From Memory)'}
+            Record or Upload Recitation (From Memory)
           </h3>
           <p className="text-xs text-[#737B75] mt-0.5">
             Recite without reading from the screen · Your live recital will check memorization
@@ -208,14 +206,10 @@ export function AudioRecorder({
               size="sm"
               onClick={() => {
                 onSubmitAudio(recordedSeconds, source, audioUrl);
-                setFeedbackBanner(
-                  isResubmission
-                    ? 'Updated recording saved and marked for participation.'
-                    : 'Recording submitted and marked for participation.'
-                );
+                setFeedbackBanner('Recording submitted and marked for participation.');
               }}
             >
-              {isResubmission ? 'Submit Updated Recording' : 'Submit Recording'}
+              Submit Recording
             </Button>
           </div>
         </div>
