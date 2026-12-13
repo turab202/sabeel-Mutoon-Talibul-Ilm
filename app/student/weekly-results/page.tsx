@@ -135,7 +135,7 @@ export default function StudentWeeklyResultsPage() {
                 <div className="mt-5 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1.5">
                   <p className="text-xs font-semibold text-[#173D35] inline-flex items-center gap-1.5">
                     <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Teacher Weekly Feedback</span>
+                    <span>Recital Notes</span>
                   </p>
                   <p className="text-sm text-[#525D56] leading-relaxed">
                     {activeWeek.teacherFeedback}

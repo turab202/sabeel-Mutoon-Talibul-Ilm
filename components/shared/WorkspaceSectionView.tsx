@@ -130,9 +130,9 @@ export function WorkspaceSectionView({
               />
 
               {currentSub?.teacherFeedback && (
-                <div className="bg-[#FDF8F0] border border-[#ECD5B4] rounded-xl p-4 space-y-1">
-                  <p className="text-xs font-semibold text-[#B4690E]">
-                    Teacher Review Note · {currentSub.reviewerName}
+                <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 space-y-1">
+                  <p className="text-xs font-semibold text-[#737B75]">
+                    Recital Notes
                   </p>
                   <p className="text-sm text-[#202923]">{currentSub.teacherFeedback}</p>
                 </div>

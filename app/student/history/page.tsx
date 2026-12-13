@@ -187,17 +187,11 @@ export default function StudentSubmissionHistoryPage() {
 
             <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1.5">
               <p className="text-xs font-semibold text-[#173D35]">
-                Teacher Feedback {selectedSub.reviewerName ? `(${selectedSub.reviewerName})` : ''}
+                Submission Record
               </p>
               <p className="text-sm text-[#202923] leading-relaxed">
-                {selectedSub.teacherFeedback ??
-                  'Your recording is in the teacher review queue. Feedback will appear here once reviewed.'}
+                {selectedSub.teacherFeedback ?? 'Submission counted for participation.'}
               </p>
-              {selectedSub.reviewedAt && (
-                <p className="text-[11px] font-mono-tabular text-[#737B75] pt-1">
-                  Reviewed at {selectedSub.reviewedAt}
-                </p>
-              )}
             </div>
           </div>
         )}
