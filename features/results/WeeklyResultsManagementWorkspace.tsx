@@ -425,14 +425,14 @@ export function WeeklyResultsManagementWorkspace({
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-[#202923]">Recital &amp; Feedback</h3>
-          <FieldWrapper label="Teacher Weekly Feedback" htmlFor="wres-fb">
+            <h3 className="text-sm font-semibold text-[#202923]">Recital Record</h3>
+          <FieldWrapper label="Recital Notes (Optional)" htmlFor="wres-fb">
             <Textarea
               id="wres-fb"
               rows={2}
               value={formFeedback}
               onChange={(e) => setFormFeedback(e.target.value)}
-              placeholder="Feedback on Daily Thathbeet retention, New Memorization, and recital fluency..."
+              placeholder="Optional notes from the weekly live recital session..."
             />
           </FieldWrapper>
           </section>
