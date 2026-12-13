@@ -494,21 +494,6 @@ export function SubmissionCategoryWorkspace({
                 </div>
               )}
 
-              {sub?.teacherFeedback && (
-                <div
-                  className={`rounded-xl p-4 border space-y-1 ${
-                    status === 'accepted'
-                      ? 'bg-[#EFF7F3] border-[#C2DFD2]'
-                      : 'bg-[#FDF8F0] border-[#ECD5B4]'
-                  }`}
-                >
-                  <p className="text-xs font-semibold text-[#202923]">
-                    Teacher Feedback · {sub.reviewerName} ({sub.reviewedAt})
-                  </p>
-                  <p className="text-sm text-[#202923] leading-relaxed">{sub.teacherFeedback}</p>
-                </div>
-              )}
-
               {sub && sub.status !== 'not_submitted' && sub.durationSeconds > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-[#737B75]">
