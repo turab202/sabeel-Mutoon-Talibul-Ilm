@@ -48,16 +48,19 @@ export const recitalAttendance = pgTable(
     studentId: uuid('student_id')
       .notNull()
       .references((): AnyPgColumn => studentProfiles.id),
-    participationStatus: text('participation_status').notNull().default('scheduled'),
+    participationStatus: text('participation_status').notNull().default('absent'),
     marksAwarded: numeric('marks_awarded', { precision: 5, scale: 2 }),
     teacherNotes: text('teacher_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
   },
   (table) => [
+    // v3.0: participation is binary — a student either recited or did not.
+    // Numeric per-session recital marks are deprecated; eligibility is derived
+    // from participation rows (see lib/exam-helpers.ts computeEligibility).
     check(
       'recital_attendance_participation_status_check',
-      sql`participation_status IN ('scheduled','attended','absent','excused')`,
+      sql`participation_status IN ('participated','absent')`,
     ),
     unique('recital_attendance_session_student_unique').on(table.sessionId, table.studentId),
   ],

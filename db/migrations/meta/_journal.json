@@ -22,6 +22,13 @@
       "when": 1797062987645,
       "tag": "0002_salty_sabretooth",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0003_admin_permissions",
+      "breakpoints": true
     }
   ]
 }

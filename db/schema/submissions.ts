@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { AnyPgColumn, check, date, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { AnyPgColumn, check, date, index, integer, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { assignments } from './assignments';
 import { batches } from './batches';
 import { studentProfiles } from './profiles';
@@ -29,6 +29,8 @@ export const audioSubmissions = pgTable(
     audioStorageKey: text('audio_storage_key'),
     audioDeletedAt: timestamp('audio_deleted_at', { withTimezone: true }),
     attemptNumber: integer('attempt_number').notNull().default(1),
+    mark: numeric('mark', { precision: 3, scale: 1 }).notNull().default('0'),
+    dueDate: timestamp('due_date', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
   },

@@ -15,12 +15,10 @@ export async function GET(request: Request) {
     const rows = await db
       .select()
       .from(schema.audioSubmissions)
-      .where(
-        and(
-          eq(schema.audioSubmissions.studentId, user.sub),
-          eq(schema.audioSubmissions.batchId, user.batchId),
-        ),
-      )
+      .where(and(
+        eq(schema.audioSubmissions.studentId, user.sub),
+        eq(schema.audioSubmissions.batchId, user.batchId),
+      ))
       .orderBy(desc(schema.audioSubmissions.submittedAt));
 
     return ok(rows);
@@ -39,9 +37,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { assignmentId, durationSeconds, recordingSource, storageKey } = body ?? {};
 
-    if (!assignmentId || typeof assignmentId !== 'string') {
-      throw new ApiError(400, 'assignmentId is required');
-    }
+    if (!assignmentId || typeof assignmentId !== 'string') throw new ApiError(400, 'assignmentId is required');
     if (typeof durationSeconds !== 'number' || durationSeconds < 0) {
       throw new ApiError(400, 'durationSeconds must be a non-negative number');
     }
@@ -70,71 +66,68 @@ export async function POST(request: Request) {
         .where(eq(schema.platformSettings.id, 1))
         .limit(1);
       if (!settings) throw new ApiError(500, 'Platform settings not found');
-      const active = isWeeklyThathbeetActive(
-        batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
-        settings.weeklyThathbeetDefaultEnabled,
-      );
+      const active = isWeeklyThathbeetActive(batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled', settings.weeklyThathbeetDefaultEnabled);
       if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
     }
 
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
 
-    // Atomic upsert — unique constraint on (student_id, assignment_id) prevents double-insert
-    // races. On conflict (re-submission) we update instead of inserting a duplicate row.
-    const [row] = await db
-      .insert(schema.audioSubmissions)
-      .values({
-        assignmentId,
-        studentId: user.sub,
-        batchId,
-        category: assignment.category,
-        mutoonTitle: assignment.title,
-        portionLabel: assignment.portionLabel,
-        status: 'submitted',
-        durationSeconds: durationSeconds ?? 0,
-        assignedDate: assignment.assignedDate,
-        submissionDate: today,
-        submittedAt: now,
-        recordingSource: recordingSource as RecordingSource,
-        audioStorageKey: storageKey ?? null,
-        attemptNumber: 1,
-      })
-      .onConflictDoUpdate({
-        target: [schema.audioSubmissions.studentId, schema.audioSubmissions.assignmentId],
-        set: {
-          status: 'submitted',
-          audioStorageKey: storageKey ?? null,
-          durationSeconds: durationSeconds ?? 0,
-          submittedAt: now,
-          submissionDate: today,
-          attemptNumber: sql`${schema.audioSubmissions.attemptNumber} + 1`,
-          updatedAt: now,
-        },
-      })
-      .returning();
+    // No resubmission (user decision Q2): an existing row for this student +
+    // assignment pair is rejected with 409; the unique constraint is the
+    // race-safe backstop for simultaneous first-time submissions.
+    const [existing] = await db
+      .select({ id: schema.audioSubmissions.id })
+      .from(schema.audioSubmissions)
+      .where(and(
+        eq(schema.audioSubmissions.studentId, user.sub),
+        eq(schema.audioSubmissions.assignmentId, assignmentId),
+      ))
+      .limit(1);
+    if (existing) throw new ApiError(409, 'Assignment already submitted — resubmission is not allowed');
 
-    // Increment completed_assignments only on first-time submission.
-    // We use a conditional WHERE clause so the UPDATE only fires when completedAssignments
-    // has not yet been credited for this assignment — checking the returned attemptNumber
-    // is insufficient in concurrent scenarios because two simultaneous first-time submissions
-    // could both return attemptNumber=1 from the upsert.
-    // Instead we check whether this student+assignment pair existed before by using
-    // attemptNumber: the DB upsert sets it to old+1 on conflict, so if it comes back as 1
-    // it was a genuine insert (the unique constraint ensures only one insert wins).
-    // The second concurrent request will trigger the onConflict branch, incrementing
-    // attemptNumber to 2, so it will not reach this block.
-    if (row.attemptNumber === 1) {
-      await db
-        .update(schema.studentProfiles)
-        .set({
-          completedAssignments: sql`${schema.studentProfiles.completedAssignments} + 1`,
+    // Mark is computed once at submission time: 1.0 on time, 0.5 late.
+    const dueDate = assignment.dueDate;
+    const mark = now <= dueDate ? '1.0' : '0.5';
+
+    let row;
+    try {
+      [row] = await db
+        .insert(schema.audioSubmissions)
+        .values({
+          assignmentId,
+          studentId: user.sub,
+          batchId,
+          category: assignment.category,
+          mutoonTitle: assignment.title,
+          portionLabel: assignment.portionLabel,
+          status: 'submitted',
+          durationSeconds: durationSeconds ?? 0,
+          assignedDate: assignment.assignedDate,
+          submissionDate: today,
+          submittedAt: now,
+          recordingSource: recordingSource as RecordingSource,
+          audioStorageKey: storageKey ?? null,
+          attemptNumber: 1,
+          dueDate,
+          mark,
         })
-        .where(eq(schema.studentProfiles.id, user.sub));
+        .returning();
+    } catch (dbErr: unknown) {
+      const msg = dbErr instanceof Error ? dbErr.message : '';
+      if (msg.includes('unique') || msg.includes('duplicate')) {
+        throw new ApiError(409, 'Assignment already submitted — resubmission is not allowed');
+      }
+      throw dbErr;
     }
 
-    const status = row.attemptNumber === 1 ? 201 : 200;
-    return ok(row, status);
+    // Fresh insert by construction — credit the counter exactly once.
+    await db
+      .update(schema.studentProfiles)
+      .set({ completedAssignments: sql`${schema.studentProfiles.completedAssignments} + 1` })
+      .where(eq(schema.studentProfiles.id, user.sub));
+
+    return ok(row, 201);
   } catch (error) {
     return err(error);
   }

@@ -141,15 +141,14 @@ export async function computeEligibility(
 
   if (!latestSession) return;
 
-  // Students who actually recited (attended + marks > 0) in that session
+  // Students who actually recited (participated) in that session
   const attended = await d
     .select({ studentId: schema.recitalAttendance.studentId })
     .from(schema.recitalAttendance)
     .where(
       and(
         eq(schema.recitalAttendance.sessionId, latestSession.id),
-        eq(schema.recitalAttendance.participationStatus, 'attended'),
-        sql`${schema.recitalAttendance.marksAwarded} > 0`,
+        eq(schema.recitalAttendance.participationStatus, 'participated'),
       ),
     );
 
