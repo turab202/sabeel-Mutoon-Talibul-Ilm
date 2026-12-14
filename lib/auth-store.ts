@@ -65,5 +65,7 @@ export const authStore = {
 };
 
 export function useAuthUser(): AuthUser | null {
-  return useSyncExternalStore(subscribe, () => getUser());
+  // Server snapshot keeps prerendered workspace shells valid; client hydration
+  // re-renders with the in-memory user once mounted.
+  return useSyncExternalStore(subscribe, () => getUser(), () => null);
 }

@@ -11,7 +11,7 @@ import { FieldWrapper, Input } from '@/components/ui/Input';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { UserRole } from '@/types/domain';
 import { authStore } from '@/lib/auth-store';
-import { apiFetch } from '@/lib/api-client';
+import { ApiClientError, apiFetch } from '@/lib/api-client';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -21,6 +21,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +32,7 @@ export default function LoginPage() {
     setError(null);
 
     if (!isMock) {
+      setSubmitting(true);
       try {
         const data = await apiFetch<{
           accessToken: string;
@@ -49,8 +51,20 @@ export default function LoginPage() {
         return;
       } catch (err: unknown) {
         authStore.clearToken();
-        setError(err instanceof Error ? err.message : 'Sign-in failed.');
+        if (err instanceof ApiClientError) {
+          setError(
+            err.status === 401
+              ? 'Invalid email or password.'
+              : err.status === 400
+              ? err.message
+              : 'Sign-in failed. Please try again.'
+          );
+        } else {
+          setError('Sign-in failed. Please try again.');
+        }
         return;
+      } finally {
+        setSubmitting(false);
       }
     }
 
@@ -125,13 +139,14 @@ export default function LoginPage() {
               </Link>
             </div>
 
-            <Button type="submit" className="w-full">
-              Sign In
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? 'Signing in…' : 'Sign In'}
             </Button>
           </form>
         </div>
 
         {/* Clearly labeled Development-Only Role Switcher */}
+        {isMock && (
         <div className="bg-[#EFECE0] border border-[#D4D8CE] rounded-xl p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#173D35]">
             <Wrench className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -176,6 +191,7 @@ export default function LoginPage() {
             </Button>
           </div>
         </div>
+        )}
       </main>
 
       <PublicFooter />

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   AudioLines,
   Award,
@@ -24,6 +24,7 @@ import {
   LayoutDashboard,
   Library,
   ListChecks,
+  LogOut,
   Megaphone,
   MoreHorizontal,
   MessageSquareText,
@@ -46,6 +47,14 @@ import {
 import { UserRole } from '@/types/domain';
 import { DevRoleSwitcher } from '@/components/shared/DevRoleSwitcher';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { authStore, useAuthUser, type AuthUser } from '@/lib/auth-store';
+import { apiFetch } from '@/lib/api-client';
+import { useStudentNotifications } from '@/hooks/student/useStudentNotifications';
+import { useTeacherNotifications } from '@/hooks/teacher/useTeacherNotifications';
+import { useAdminNotifications } from '@/hooks/admin/useAdminNotifications';
+import type { ApiNotificationRow } from '@/types/api';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   AudioLines,
@@ -88,14 +97,83 @@ export function WorkspaceShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [sessionReady, setSessionReady] = useState(isMock);
   const { setActiveRole, activeStudent, activeStudentBatch, activeTeacher, notifications } =
     useSabeel();
+  const authUser = useAuthUser();
 
   useEffect(() => {
+    if (!isMock) return;
     setActiveRole(role);
   }, [role, setActiveRole]);
+
+  // Real mode: restore an in-memory session from the httpOnly refresh cookie.
+  useEffect(() => {
+    if (isMock || sessionReady) return;
+    let active = true;
+    const restoreSession = async () => {
+      try {
+        if (!authUser) {
+          const refresh = await apiFetch<{ accessToken: string }>('/api/auth/refresh', {
+            method: 'POST',
+            retry: false,
+            skipAuth: true,
+          });
+          authStore.setToken(refresh.accessToken);
+          const me = await apiFetch<{
+            id: string;
+            email: string;
+            role: AuthUser['role'];
+          }>('/api/auth/me', { retry: false });
+          authStore.setUser({
+            id: me.id,
+            email: me.email,
+            role: me.role,
+            fullName: authStore.getUser()?.fullName ?? me.email,
+          });
+        }
+      } catch {
+        authStore.clearAll();
+      } finally {
+        if (active) {
+          setSessionReady(true);
+          if (!authStore.getUser()) router.replace('/login');
+        }
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [authUser, sessionReady, router]);
+
+  // Real mode: guard the workspace against a JWT role that does not match the route.
+  useEffect(() => {
+    if (isMock || !authUser || authUser.role === role) return;
+    router.replace(`/${authUser.role}`);
+  }, [authUser, role, router]);
+
+  const studentNotifications = useStudentNotifications(true, {
+    enabled: !isMock && role === 'student',
+  });
+  const teacherNotifications = useTeacherNotifications(true, {
+    enabled: !isMock && role === 'teacher',
+  });
+  const adminNotifications = useAdminNotifications({
+    enabled: !isMock && role === 'admin',
+  });
+  const realNotificationRows: ApiNotificationRow[] | undefined =
+    role === 'student'
+      ? studentNotifications.data
+      : role === 'teacher'
+      ? teacherNotifications.data
+      : adminNotifications.data;
+  const unreadCount = isMock
+    ? notifications.filter((n) => n.recipientRole === role && !n.read).length
+    : (realNotificationRows?.filter((row) => row.readAt == null).length ?? 0);
 
   const navItems = WORKSPACE_NAVIGATION[role];
   const currentNav = navItems.find((item) => item.href === pathname);
@@ -115,9 +193,6 @@ export function WorkspaceShell({
       ),
     }))
     .filter((group) => group.items.length > 0);
-  const unreadCount = notifications.filter(
-    (n) => n.recipientRole === role && !n.read
-  ).length;
 
   useEffect(() => {
     let active = true;
@@ -163,19 +238,31 @@ export function WorkspaceShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [moreOpen]);
 
-  const identityName =
-    role === 'student'
+  const handleLogout = async () => {
+    await apiFetch('/api/auth/logout', { method: 'POST', retry: false }).catch(() => null);
+    authStore.clearAll();
+    router.push('/login');
+  };
+
+  const identityName = isMock
+    ? role === 'student'
       ? activeStudent.fullName
       : role === 'teacher'
       ? activeTeacher.fullName
-      : ROLE_META.admin.defaultUser;
+      : ROLE_META.admin.defaultUser
+    : authUser?.fullName ?? ROLE_META[role].label;
 
-  const identitySub =
-    role === 'student'
+  const identitySub = isMock
+    ? role === 'student'
       ? `${activeStudentBatch.code} · ${activeStudent.timeZone}`
       : role === 'teacher'
       ? `${activeTeacher.assignedBatchIds.length} assigned batches`
-      : 'Program Administration';
+      : 'Program Administration'
+    : role === 'student'
+    ? 'Student workspace'
+    : role === 'teacher'
+    ? 'Teacher workspace'
+    : 'Program Administration';
 
   const SidebarContent = (
     <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#E7E9E3]">
@@ -258,7 +345,7 @@ export function WorkspaceShell({
         })}
       </nav>
 
-      <div className="p-4 border-t border-[#E7E9E3]">
+      <div className="p-4 border-t border-[#E7E9E3] space-y-1">
         <Link
           href="/"
           className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[#525D56] hover:bg-[#F7F5ED] hover:text-[#173D35] transition-colors"
@@ -266,27 +353,39 @@ export function WorkspaceShell({
           <span>Public Program Site</span>
           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
+        {!isMock && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[#525D56] hover:bg-[#F7F5ED] hover:text-[#173D35] transition-colors cursor-pointer"
+          >
+            <span>Sign Out</span>
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED]">
-      <DevRoleSwitcher />
+      {isMock && <DevRoleSwitcher />}
 
+      {!isMock && (!sessionReady || !authUser || authUser.role !== role) ? null : (
+      <>
       <div className="flex-1 flex min-h-0">
         <aside className="hidden lg:block w-[264px] shrink-0">{SidebarContent}</aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="bg-[#FFFFFF] border-b border-[#E7E9E3] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+          <header className="bg-[#FFFFFF] border-b border-[#E7E9E3] px-3 min-[400px]:px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm min-w-0">
-                <span className="text-[#737B75] whitespace-nowrap shrink-0">SABEEL</span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#737B75] shrink-0" aria-hidden="true" />
-                <span className="text-[#737B75] whitespace-nowrap shrink-0">
+                <span className="hidden text-[#737B75] whitespace-nowrap shrink-0 sm:inline">SABEEL</span>
+                <ChevronRight className="hidden w-3.5 h-3.5 text-[#737B75] shrink-0 sm:block" aria-hidden="true" />
+                <span className="hidden text-[#737B75] whitespace-nowrap shrink-0 sm:inline">
                   {ROLE_META[role].label}
                 </span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#737B75] shrink-0" aria-hidden="true" />
+                <ChevronRight className="hidden w-3.5 h-3.5 text-[#737B75] shrink-0 sm:block" aria-hidden="true" />
                 <span className="font-medium text-[#202923] truncate">{resolvedTitle}</span>
               </nav>
             </div>
@@ -295,7 +394,7 @@ export function WorkspaceShell({
               {role === 'teacher' && (
                 <Link
                   href="/teacher/recitals"
-                  className="inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
+                  className="hidden sm:inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
                 >
                   Live Recitals
                 </Link>
@@ -303,7 +402,7 @@ export function WorkspaceShell({
               {role === 'admin' && (
                 <Link
                   href="/admin/registrations"
-                  className="inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
+                  className="hidden sm:inline-flex items-center h-8 px-3 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] whitespace-nowrap shrink-0 transition-colors"
                 >
                   Applications
                 </Link>
@@ -311,7 +410,7 @@ export function WorkspaceShell({
             </div>
           </header>
 
-          <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 sm:pt-8 lg:pb-8 max-w-6xl w-full mx-auto">
+          <main className="flex-1 px-3 min-[400px]:px-4 sm:px-6 lg:px-8 pt-6 pb-24 sm:pt-8 lg:pb-8 max-w-6xl w-full mx-auto">
             {children}
           </main>
         </div>
@@ -417,6 +516,8 @@ export function WorkspaceShell({
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
