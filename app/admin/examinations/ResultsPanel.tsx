@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { apiFetch } from '@/lib/api-client';
 
 interface ResultRow {
   sessionId: string;
@@ -26,12 +27,8 @@ export function ResultsPanel({ paperId, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/admin/exam-papers/${paperId}/results`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to load results.');
-        return r.json();
-      })
-      .then((data) => { setRows(Array.isArray(data) ? data : data.results ?? []); setLoading(false); })
+    apiFetch<ResultRow[]>(`/api/admin/exam-papers/${paperId}/results`)
+      .then((data) => { setRows(Array.isArray(data) ? data : []); setLoading(false); })
       .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Error loading results.'); setLoading(false); });
   }, [paperId]);
 

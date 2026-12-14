@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Textarea } from '@/components/ui/Input';
 import { AdminExamQuestionWithOptions } from '@/types/exam';
+import { apiFetch } from '@/lib/api-client';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 
@@ -92,9 +93,7 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
         ? `/api/admin/exam-questions/${question.id}`
         : `/api/admin/exam-papers/${paperId}/questions`;
       const method = question ? 'PUT' : 'POST';
-      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Request failed'); }
-      const data = await res.json();
+      const data = await apiFetch<AdminExamQuestionWithOptions>(url, { method, body: payload });
       onSaved(data);
       onClose();
     } catch (err: unknown) {
@@ -105,8 +104,8 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={question ? 'Edit Question' : 'Add Question'}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <Modal open={open} onClose={onClose} title={question ? 'Edit Question' : 'Add Question'} description="Use one clear question and select one correct answer." size="lg">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -122,22 +121,24 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
           <Textarea id="qm-arabic" rows={2} dir="rtl" lang="ar" className="font-arabic" value={arabicText} onChange={(e) => setArabicText(e.target.value)} />
         </FieldWrapper>
 
-        <div className="space-y-3">
-          <p className="text-sm font-medium text-[#202923]">Options</p>
+        <fieldset className="space-y-3">
+          <legend className="mb-1 text-[13px] font-semibold text-[#202923]">Answer Options</legend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {OPTION_LABELS.map((label, idx) => (
-            <div key={idx} className="space-y-1.5 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
+            <div key={idx} className={`space-y-2 rounded-lg border p-3 ${correctIndex === idx ? 'border-[#173D35] bg-[#EFF7F3]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#173D35] w-14 shrink-0">Option {label}</span>
-                <Input value={options[idx]?.optionText ?? ''} onChange={(e) => updateOption(idx, 'optionText', e.target.value)} placeholder={`Option ${label}`} />
+                <span className="text-xs font-semibold text-[#173D35] w-16 shrink-0">Option {label}</span>
+                <Input value={options[idx]?.optionText ?? ''} onChange={(e) => updateOption(idx, 'optionText', e.target.value)} placeholder={`Answer ${label}`} required />
               </div>
               <Input value={options[idx]?.arabicText ?? ''} onChange={(e) => updateOption(idx, 'arabicText', e.target.value)} dir="rtl" lang="ar" className="font-arabic" placeholder="Arabic text (optional)" />
-              <label className="flex items-center gap-2 text-xs text-[#525D56] cursor-pointer">
+              <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-[#525D56] cursor-pointer">
                 <input type="radio" name="correct-option" checked={correctIndex === idx} onChange={() => setCorrectIndex(idx)} />
                 Correct answer
               </label>
             </div>
           ))}
-        </div>
+          </div>
+        </fieldset>
 
         <FieldWrapper label="Marks" htmlFor="qm-marks">
           <Input id="qm-marks" type="number" min={1} value={marks} onChange={(e) => setMarks(e.target.value)} />

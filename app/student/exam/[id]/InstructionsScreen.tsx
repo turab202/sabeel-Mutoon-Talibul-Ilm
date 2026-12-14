@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Clock, FileText } from 'lucide-react';
 import { ExamQuestionWithOptions } from '@/types/exam';
 import { Button } from '@/components/ui/Button';
+import { apiFetch } from '@/lib/api-client';
 
 export default function InstructionsScreen({
   examId,
@@ -36,28 +37,21 @@ export default function InstructionsScreen({
     setStarting(true);
     setError(null);
     try {
-      const startRes = await fetch(`/api/student/examinations/${examId}/start`, {
-        method: 'POST',
-      });
-      if (!startRes.ok) {
-        const data = await startRes.json().catch(() => ({}));
-        setError(data?.error ?? `Failed to start exam (${startRes.status})`);
-        return;
-      }
-      const { data: startData } = await startRes.json();
-      const sessionRes = await fetch(`/api/student/examinations/${examId}/session`);
-      if (!sessionRes.ok) {
-        setError('Could not load exam questions. Please refresh.');
-        return;
-      }
-      const { data: sessionData } = await sessionRes.json();
+      const startData = await apiFetch<{ sessionId: string; expiresAt: unknown }>(
+        `/api/student/examinations/${examId}/start`,
+        { method: 'POST' },
+      );
+      const sessionData = await apiFetch<{
+        questions: ExamQuestionWithOptions[];
+        answers: Array<{ questionId: string; selectedOptionId: string | null }>;
+      }>(`/api/student/examinations/${examId}/session`);
       const answersMap: Record<string, string> = {};
       for (const a of sessionData.answers ?? []) {
         if (a.selectedOptionId) answersMap[a.questionId] = a.selectedOptionId;
       }
       onStarted(startData.sessionId, String(startData.expiresAt), sessionData.questions, answersMap);
-    } catch {
-      setError('Network error. Please check your connection and try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Network error. Please check your connection and try again.');
     } finally {
       setStarting(false);
     }

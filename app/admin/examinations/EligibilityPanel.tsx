@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
+import { apiFetch } from '@/lib/api-client';
 
 interface EligibilityRow {
   studentId: string;
@@ -28,12 +29,8 @@ export function EligibilityPanel({ paperId, onClose }: Props) {
   const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
-    fetch(`/api/admin/exam-papers/${paperId}/eligibility`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to load eligibility.');
-        return r.json();
-      })
-      .then((data) => { setRows(Array.isArray(data) ? data : data.eligibility ?? []); setLoading(false); })
+    apiFetch<EligibilityRow[]>(`/api/admin/exam-papers/${paperId}/eligibility`)
+      .then((data) => { setRows(Array.isArray(data) ? data : []); setLoading(false); })
       .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Error loading eligibility.'); setLoading(false); });
   }, [paperId, refreshCount]);
 
@@ -43,12 +40,10 @@ export function EligibilityPanel({ paperId, onClose }: Props) {
     setGrantingException(true);
     setGrantError(null);
     try {
-      const res = await fetch(`/api/admin/exam-papers/${paperId}/eligibility`, {
+      await apiFetch(`/api/admin/exam-papers/${paperId}/eligibility`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId: exceptionStudentId.trim(), exceptionReason: exceptionReason.trim() }),
+        body: { studentId: exceptionStudentId.trim(), exceptionReason: exceptionReason.trim() },
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Failed to grant exception.'); }
       setExceptionStudentId('');
       setExceptionReason('');
       setLoading(true);

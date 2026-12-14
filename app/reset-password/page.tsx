@@ -7,6 +7,7 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
+import { apiFetch } from '@/lib/api-client';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -30,19 +31,15 @@ function ResetPasswordForm() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/reset-password', {
+      await apiFetch('/api/auth/reset-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
+        body: { token, password },
+        skipAuth: true,
+        retry: false,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? 'Something went wrong.');
-      } else {
-        setSubmitted(true);
-      }
-    } catch {
-      setError('Something went wrong. Please try again.');
+      setSubmitted(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }

@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Select } from '@/components/ui/Input';
+import { apiFetch } from '@/lib/api-client';
 
 interface Props {
   open: boolean;
@@ -40,10 +41,9 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/examinations', {
+      const created = await apiFetch<any>('/api/admin/examinations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           batchId: batchId || null,
           mutoonId: mutoonId || null,
           title: title.trim(),
@@ -52,13 +52,8 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
           timeSlot: timeSlot || null,
           timeZone,
           zoomLink: type === 'oral' ? (zoomLink || null) : null,
-        }),
+        },
       });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.error ?? 'Failed to create examination.');
-      }
-      const created = await res.json();
       onCreated(created);
       reset();
       onClose();
@@ -70,8 +65,8 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title="Schedule Examination" description="Create a new examination for a batch.">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <Modal open={open} onClose={handleClose} title="Schedule Examination" description="Create a new examination for a batch." size="lg">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -79,34 +74,36 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
           </div>
         )}
 
-        <FieldWrapper label="Batch" htmlFor="ce-batch">
-          <Select id="ce-batch" value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-            <option value="">— Select batch —</option>
-            {batches.map((b: any) => (
-              <option key={b.id} value={b.id}>{b.code ?? b.id} — {b.level ?? b.name ?? ''}</option>
-            ))}
-          </Select>
-        </FieldWrapper>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FieldWrapper label="Batch" htmlFor="ce-batch" required>
+            <Select id="ce-batch" value={batchId} onChange={(e) => setBatchId(e.target.value)}>
+              <option value="">— Select batch —</option>
+              {batches.map((b: any) => (
+                <option key={b.id} value={b.id}>{b.code ?? b.id} — {b.level ?? b.name ?? ''}</option>
+              ))}
+            </Select>
+          </FieldWrapper>
 
-        <FieldWrapper label="Mutoon" htmlFor="ce-mutoon">
-          <Select id="ce-mutoon" value={mutoonId} onChange={(e) => setMutoonId(e.target.value)}>
-            <option value="">— Select mutoon —</option>
-            {mutoon.map((m: any) => (
-              <option key={m.id} value={m.id}>{m.title}</option>
-            ))}
-          </Select>
-        </FieldWrapper>
+          <FieldWrapper label="Mutoon" htmlFor="ce-mutoon" required>
+            <Select id="ce-mutoon" value={mutoonId} onChange={(e) => setMutoonId(e.target.value)}>
+              <option value="">— Select mutoon —</option>
+              {mutoon.map((m: any) => (
+                <option key={m.id} value={m.id}>{m.title}</option>
+              ))}
+            </Select>
+          </FieldWrapper>
 
-        <FieldWrapper label="Title" htmlFor="ce-title" required>
-          <Input id="ce-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Examination title" />
-        </FieldWrapper>
+          <FieldWrapper label="Title" htmlFor="ce-title" required>
+            <Input id="ce-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Examination title" />
+          </FieldWrapper>
 
-        <FieldWrapper label="Type" htmlFor="ce-type" required>
-          <Select id="ce-type" value={type} onChange={(e) => setType(e.target.value as 'oral' | 'written')}>
-            <option value="oral">Oral</option>
-            <option value="written">Written</option>
-          </Select>
-        </FieldWrapper>
+          <FieldWrapper label="Type" htmlFor="ce-type" required>
+            <Select id="ce-type" value={type} onChange={(e) => setType(e.target.value as 'oral' | 'written')}>
+              <option value="oral">Oral</option>
+              <option value="written">Written</option>
+            </Select>
+          </FieldWrapper>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FieldWrapper label="Date" htmlFor="ce-date">

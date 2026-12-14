@@ -1,5 +1,5 @@
 {
-  "name": "ai-studio-applet",
+  "name": "sabeel-mutoon-talibul-ilm",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -18,6 +18,7 @@
     "@hookform/resolvers": "^5.2.1",
     "@neondatabase/serverless": "^0.10.4",
     "@supabase/supabase-js": "^2.58.0",
+    "@tanstack/react-query": "^5.108.7",
     "autoprefixer": "^10.4.21",
     "bcryptjs": "^3.0.2",
     "class-variance-authority": "^0.7.1",

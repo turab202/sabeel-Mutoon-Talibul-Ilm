@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { AdminExamQuestionWithOptions, ExamPaper } from '@/types/exam';
+import { apiFetch } from '@/lib/api-client';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 async function putQuestion(id: string, body: object) {
-  return fetch(`/api/admin/exam-questions/${id}`, {
+  return apiFetch(`/api/admin/exam-questions/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body,
   });
 }
 
@@ -23,19 +23,23 @@ export function useExamBuilder(urlExamId: string | null) {
   const [papers, setPapers] = useState<ExamPaper[]>([]);
   const [loading, setLoading] = useState(!isMock);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const examinations = isMock ? mockExams : realExaminations;
 
   useEffect(() => {
     if (isMock) return;
     Promise.all([
-      fetch('/api/admin/examinations').then((r) => r.json()),
-      fetch('/api/admin/exam-papers').then((r) => r.json()),
+      apiFetch<any[]>('/api/admin/examinations'),
+      apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
     ]).then(([exams, paps]) => {
-      setRealExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
-      setPapers(Array.isArray(paps) ? paps : paps.papers ?? []);
+      setRealExaminations(Array.isArray(exams) ? exams : []);
+      setPapers(Array.isArray(paps) ? paps : []);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Failed to load examinations.');
+      setLoading(false);
+    });
   }, []);
 
   useEffect(() => {
@@ -44,8 +48,9 @@ export function useExamBuilder(urlExamId: string | null) {
     Promise.resolve().then(() => {
       setPaper(found);
       if (found) {
-        fetch(`/api/admin/exam-papers/${found.id}/questions`).then((r) => r.json())
-          .then((d) => setQuestions(Array.isArray(d) ? d : d.questions ?? []));
+        apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${found.id}/questions`)
+          .then((d) => setQuestions(Array.isArray(d) ? d : []))
+          .catch(() => setQuestions([]));
       } else { setQuestions([]); }
     });
   }, [selectedExamId, papers]);
@@ -56,22 +61,54 @@ export function useExamBuilder(urlExamId: string | null) {
 
   const handleSaveDraft = async () => {
     setSaving(true);
+    setError(null);
     try {
       if (!paper && !selectedExamId) return;
       if (!paper) {
-        const res = await fetch('/api/admin/exam-papers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ examinationId: selectedExamId, title: 'Untitled Paper', passingPercentage: 60, durationMinutes: 60, allowedAttempts: 1 }) });
-        const d = await res.json(); setPaper(d); setPapers((prev) => [...prev, d]);
+        const d = await apiFetch<ExamPaper>('/api/admin/exam-papers', {
+          method: 'POST',
+          body: {
+            examinationId: selectedExamId,
+            title: 'Untitled Paper',
+            description: null,
+            instructions: null,
+            totalMarks: computedTotalMarks,
+            passingPercentage: 60,
+            durationMinutes: 60,
+            allowedAttempts: 1,
+            randomizeQuestions: false,
+            randomizeOptions: false,
+            showAnswersAfterRelease: true,
+          },
+        });
+        setPaper(d);
+        setPapers((prev) => [...prev, d]);
       } else {
-        const res = await fetch(`/api/admin/exam-papers/${paper.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paper) });
-        setPaper(await res.json());
+        const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}`, {
+          method: 'PUT',
+          body: { ...paper, totalMarks: computedTotalMarks },
+        });
+        setPaper(d);
       }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to save exam paper.');
     } finally { setSaving(false); }
   };
 
   const handlePublish = async () => {
     if (!paper) return;
+    if (questions.length === 0) {
+      setError('Add at least one question before publishing.');
+      return;
+    }
     setSaving(true);
-    try { const res = await fetch(`/api/admin/exam-papers/${paper.id}/publish`, { method: 'POST' }); setPaper(await res.json()); }
+    setError(null);
+    try {
+      const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}/publish`, { method: 'POST' });
+      setPaper(d);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to publish exam paper.');
+    }
     finally { setSaving(false); }
   };
 
@@ -80,7 +117,7 @@ export function useExamBuilder(urlExamId: string | null) {
   }, []);
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/admin/exam-questions/${id}`, { method: 'DELETE' });
+    await apiFetch(`/api/admin/exam-questions/${id}`, { method: 'DELETE' }).catch(() => undefined);
     setQuestions((prev) => prev.filter((q) => q.id !== id));
   };
 
@@ -93,5 +130,5 @@ export function useExamBuilder(urlExamId: string | null) {
   const handleMoveUp = (id: string) => { const i = questions.findIndex((q) => q.id === id); if (i > 0) swapQuestions(i, i - 1); };
   const handleMoveDown = (id: string) => { const i = questions.findIndex((q) => q.id === id); if (i >= 0 && i < questions.length - 1) swapQuestions(i, i + 1); };
 
-  return { examinations, selectedExamId, setSelectedExamId, paper, questions, computedTotalMarks, loading, saving, handleChange, handleSaveDraft, handlePublish, handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown };
+  return { examinations, selectedExamId, setSelectedExamId, paper, questions, computedTotalMarks, loading, saving, error, handleChange, handleSaveDraft, handlePublish, handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown };
 }

@@ -17,6 +17,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { apiFetch } from '@/lib/api-client';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -62,9 +63,8 @@ export default function TeacherExaminationsPage() {
 
   useEffect(() => {
     if (isMock) return;
-    fetch('/api/teacher/examinations')
-      .then((r) => r.json())
-      .then((data) => setApiExams(Array.isArray(data) ? data : data.examinations ?? []))
+    apiFetch<ApiExam[]>('/api/teacher/examinations')
+      .then((data) => setApiExams(Array.isArray(data) ? data : []))
       .catch(() => setApiExams(null));
   }, []);
 

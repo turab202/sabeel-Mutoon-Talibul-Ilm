@@ -20,6 +20,7 @@ function ExamBuilderInner() {
   const {
     examinations, selectedExamId, setSelectedExamId,
     paper, questions, computedTotalMarks, loading, saving,
+    error,
     handleChange, handleSaveDraft, handlePublish,
     handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown,
   } = useExamBuilder(urlExamId);
@@ -42,6 +43,11 @@ function ExamBuilderInner() {
           <strong className="text-[#173D35]">Demo mode:</strong> Exam builder displays mock data. API calls are disabled.
         </div>
       )}
+      {error && (
+        <div role="alert" className="bg-[#FDF3F2] border border-[#F0C7C3] rounded-xl px-5 py-3.5 text-xs text-[#B42318]">
+          {error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <PaperSettingsPanel
@@ -59,6 +65,7 @@ function ExamBuilderInner() {
         <div className="space-y-4">
           <QuestionList
             questions={questions}
+            addDisabled={!paper}
             onAdd={() => { setEditingQuestion(null); setQuestionModalOpen(true); }}
             onEdit={(q) => { setEditingQuestion(q); setQuestionModalOpen(true); }}
             onDelete={handleDelete}

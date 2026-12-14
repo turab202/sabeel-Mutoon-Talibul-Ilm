@@ -8,6 +8,7 @@ import { AdminExamQuestionWithOptions } from '@/types/exam';
 
 interface Props {
   questions: AdminExamQuestionWithOptions[];
+  addDisabled?: boolean;
   onAdd(): void;
   onEdit(q: AdminExamQuestionWithOptions): void;
   onDelete(id: string): void;
@@ -17,6 +18,7 @@ interface Props {
 
 export function QuestionList({
   questions,
+  addDisabled = false,
   onAdd,
   onEdit,
   onDelete,
@@ -31,7 +33,7 @@ export function QuestionList({
         <h2 className="text-base font-semibold text-[#202923]">
           Questions ({questions.length})
         </h2>
-        <Button size="sm" onClick={onAdd}>
+        <Button size="sm" onClick={onAdd} disabled={addDisabled}>
           Add Question
         </Button>
       </div>
@@ -104,7 +106,7 @@ export function QuestionList({
       )}
 
       <div className="pt-2 border-t border-[#E7E9E3]">
-        <Button size="sm" variant="outline" onClick={onAdd}>
+        <Button size="sm" variant="outline" onClick={onAdd} disabled={addDisabled}>
           Add Question
         </Button>
       </div>

@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { CreateExaminationModal } from './CreateExaminationModal';
 import { ResultsPanel } from './ResultsPanel';
 import { EligibilityPanel } from './EligibilityPanel';
+import { apiFetch } from '@/lib/api-client';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -31,12 +32,12 @@ export default function AdminExaminationsPage() {
   useEffect(() => {
     if (isMock) return;
     Promise.all([
-      fetch('/api/admin/examinations').then((r) => r.json()),
-      fetch('/api/admin/exam-papers').then((r) => r.json()),
+      apiFetch<any[]>('/api/admin/examinations'),
+      apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
     ])
       .then(([exams, paps]) => {
-        setRealExaminations(Array.isArray(exams) ? exams : exams.examinations ?? []);
-        setPapers(Array.isArray(paps) ? paps : paps.papers ?? []);
+        setRealExaminations(Array.isArray(exams) ? exams : []);
+        setPapers(Array.isArray(paps) ? paps : []);
         setLoading(false);
       })
       .catch(() => setLoading(false));

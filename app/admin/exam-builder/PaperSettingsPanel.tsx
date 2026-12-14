@@ -33,8 +33,11 @@ export function PaperSettingsPanel({
   const writtenExams = examinations.filter((e: any) => e.type === 'written');
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-4">
-      <h2 className="text-base font-semibold text-[#202923]">Paper Settings</h2>
+    <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-4 sm:p-6 space-y-5">
+      <div className="border-b border-[#E7E9E3] pb-4">
+        <h2 className="text-base font-semibold text-[#202923]">Paper Settings</h2>
+        <p className="mt-1 text-xs text-[#737B75]">Choose the examination and set its basic rules.</p>
+      </div>
 
       <FieldWrapper label="Examination" htmlFor="ps-exam" required>
         <Select
@@ -78,7 +81,7 @@ export function PaperSettingsPanel({
         />
       </FieldWrapper>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <FieldWrapper label="Duration (min)" htmlFor="ps-duration">
           <Input
             id="ps-duration"
@@ -118,7 +121,8 @@ export function PaperSettingsPanel({
         />
       </FieldWrapper>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <legend className="sr-only">Paper options</legend>
         {(
           [
             { key: 'randomizeQuestions', label: 'Randomize Questions' },
@@ -136,7 +140,7 @@ export function PaperSettingsPanel({
             {label}
           </label>
         ))}
-      </div>
+      </fieldset>
 
       <div className="flex items-center gap-3 pt-2 border-t border-[#E7E9E3]">
         <Button variant="outline" onClick={onSaveDraft} disabled={saving}>

@@ -10,6 +10,10 @@ import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { UserRole } from '@/types/domain';
+import { authStore } from '@/lib/auth-store';
+import { apiFetch } from '@/lib/api-client';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,13 +22,38 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.includes('@') || password.length < 4) {
       setError('Enter a valid email and password, or use the Development Workspace Preview below.');
       return;
     }
     setError(null);
+
+    if (!isMock) {
+      try {
+        const data = await apiFetch<{
+          accessToken: string;
+          user: { id: string; email: string; role: UserRole; fullName: string };
+        }>('/api/auth/login', {
+          method: 'POST',
+          body: { email: email.trim(), password },
+          skipAuth: true,
+          retry: false,
+        });
+        authStore.setToken(data.accessToken);
+        authStore.setUser(data.user);
+        const role = data.user?.role;
+        if (role) setActiveRole(role);
+        router.push(`/${role ?? 'student'}`);
+        return;
+      } catch (err: unknown) {
+        authStore.clearToken();
+        setError(err instanceof Error ? err.message : 'Sign-in failed.');
+        return;
+      }
+    }
+
     if (email.toLowerCase().includes('teacher')) {
       setActiveRole('teacher');
       router.push('/teacher');

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Amiri, DM_Sans, Fraunces, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { SabeelProvider } from '@/features/authentication/SabeelProvider';
+import { QueryProvider } from '@/components/providers/QueryProvider';
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -61,7 +62,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${fraunces.variable} ${dmSans.variable} ${ibmPlexMono.variable} ${amiri.variable}`}
     >
       <body suppressHydrationWarning className="min-h-screen bg-[#F7F5ED] text-[#202923]">
-        <SabeelProvider>{children}</SabeelProvider>
+        <SabeelProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </SabeelProvider>
       </body>
     </html>
   );

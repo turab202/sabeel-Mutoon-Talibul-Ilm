@@ -2,6 +2,7 @@
 
 import React, { use, useEffect, useState } from 'react';
 import { ExamQuestionWithOptions } from '@/types/exam';
+import { apiFetch } from '@/lib/api-client';
 import InstructionsScreen from './InstructionsScreen';
 import ActiveExamScreen from './ActiveExamScreen';
 import ResultsScreen from './ResultsScreen';
@@ -41,11 +42,10 @@ export default function ExamPage({ params }: { params: Promise<{ id: string }> }
 
     const load = async () => {
       try {
-        // Try to fetch exam metadata from list endpoint
-        const listRes = await fetch('/api/student/examinations');
-        if (!cancelled && listRes.ok) {
-          const { data: list } = await listRes.json();
-          const examEntry = Array.isArray(list) ? list.find((e: { id: string }) => e.id === examId) : null;
+        // Try to fetch exam metadata from list endpoint (raw payload — an array)
+        const list = await apiFetch<Array<{ id: string; title?: string; description?: string | null; instructions?: string | null; paper?: { durationMinutes?: number; totalMarks?: string } | null } | null>>('/api/student/examinations').catch(() => null);
+        if (!cancelled && Array.isArray(list)) {
+          const examEntry = list.find((e) => e?.id === examId) ?? null;
           if (examEntry?.paper) {
             setMeta({
               examTitle: examEntry.title ?? 'Examination',
@@ -53,7 +53,7 @@ export default function ExamPage({ params }: { params: Promise<{ id: string }> }
               instructions: examEntry.instructions ?? null,
               durationMinutes: examEntry.paper.durationMinutes ?? 60,
               totalMarks: examEntry.paper.totalMarks ?? '0',
-              passingPercentage: examEntry.paper.passingPercentage ?? 50,
+              passingPercentage: 50,
             });
           } else if (examEntry) {
             setMeta({
@@ -67,32 +67,31 @@ export default function ExamPage({ params }: { params: Promise<{ id: string }> }
           }
         }
 
-        // Check for existing session
-        const sessionRes = await fetch(`/api/student/examinations/${examId}/session`);
+        // Check for existing session (404 simply means none is active yet)
+        const sessionData = await apiFetch<{
+          session: { id: string; expiresAt: unknown };
+          questions: ExamQuestionWithOptions[];
+          answers: Array<{ questionId: string; selectedOptionId: string | null }>;
+        }>(`/api/student/examinations/${examId}/session`);
         if (cancelled) return;
 
-        if (sessionRes.ok) {
-          const { data: sessionData } = await sessionRes.json();
-          const answersMap: Record<string, string> = {};
-          for (const a of sessionData.answers ?? []) {
-            if (a.selectedOptionId) answersMap[a.questionId] = a.selectedOptionId;
-          }
-          // Restore from localStorage if available
-          try {
-            const saved = localStorage.getItem(`exam_session_${examId}`);
-            if (saved) {
-              const local = JSON.parse(saved) as Record<string, string>;
-              Object.assign(answersMap, local);
-            }
-          } catch { /* ignore */ }
-          setSessionId(sessionData.session.id);
-          setExpiresAt(String(sessionData.session.expiresAt));
-          setQuestions(sessionData.questions);
-          setAnswers(answersMap);
-          setScreen('active');
-        } else {
-          setScreen('instructions');
+        const answersMap: Record<string, string> = {};
+        for (const a of sessionData.answers ?? []) {
+          if (a.selectedOptionId) answersMap[a.questionId] = a.selectedOptionId;
         }
+        // Restore from localStorage if available
+        try {
+          const saved = localStorage.getItem(`exam_session_${examId}`);
+          if (saved) {
+            const local = JSON.parse(saved) as Record<string, string>;
+            Object.assign(answersMap, local);
+          }
+        } catch { /* ignore */ }
+        setSessionId(sessionData.session.id);
+        setExpiresAt(String(sessionData.session.expiresAt));
+        setQuestions(sessionData.questions);
+        setAnswers(answersMap);
+        setScreen('active');
       } catch {
         setScreen('instructions');
       }
@@ -125,21 +124,22 @@ export default function ExamPage({ params }: { params: Promise<{ id: string }> }
       return updated;
     });
     // Fire-and-forget save
-    void fetch(`/api/student/examinations/${examId}/answer`, {
+    void apiFetch(`/api/student/examinations/${examId}/answer`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ questionId, selectedOptionId: optionId }),
-    });
+      body: { questionId, selectedOptionId: optionId },
+    }).catch(() => undefined);
   };
 
   const handleSubmit = async () => {
     try {
-      const res = await fetch(`/api/student/examinations/${examId}/submit`, {
+      const data = await apiFetch<{
+        score: number | string;
+        percentage: number | string;
+        passed: boolean;
+      }>(`/api/student/examinations/${examId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirm: true }),
+        body: { confirm: true },
       });
-      const { data } = await res.json();
       try { localStorage.removeItem(`exam_session_${examId}`); } catch { /* ignore */ }
       setResult({
         score: Number(data?.score ?? 0),

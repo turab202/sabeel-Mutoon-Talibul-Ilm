@@ -6,6 +6,7 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
+import { apiFetch } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -22,18 +23,18 @@ export default function ForgotPasswordPage() {
     setError(null);
     setLoading(true);
     try {
-      await fetch('/api/auth/forgot-password', {
+      await apiFetch('/api/auth/forgot-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: { email },
+        skipAuth: true,
+        retry: false,
       });
-      // Always show success to prevent email enumeration
-      setSubmitted(true);
     } catch {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
+      // Swallowed deliberately: the response must not reveal whether the email exists.
     }
+    // Always show success to prevent email enumeration
+    setSubmitted(true);
+    setLoading(false);
   };
 
   return (
