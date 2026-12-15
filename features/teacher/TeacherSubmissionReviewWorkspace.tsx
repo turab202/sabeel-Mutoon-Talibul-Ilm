@@ -59,8 +59,8 @@ export function TeacherSubmissionReviewWorkspace({
   );
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'needs_review' | 'corrections' | 'accepted' | 'submitted' | 'not_submitted'
-  >(mode === 'feedback_followup' ? 'corrections' : 'all');
+    'all' | 'needs_review' | 'accepted' | 'submitted' | 'not_submitted'
+  >('all');
 
   const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
   const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
@@ -90,11 +90,6 @@ export function TeacherSubmissionReviewWorkspace({
 
         if (statusFilter === 'needs_review') {
           return sub.status === 'submitted' || sub.status === 'pending_review';
-        }
-        if (statusFilter === 'corrections') {
-          return (
-            sub.status === 'correction_needed' || sub.status === 'resubmission_required'
-          );
         }
         if (statusFilter === 'accepted') {
           return sub.status === 'accepted';
@@ -140,7 +135,7 @@ export function TeacherSubmissionReviewWorkspace({
     submissionId: string,
     status: Extract<
       SubmissionStatus,
-      'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
+      'pending_review' | 'accepted'
     >,
     defaultNote: string
   ) => {
@@ -220,7 +215,6 @@ export function TeacherSubmissionReviewWorkspace({
             ? [
                 { id: 'all', label: 'All Records' },
                 { id: 'needs_review', label: 'Awaiting Review' },
-                { id: 'corrections', label: 'Correction / Resubmit' },
                 { id: 'accepted', label: 'Accepted' },
               ] as const
             : [
@@ -364,14 +358,6 @@ export function TeacherSubmissionReviewWorkspace({
                                 <Button size="sm" onClick={() => handleAction(sub.id, 'accepted', 'Recitation accurate and fluent. Accepted.')}>
                                   <CheckCircle2 className="h-3.5 w-3.5" />
                                   <span>Accept</span>
-                                </Button>
-                                <Button variant="outline" size="sm" onClick={() => handleAction(sub.id, 'correction_needed', 'Review highlighted vowel markings and submit an updated recording.')}>
-                                  <MessageSquareText className="h-3.5 w-3.5" />
-                                  <span>Request Correction</span>
-                                </Button>
-                                <Button variant="danger" size="sm" onClick={() => handleAction(sub.id, 'resubmission_required', 'Full portion resubmission required due to incomplete recitation.')}>
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                  <span>Require Resubmission</span>
                                 </Button>
                                 <Button variant="ghost" size="sm" onClick={() => handleAction(sub.id, 'pending_review', 'Marked in review by teacher.')}>
                                   Mark Pending Review

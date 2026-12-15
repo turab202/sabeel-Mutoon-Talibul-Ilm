@@ -17,6 +17,218 @@ import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { WeeklyPortionPackCard } from '@/components/shared/WeeklyPortionPackCard';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useTeacherWeeklyPortions } from '@/hooks/teacher/useTeacherWeeklyPortions';
+import { useTeacherBatches } from '@/hooks/teacher/useTeacherBatches';
+import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { getUser } from '@/lib/auth-store';
+import type { ApiWeeklyPortionRow } from '@/types/api';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+// ── Real-mode inner component ────────────────────────────────────────────────
+function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
+  const queryClient = useQueryClient();
+  const portionsQuery = useTeacherWeeklyPortions();
+  const batchesQuery = useTeacherBatches();
+
+  const [batchFilter, setBatchFilter] = useState<string>('all');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [formBatchId, setFormBatchId] = useState<string>('');
+  const [formCourseId, setFormCourseId] = useState<string>('');
+  const [formMutoonId, setFormMutoonId] = useState<string>('');
+  const [formCategory, setFormCategory] = useState<'daily_thathbeet' | 'new_memorization' | 'weekly_thathbeet'>('new_memorization');
+  const [formTitle, setFormTitle] = useState('');
+  const [formPortion, setFormPortion] = useState('');
+  const [formDueDate, setFormDueDate] = useState('');
+  const [formWeekNumber, setFormWeekNumber] = useState('1');
+  const [arabicTextSlide, setArabicTextSlide] = useState('');
+  const [audioTitle, setAudioTitle] = useState('');
+  const [audioMinutes, setAudioMinutes] = useState('15');
+  const [explanationNotes, setExplanationNotes] = useState('');
+
+  const apiBatches = batchesQuery.data ?? [];
+  const portions = portionsQuery.data ?? [];
+
+  const visiblePortions = useMemo(() => {
+    if (batchFilter === 'all') return portions;
+    return portions.filter((p) => p.batchId === batchFilter);
+  }, [portions, batchFilter]);
+
+  const openModal = () => {
+    const batch = apiBatches[0];
+    setFormBatchId(batch?.id ?? '');
+    setFormCourseId('');
+    setFormMutoonId(batch?.currentMutoonId ?? '');
+    setFormCategory('new_memorization');
+    setFormTitle(''); setFormPortion(''); setFormDueDate(''); setFormWeekNumber('1');
+    setArabicTextSlide(''); setAudioTitle(''); setAudioMinutes('15'); setExplanationNotes('');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const handlePublish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formTitle.trim() || !formPortion.trim() || !formDueDate.trim()) {
+      setFormError('Please fill in assignment title, portion label, and due date.');
+      return;
+    }
+    if (!audioTitle.trim() || !explanationNotes.trim()) {
+      setFormError('Please provide a Matn audio title and written explanation notes.');
+      return;
+    }
+    if (!arabicTextSlide.trim()) {
+      setFormError('Please enter the Arabic portion text for the slide.');
+      return;
+    }
+    setSubmitting(true); setFormError(null);
+    try {
+      const authUser = getUser();
+      await apiFetch('/api/teacher/weekly-portions', {
+        method: 'POST',
+        body: {
+          batchId: formBatchId,
+          courseId: formCourseId || formBatchId,
+          mutoonId: formMutoonId || undefined,
+          weekNumber: Number(formWeekNumber) || 1,
+          title: formTitle.trim(),
+          portionLabel: formPortion.trim(),
+          publishedAt: new Date().toISOString().split('T')[0],
+          teacherName: authUser?.fullName ?? 'Teacher',
+          arabicTextSlide: arabicTextSlide.trim(),
+          audioTitle: audioTitle.trim(),
+          audioDurationSeconds: Math.max(60, (Number(audioMinutes) || 15) * 60),
+          explanationNotes: explanationNotes.trim(),
+          dueDate: formDueDate.trim(),
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['teacher'] });
+      const batch = apiBatches.find((b) => b.id === formBatchId);
+      setNotice(`Week ${formWeekNumber} ${formCategory} portion published to ${batch?.code ?? 'batch'}.`);
+      setModalOpen(false);
+    } catch (err: unknown) {
+      if (err instanceof ApiClientError && err.status === 403) {
+        setFormError('Weekly Thathbeet is not active for this batch.');
+      } else if (err instanceof ApiClientError && err.status === 409) {
+        setFormError('A duplicate portion already exists for this batch and week.');
+      } else {
+        setFormError(err instanceof Error ? err.message : 'Failed to publish portion.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (batchesQuery.isLoading || portionsQuery.isLoading) return <QuerySkeleton text="Loading weekly portions…" />;
+  if (batchesQuery.error) return <QueryError error={batchesQuery.error} onRetry={() => { void batchesQuery.refetch(); }} />;
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">Weekly Planning · Assignments, Materials &amp; Audio</p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">Weekly Portions</h1>
+          <p className="text-sm text-[#525D56]">Prepare and publish each week&apos;s learning portions for your batches.</p>
+        </div>
+        <Button onClick={openModal}><Plus className="w-4 h-4" aria-hidden="true" /><span>Publish Weekly Portion</span></Button>
+      </div>
+
+      {notice && (<div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3"><CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" /><span>{notice}</span></div>)}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} aria-label="Filter weekly portions by batch" className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs font-medium text-[#202923]">
+          <option value="all">{mode === 'teacher' ? 'All Assigned Batches' : 'All Batches'}</option>
+          {apiBatches.map((b) => (<option key={b.id} value={b.id}>{b.code} — {b.name}</option>))}
+        </select>
+        <span className="text-xs text-[#737B75] font-mono-tabular">{visiblePortions.length} published portion{visiblePortions.length !== 1 ? 's' : ''}</span>
+      </div>
+
+      {visiblePortions.length === 0 ? (
+        <EmptyState title="No weekly portions published yet" description="Click Publish Weekly Portion to prepare and push this week's assignment, Arabic text, audio, and explanation to your batch." action={<Button size="sm" onClick={openModal}>Publish Weekly Portion</Button>} />
+      ) : (
+        <div className="space-y-5">
+          {visiblePortions.map((pack: ApiWeeklyPortionRow) => {
+            const batch = apiBatches.find((b) => b.id === pack.batchId);
+            return (
+              <div key={pack.id} className="rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[#737B75]">{batch?.code ?? pack.batchId} · Week {pack.weekNumber}</p>
+                    <h3 className="font-semibold text-[#202923] mt-0.5">{pack.title}</h3>
+                    <p className="text-sm text-[#525D56] mt-0.5">{pack.portionLabel}</p>
+                  </div>
+                  <span className="text-xs font-mono-tabular text-[#737B75] shrink-0">{pack.publishedAt}</span>
+                </div>
+                {pack.arabicTextSlide && (
+                  <p dir="rtl" lang="ar" className="font-arabic text-base leading-relaxed text-[#173D35] bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
+                    {pack.arabicTextSlide}
+                  </p>
+                )}
+                <p className="text-xs text-[#525D56]">🎵 {pack.audioTitle} · {Math.round(pack.audioDurationSeconds / 60)} min</p>
+                {pack.explanationNotes && (<p className="text-xs text-[#525D56] leading-relaxed">{pack.explanationNotes.slice(0, 120)}{pack.explanationNotes.length > 120 ? '…' : ''}</p>)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Publish Weekly Portion" description="Define the assignment category and schedule, then attach the Arabic text, recitation audio, and explanation.">
+        <form onSubmit={(e) => { void handlePublish(e); }} className="space-y-4">
+          {formError && (<div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /><span>{formError}</span></div>)}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Target Batch" htmlFor="rwp-batch" required>
+              <Select id="rwp-batch" value={formBatchId} onChange={(e) => { setFormBatchId(e.target.value); const b = apiBatches.find((item) => item.id === e.target.value); if (b) setFormMutoonId(b.currentMutoonId ?? ''); }}>
+                {apiBatches.map((b) => (<option key={b.id} value={b.id}>{b.code} — {b.level}</option>))}
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Week #" htmlFor="rwp-week" required>
+              <Input id="rwp-week" type="number" min={1} value={formWeekNumber} onChange={(e) => setFormWeekNumber(e.target.value)} />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Assignment Category" htmlFor="rwp-category" required>
+            <Select id="rwp-category" value={formCategory} onChange={(e) => setFormCategory(e.target.value as 'daily_thathbeet' | 'new_memorization' | 'weekly_thathbeet')}>
+              <option value="daily_thathbeet">Daily Thathbeet</option>
+              <option value="new_memorization">New Memorization</option>
+              <option value="weekly_thathbeet">Weekly Thathbeet</option>
+            </Select>
+          </FieldWrapper>
+          <FieldWrapper label="Assignment Title" htmlFor="rwp-title" required>
+            <Input id="rwp-title" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} placeholder="e.g., New Memorization — Hadith 19 & 20" />
+          </FieldWrapper>
+          <FieldWrapper label="Portion Label" htmlFor="rwp-portion" required>
+            <Input id="rwp-portion" value={formPortion} onChange={(e) => setFormPortion(e.target.value)} placeholder="e.g., Al-Arba'een: Hadith 19–20" />
+          </FieldWrapper>
+          <FieldWrapper label="Due Date & Time" htmlFor="rwp-due" required>
+            <Input id="rwp-due" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} placeholder="YYYY-MM-DD HH:mm" />
+          </FieldWrapper>
+          <FieldWrapper label="Arabic Matn Text" htmlFor="rwp-arabic" required>
+            <Textarea id="rwp-arabic" dir="rtl" lang="ar" rows={3} className="font-arabic text-base" value={arabicTextSlide} onChange={(e) => setArabicTextSlide(e.target.value)} placeholder="أدخل نص المتن الجديد مع التشكيل..." />
+          </FieldWrapper>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Audio Title" htmlFor="rwp-atitle" required>
+              <Input id="rwp-atitle" value={audioTitle} onChange={(e) => setAudioTitle(e.target.value)} placeholder="e.g., Matn Portion Reading — Week 4" />
+            </FieldWrapper>
+            <FieldWrapper label="Duration (min)" htmlFor="rwp-amin">
+              <Input id="rwp-amin" type="number" min={1} value={audioMinutes} onChange={(e) => setAudioMinutes(e.target.value)} />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Explanation Notes" htmlFor="rwp-notes" required>
+            <Textarea id="rwp-notes" rows={3} value={explanationNotes} onChange={(e) => setExplanationNotes(e.target.value)} placeholder="Written explanation, commentary, and study notes for students..." />
+          </FieldWrapper>
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={submitting}>{submitting ? 'Publishing…' : 'Publish Weekly Portion'}</Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
 
 /**
  * Weekly Portions — unified workspace for publishing weekly learning portions and assignments.
@@ -29,6 +241,8 @@ import { WeeklyPortionPackCard } from '@/components/shared/WeeklyPortionPackCard
  * students see both the assignment in their workspace and the material in Learning Materials.
  */
 export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
+  if (!isMock && mode === 'teacher') return <RealWeeklyPortionManager mode={mode} />;
+
   const {
     activeTeacher,
     batches,
