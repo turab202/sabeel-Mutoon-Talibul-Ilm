@@ -42,7 +42,6 @@ async function getPublicKey(): Promise<CryptoKey> {
     return await importSPKI(pem, 'RS256');
   }
 }
-}
 
 export async function signAccessToken(payload: {
   sub: string;
