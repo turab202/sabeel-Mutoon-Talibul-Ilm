@@ -7,6 +7,11 @@ import { workspaceService } from '@/services/api/workspaceService';
 import { AnnouncementCategory } from '@/types/domain';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
+import { useStudentAnnouncements } from '@/hooks/student/useStudentAnnouncements';
+import { useStudentBatch } from '@/hooks/student/useStudentBatch';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
   general_notice: 'General Notice',
@@ -18,30 +23,48 @@ const CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
   other: 'Other',
 };
 
-export default function StudentAnnouncementsPage() {
-  const { activeStudentBatch, announcements } = useSabeel();
+function categoryLabel(category: string | null): string | null {
+  if (!category) return null;
+  return CATEGORY_LABELS[category as AnnouncementCategory] ?? category;
+}
+
+function AnnouncementsBody({
+  batchCode,
+  announcements,
+}: {
+  batchCode: string;
+  announcements: {
+    id: string;
+    title: string;
+    body: string;
+    category?: string | null;
+    batchId?: string | null;
+    priority: 'standard' | 'important';
+    publishedAt: string;
+    expiresAt?: string | null;
+    attachmentTitle?: string | null;
+    attachmentUrl?: string | null;
+    authorName: string;
+  }[];
+}) {
   const [scope, setScope] = useState<'all' | 'batch' | 'important'>('all');
 
   const relevant = useMemo(() => {
-    const base = workspaceService.getVisibleStudentAnnouncements(
-      announcements,
-      activeStudentBatch.id
-    );
-    const sorted = [...base].sort((a, b) => {
+    const sorted = [...announcements].sort((a, b) => {
       if (a.priority === 'important' && b.priority !== 'important') return -1;
       if (a.priority !== 'important' && b.priority === 'important') return 1;
       return b.publishedAt.localeCompare(a.publishedAt);
     });
-    if (scope === 'batch') return sorted.filter((a) => a.batchId === activeStudentBatch.id);
+    if (scope === 'batch') return sorted.filter((a) => a.batchId !== null);
     if (scope === 'important') return sorted.filter((a) => a.priority === 'important');
     return sorted;
-  }, [announcements, activeStudentBatch.id, scope]);
+  }, [announcements, scope]);
 
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-[#737B75]">Notices · {activeStudentBatch.code}</p>
+          <p className="text-xs text-[#737B75]">Notices · {batchCode}</p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">Announcements</h1>
           <p className="text-sm text-[#525D56]">
             Official program notices and batch-specific updates from your teachers and
@@ -89,13 +112,13 @@ export default function StudentAnnouncementsPage() {
                     <span>{item.authorName}</span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      {item.batchId ? `${activeStudentBatch.code} Notice` : 'All Batches'}
+                      {item.batchId ? `${batchCode} Notice` : 'All Batches'}
                     </span>
                     {item.category && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="font-medium text-[#173D35]">
-                          {CATEGORY_LABELS[item.category]}
+                          {categoryLabel(item.category)}
                         </span>
                       </>
                     )}
@@ -136,5 +159,56 @@ export default function StudentAnnouncementsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function StudentAnnouncementsPage() {
+  const { activeStudentBatch, announcements } = useSabeel();
+
+  const batchQ = useStudentBatch({ enabled: !isMock });
+  const announcementsQ = useStudentAnnouncements({ enabled: !isMock });
+
+  const relevant = useMemo(() => {
+    const base = workspaceService.getVisibleStudentAnnouncements(
+      announcements,
+      activeStudentBatch.id
+    );
+    return base;
+  }, [announcements, activeStudentBatch.id]);
+
+  if (!isMock) {
+    const realError = batchQ.error ?? announcementsQ.error;
+    if (realError) {
+      return <QueryError error={realError} onRetry={() => void announcementsQ.refetch()} />;
+    }
+    if (batchQ.isLoading || announcementsQ.isLoading) {
+      return <QuerySkeleton text="Loading program announcements…" />;
+    }
+    const rows = announcementsQ.data ?? [];
+    return (
+      <AnnouncementsBody
+        batchCode={batchQ.data?.code ?? ''}
+        announcements={rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          body: row.body,
+          category: row.category,
+          batchId: row.batchId,
+          priority: row.priority,
+          publishedAt: row.publishedAt,
+          expiresAt: row.expiresAt,
+          attachmentTitle: row.attachmentTitle,
+          attachmentUrl: row.attachmentUrl,
+          authorName: row.authorName,
+        }))}
+      />
+    );
+  }
+
+  return (
+    <AnnouncementsBody
+      batchCode={activeStudentBatch.code}
+      announcements={relevant}
+    />
   );
 }

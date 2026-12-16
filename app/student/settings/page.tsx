@@ -2,10 +2,25 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { apiFetch, ApiClientError } from '@/lib/api-client';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { FieldWrapper, Input, Select } from '@/components/ui/Input';
+import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
+import { useStudentProfile } from '@/hooks/student/useStudentProfile';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+const TIME_ZONE_OPTIONS = [
+  'Europe/London (UTC+0)',
+  'Asia/Riyadh (UTC+3)',
+  'America/New_York (UTC-5)',
+  'America/Toronto (UTC-5)',
+  'Asia/Kuala_Lumpur (UTC+8)',
+];
 
 function SettingsForm({
   initialName,
@@ -22,24 +37,33 @@ function SettingsForm({
   email: string;
   batchName: string;
   batchCode: string;
-  batchLevel: string;
+  batchLevel?: string;
   enrolledAt: string;
-  onSave: (updates: { fullName: string; timeZone: string }) => void;
+  onSave: (updates: { fullName: string; timeZone: string }) => void | Promise<void>;
 }) {
   const [fullName, setFullName] = useState(initialName);
   const [timeZone, setTimeZone] = useState(initialTimeZone);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 3) {
       setError('Full name must be at least 3 characters.');
       return;
     }
     setError(null);
-    onSave({ fullName: fullName.trim(), timeZone });
-    setSavedNotice('Profile and local time zone preferences updated for this session.');
+    try {
+      await onSave({ fullName: fullName.trim(), timeZone });
+      setSavedNotice('Profile and local time zone preferences updated.');
+    } catch (saveError) {
+      setSavedNotice(null);
+      setError(
+        saveError instanceof ApiClientError
+          ? saveError.message
+          : 'Your profile could not be saved. Please try again.'
+      );
+    }
   };
 
   return (
@@ -88,6 +112,9 @@ function SettingsForm({
                 setSavedNotice(null);
               }}
             >
+              {!TIME_ZONE_OPTIONS.includes(timeZone) && timeZone && (
+                <option value={timeZone}>{timeZone}</option>
+              )}
               <option value="Europe/London (UTC+0)">Europe/London (UTC+0)</option>
               <option value="Asia/Riyadh (UTC+3)">Asia/Riyadh (UTC+3)</option>
               <option value="America/New_York (UTC-5)">America/New_York (UTC-5)</option>
@@ -97,7 +124,11 @@ function SettingsForm({
           </FieldWrapper>
 
           <FieldWrapper label="Assigned Cohort" htmlFor="st-batch">
-            <Input id="st-batch" value={`${batchCode} · ${batchLevel}`} disabled />
+            <Input
+              id="st-batch"
+              value={batchLevel ? `${batchCode} · ${batchLevel}` : batchCode}
+              disabled
+            />
           </FieldWrapper>
         </div>
 
@@ -118,6 +149,58 @@ function SettingsForm({
 
 export default function StudentSettingsPage() {
   const { activeStudent, activeStudentBatch, updateStudentProfileMock } = useSabeel();
+  const queryClient = useQueryClient();
+
+  const profileQ = useStudentProfile({ enabled: !isMock });
+
+  if (!isMock) {
+    if (profileQ.error) {
+      return <QueryError error={profileQ.error} onRetry={() => void profileQ.refetch()} />;
+    }
+    if (profileQ.isLoading) {
+      return <QuerySkeleton text="Loading your profile…" />;
+    }
+    const profile = profileQ.data;
+    if (!profile) {
+      return (
+        <EmptyState
+          title="Profile unavailable"
+          description="Your student profile could not be loaded. Please retry from the error state or sign in again."
+        />
+      );
+    }
+    return (
+      <div className="space-y-6 max-w-3xl">
+        <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+          <p className="text-xs text-[#737B75]">Account &amp; Regional Alignment</p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Profile &amp; Settings
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Keep your name and local time zone accurate so recital schedules and exam windows
+            match your region.
+          </p>
+        </div>
+
+        <SettingsForm
+          key={profile.id}
+          initialName={profile.fullName}
+          initialTimeZone={profile.timeZone}
+          email={profile.email}
+          batchName={profile.batchName}
+          batchCode={profile.batchCode}
+          enrolledAt={profile.enrolledAt}
+          onSave={async (updates) => {
+            await apiFetch('/api/student/profile', {
+              method: 'PUT',
+              body: { fullName: updates.fullName, timeZone: updates.timeZone },
+            });
+            await queryClient.invalidateQueries({ queryKey: ['student', 'profile'] });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-3xl">

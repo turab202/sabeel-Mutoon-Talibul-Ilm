@@ -4,29 +4,74 @@ import React, { useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Lock, TrendingUp } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { workspaceService } from '@/services/api/workspaceService';
-import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { CardHeader } from '@/components/ui/Card';
+import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
+import { useStudentBatch } from '@/hooks/student/useStudentBatch';
+import { useStudentProfile } from '@/hooks/student/useStudentProfile';
+import { useStudentWeeklyResults } from '@/hooks/student/useStudentWeeklyResults';
+import { num, type ApiWeeklyResultRow } from '@/types/api';
 
-export default function StudentWeeklyResultsPage() {
-  const { activeStudent, activeStudentBatch, weeklyResults } = useSabeel();
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
-  const myWeeklyResults = useMemo(
-    () => workspaceService.getPrivateStudentWeeklyResults(weeklyResults, activeStudent.id),
-    [weeklyResults, activeStudent.id]
-  );
+interface WeeklyView {
+  id: string;
+  mutoonTitle: string;
+  weekNumber: number;
+  weekLabel: string;
+  publishedAt: string | null;
+  dailyThathbeetScore: number;
+  dailyThathbeetMax: number;
+  newMemorizationScore: number;
+  newMemorizationMax: number;
+  weeklyThathbeetScore: number | null;
+  weeklyThathbeetMax: number | null;
+  liveRecitalScore: number;
+  liveRecitalMax: number;
+  recitalAttended: boolean;
+  weeklyTotal: number;
+  weeklyMax: number;
+  teacherFeedback: string;
+}
 
+function toWeeklyView(row: ApiWeeklyResultRow): WeeklyView {
+  return {
+    id: row.id,
+    mutoonTitle: row.mutoonTitle,
+    weekNumber: row.weekNumber,
+    weekLabel: row.weekLabel,
+    publishedAt: row.publishedAt,
+    dailyThathbeetScore: num(row.dailyThathbeetScore),
+    dailyThathbeetMax: num(row.dailyThathbeetMax),
+    newMemorizationScore: num(row.newMemorizationScore),
+    newMemorizationMax: num(row.newMemorizationMax),
+    weeklyThathbeetScore: row.weeklyThathbeetScore === null ? null : num(row.weeklyThathbeetScore),
+    weeklyThathbeetMax: row.weeklyThathbeetMax === null ? null : num(row.weeklyThathbeetMax),
+    liveRecitalScore: num(row.liveRecitalScore),
+    liveRecitalMax: num(row.liveRecitalMax),
+    recitalAttended: row.recitalAttended,
+    weeklyTotal: num(row.weeklyTotal),
+    weeklyMax: num(row.weeklyMax),
+    teacherFeedback: row.teacherFeedback,
+  };
+}
+
+function WeeklyResultsBody({
+  weeks,
+  headerMeta,
+}: {
+  weeks: WeeklyView[];
+  headerMeta: string;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const activeWeek =
-    myWeeklyResults.find((w) => w.id === selectedId) ?? myWeeklyResults[0] ?? null;
+  const activeWeek = weeks.find((w) => w.id === selectedId) ?? weeks[0] ?? null;
 
   return (
     <div className="space-y-6">
       <header className="border-b border-[#E7E9E3] pb-5 space-y-1.5">
         <div className="flex items-center gap-2 text-xs text-[#737B75]">
           <Lock className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
-          <span>
-            Private Weekly Performance · {activeStudentBatch.code} · {activeStudent.fullName}
-          </span>
+          <span>Private Weekly Performance · {headerMeta}</span>
         </div>
         <h1 className="font-display text-2xl font-semibold text-[#173D35]">Weekly Results</h1>
         <p className="text-sm text-[#525D56]">
@@ -36,7 +81,7 @@ export default function StudentWeeklyResultsPage() {
         </p>
       </header>
 
-      {myWeeklyResults.length === 0 ? (
+      {weeks.length === 0 ? (
         <EmptyState
           title="No weekly results published yet"
           description="Weekly memorization and recital evaluations will appear here once published by your teacher."
@@ -46,9 +91,9 @@ export default function StudentWeeklyResultsPage() {
           {/* Chronological Week Selector */}
           <div className="lg:col-span-4 space-y-2.5">
             <h2 className="text-xs font-semibold text-[#737B75] px-1">
-              Published Weeks ({myWeeklyResults.length})
+              Published Weeks ({weeks.length})
             </h2>
-            {myWeeklyResults.map((w) => {
+            {weeks.map((w) => {
               const isSelected = activeWeek?.id === w.id;
               return (
                 <button
@@ -155,5 +200,59 @@ export default function StudentWeeklyResultsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function StudentWeeklyResultsPage() {
+  const { activeStudent, activeStudentBatch, weeklyResults } = useSabeel();
+
+  const batchQ = useStudentBatch({ enabled: !isMock });
+  const profileQ = useStudentProfile({ enabled: !isMock });
+  const weeklyResultsQ = useStudentWeeklyResults({ enabled: !isMock });
+
+  const myWeeklyResults = useMemo(
+    () => workspaceService.getPrivateStudentWeeklyResults(weeklyResults, activeStudent.id),
+    [weeklyResults, activeStudent.id]
+  );
+
+  if (!isMock) {
+    const realError = batchQ.error ?? profileQ.error ?? weeklyResultsQ.error;
+    if (realError) {
+      return <QueryError error={realError} onRetry={() => void weeklyResultsQ.refetch()} />;
+    }
+    if (batchQ.isLoading || profileQ.isLoading || weeklyResultsQ.isLoading) {
+      return <QuerySkeleton text="Loading your weekly results…" />;
+    }
+    return (
+      <WeeklyResultsBody
+        weeks={(weeklyResultsQ.data ?? []).map(toWeeklyView)}
+        headerMeta={`${batchQ.data?.code ?? ''} · ${profileQ.data?.fullName ?? 'Student'}`}
+      />
+    );
+  }
+
+  return (
+    <WeeklyResultsBody
+      weeks={myWeeklyResults.map((w) => ({
+        id: w.id,
+        mutoonTitle: w.mutoonTitle,
+        weekNumber: w.weekNumber,
+        weekLabel: w.weekLabel,
+        publishedAt: w.publishedAt,
+        dailyThathbeetScore: w.dailyThathbeetScore,
+        dailyThathbeetMax: w.dailyThathbeetMax,
+        newMemorizationScore: w.newMemorizationScore,
+        newMemorizationMax: w.newMemorizationMax,
+        weeklyThathbeetScore: w.weeklyThathbeetScore,
+        weeklyThathbeetMax: w.weeklyThathbeetMax,
+        liveRecitalScore: w.liveRecitalScore,
+        liveRecitalMax: w.liveRecitalMax,
+        recitalAttended: w.recitalAttended,
+        weeklyTotal: w.weeklyTotal,
+        weeklyMax: w.weeklyMax,
+        teacherFeedback: w.teacherFeedback,
+      }))}
+      headerMeta={`${activeStudentBatch.code} · ${activeStudent.fullName}`}
+    />
   );
 }

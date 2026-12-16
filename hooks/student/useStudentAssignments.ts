@@ -7,13 +7,16 @@ import type { ApiStudentAssignment } from '@/types/api';
 export interface StudentAssignmentsFilters {
   date?: string;
   week?: number;
+  /** Demo builds keep queries disabled so no network call is attempted. */
+  enabled?: boolean;
 }
 
 // Route params are `date` and `week` (see app/api/student/assignments).
 export function useStudentAssignments(filters?: StudentAssignmentsFilters) {
-  const { date, week } = filters ?? {};
+  const { date, week, enabled } = filters ?? {};
   return useQuery({
     queryKey: ['student', 'assignments', date ?? null, week ?? null],
+    enabled: enabled ?? true,
     queryFn: () => {
       const params = new URLSearchParams();
       if (date) params.set('date', date);
