@@ -208,7 +208,7 @@ export function WorkspaceShell({
                 section === currentSection ||
                   (typeof parsed[section] === 'boolean'
                     ? parsed[section]
-                    : section === 'Overview'),
+                    : section === 'Overview' || (role === 'teacher' && section === 'My Batches')),
               ])
             )
           );
@@ -217,7 +217,10 @@ export function WorkspaceShell({
         if (active) {
           setExpandedSections(
             Object.fromEntries(
-              sections.map((section) => [section, section === currentSection || section === 'Overview'])
+              sections.map((section) => [
+                section,
+                section === currentSection || section === 'Overview' || (role === 'teacher' && section === 'My Batches'),
+              ])
             )
           );
         }
@@ -265,8 +268,8 @@ export function WorkspaceShell({
     : 'Program Administration';
 
   const SidebarContent = (
-    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#E7E9E3]">
-      <div className="px-5 py-5 border-b border-[#E7E9E3]">
+    <div className="flex h-full flex-col border-r border-[#E7E9E3] bg-[#FFFFFF]">
+      <div className="border-b border-[#E7E9E3] px-4 py-4">
         <Link href="/" className="inline-flex items-baseline gap-2">
           <span className="font-display text-xl font-semibold text-[#173D35]">SABEEL</span>
           <span className="text-xs text-[#737B75]">Sabeelun Najaah</span>
@@ -278,7 +281,7 @@ export function WorkspaceShell({
         </div>
       </div>
 
-      <nav aria-label={`${role} navigation`} className="flex-1 overflow-y-auto px-3 py-4 space-y-2">
+      <nav aria-label={`${role} navigation`} className="flex-1 space-y-1.5 overflow-y-auto px-2.5 py-3">
         {sections.map((section) => {
           const items = navItems.filter((item) => (item.section ?? 'General') === section);
           const expanded = Boolean(expandedSections[section]);
@@ -296,7 +299,7 @@ export function WorkspaceShell({
                     return;
                   }
                 }}
-                className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#525D56] hover:bg-[#F7F5ED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]"
+                className="flex min-h-8 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#525D56] transition-colors hover:bg-[#F7F5ED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]"
               >
                 <span>{section}</span>
                 <ChevronDown
@@ -305,7 +308,7 @@ export function WorkspaceShell({
                 />
               </button>
               {expanded && (
-                <div className="mt-1 space-y-1">
+                <div className="mt-1 space-y-0.5">
                   {items.map((item) => {
                     const Icon = ICON_MAP[item.iconName] ?? LayoutDashboard;
                     const active = pathname === item.href;
@@ -314,13 +317,13 @@ export function WorkspaceShell({
                         key={item.href}
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+                        className={`flex min-h-9 items-center justify-between gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
                           active
                             ? 'bg-[#173D35] text-[#FFFFFF] font-medium'
                             : 'text-[#525D56] hover:bg-[#F7F5ED] hover:text-[#202923]'
                         }`}
                       >
-                        <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex min-w-0 items-center gap-2">
                           <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">{item.label}</span>
                         </span>
@@ -374,7 +377,9 @@ export function WorkspaceShell({
       {!isMock && (!sessionReady || !authUser || authUser.role !== role) ? null : (
       <>
       <div className="flex-1 flex min-h-0">
-        <aside className="hidden lg:block w-[264px] shrink-0">{SidebarContent}</aside>
+        <aside className={`hidden shrink-0 lg:block ${role === 'teacher' ? 'w-[212px]' : 'w-[264px]'}`}>
+          {SidebarContent}
+        </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="bg-[#FFFFFF] border-b border-[#E7E9E3] px-3 min-[400px]:px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 sm:gap-4">

@@ -8,12 +8,15 @@ import { AudioPlayer } from '@/components/shared/AudioPlayer';
 export function AudioRecorder({
   assignmentTitle,
   existingStatus,
+  allowDraft = true,
   onRecordingStateChange,
   onSaveDraft,
   onSubmitAudio,
 }: {
   assignmentTitle: string;
   existingStatus?: string;
+  /** Drafts are a demo-only affordance; the real API has no draft state. */
+  allowDraft?: boolean;
   onRecordingStateChange?: (isRecording: boolean) => void;
   onSaveDraft: (
     durationSeconds: number,
@@ -191,16 +194,18 @@ export function AudioRecorder({
             srcUrl={audioUrl}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                onSaveDraft(recordedSeconds, source, audioUrl);
-                setFeedbackBanner('Draft saved locally in this preview session.');
-              }}
-            >
-              Save Draft
-            </Button>
+            {allowDraft && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  onSaveDraft(recordedSeconds, source, audioUrl);
+                  setFeedbackBanner('Draft saved locally in this preview session.');
+                }}
+              >
+                Save Draft
+              </Button>
+            )}
             <Button
               variant="primary"
               size="sm"

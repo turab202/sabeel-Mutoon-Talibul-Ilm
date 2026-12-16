@@ -21,16 +21,16 @@ export function FieldWrapper({
   children,
 }: FieldWrapperProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <label
         htmlFor={htmlFor}
-        className="block text-sm font-medium text-[#202923]"
+        className="block text-[13px] font-semibold text-[#202923]"
       >
         {label}
         {required && <span className="text-[#B42318] ml-1" aria-hidden="true">*</span>}
       </label>
       {children}
-      {hint && !error && <p className="text-xs text-[#737B75]">{hint}</p>}
+      {hint && !error && <p className="text-xs leading-5 text-[#737B75]">{hint}</p>}
       {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
     </div>
   );
@@ -43,7 +43,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      'w-full h-10 px-3.5 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm text-[#202923] placeholder:text-[#737B75]/70 focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-1 focus-visible:ring-[#173D35] disabled:bg-[#EFECE0]/50 disabled:cursor-not-allowed transition-colors',
+      'w-full min-w-0 h-11 px-3.5 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm text-[#202923] placeholder:text-[#737B75]/70 focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-2 focus-visible:ring-[#C6A66B]/35 disabled:bg-[#EFECE0]/50 disabled:cursor-not-allowed transition-colors',
       className
     )}
     {...props}
@@ -58,7 +58,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm text-[#202923] placeholder:text-[#737B75]/70 focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-1 focus-visible:ring-[#173D35] disabled:bg-[#EFECE0]/50 transition-colors',
+      'w-full min-w-0 px-3.5 py-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm leading-6 text-[#202923] placeholder:text-[#737B75]/70 focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-2 focus-visible:ring-[#C6A66B]/35 disabled:bg-[#EFECE0]/50 transition-colors',
       className
     )}
     {...props}
@@ -73,7 +73,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      'w-full h-10 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm text-[#202923] focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-1 focus-visible:ring-[#173D35] disabled:bg-[#EFECE0]/50 transition-colors',
+      'w-full min-w-0 h-11 px-3.5 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-sm text-[#202923] focus-visible:outline-none focus-visible:border-[#173D35] focus-visible:ring-2 focus-visible:ring-[#C6A66B]/35 disabled:bg-[#EFECE0]/50 transition-colors',
       className
     )}
     {...props}

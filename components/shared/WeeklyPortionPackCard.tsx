@@ -13,11 +13,14 @@ export function WeeklyPortionPackCard({
   batchCode,
   matn,
   studentCtaHref,
+  storageAudioPlaceholders = false,
 }: {
   pack: WeeklyPortionPack;
   batchCode?: string;
   matn?: MutoonBook;
   studentCtaHref?: string;
+  /** Real API rows carry storage keys, not playable URLs — render titles/durations only. */
+  storageAudioPlaceholders?: boolean;
 }) {
   return (
     <Card>
@@ -63,6 +66,18 @@ export function WeeklyPortionPackCard({
               <MessageSquareText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>3. Explanation of the Shaykh (Sharh)</span>
             </p>
+
+            {storageAudioPlaceholders && pack.explanationAudioTitle && !pack.explanationAudioUrl && (
+              <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl px-4 py-3">
+                <p className="text-sm font-medium text-[#202923]">
+                  {pack.explanationAudioTitle}
+                </p>
+                <p className="text-xs text-[#737B75] mt-0.5 font-mono-tabular">
+                  Recorded explanation · {pack.explanationAudioDurationSeconds ?? 900}s (streaming
+                  upload pending)
+                </p>
+              </div>
+            )}
 
             {pack.explanationAudioTitle && pack.explanationAudioUrl && (
               (() => {

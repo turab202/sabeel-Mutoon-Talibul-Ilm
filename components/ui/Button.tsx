@@ -29,9 +29,9 @@ export function Button({
   };
 
   const sizes = {
-    sm: 'h-9 px-3.5 text-xs font-medium',
-    md: 'h-10 px-5 text-sm font-medium',
-    lg: 'h-11 px-6 text-sm font-medium',
+    sm: 'h-10 px-3.5 text-xs font-medium',
+    md: 'h-11 px-5 text-sm font-medium',
+    lg: 'h-12 px-6 text-sm font-medium',
   };
 
   return (

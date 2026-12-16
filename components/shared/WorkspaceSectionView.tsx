@@ -622,7 +622,7 @@ export function WorkspaceSectionView({
                     durationSeconds={sub.durationSeconds || 90}
                   />
 
-                  <FieldWrapper label="Teacher Feedback & Corrections" htmlFor={`fb-${sub.id}`}>
+                  <FieldWrapper label="Teacher Notes" htmlFor={`fb-${sub.id}`}>
                     <Textarea
                       id={`fb-${sub.id}`}
                       rows={2}
@@ -646,19 +646,6 @@ export function WorkspaceSectionView({
                       }
                     >
                       Accept Submission
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        reviewSubmissionMock({
-                          submissionId: sub.id,
-                          status: 'correction_needed',
-                          feedback: draft || 'Please review highlighted harakaat and resubmit.',
-                        })
-                      }
-                    >
-                      Request Correction
                     </Button>
                   </div>
                 </div>
