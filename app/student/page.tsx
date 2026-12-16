@@ -3,10 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   ArrowRight,
+  BookOpen,
   CalendarDays,
+  CheckCircle2,
+  ChevronRight,
   Megaphone,
+  Radio,
+  TrendingUp,
 } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import {
@@ -16,7 +20,7 @@ import {
   isWeeklyCompletedStatus,
   workspaceService,
 } from '@/services/api/workspaceService';
-import { Card, CardHeader } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { useStudentAnnouncements } from '@/hooks/student/useStudentAnnouncements';
@@ -29,12 +33,101 @@ import { useStudentRecitals } from '@/hooks/student/useStudentRecitals';
 import { useStudentSubmissions } from '@/hooks/student/useStudentSubmissions';
 import type {
   ApiAnnouncementRow,
+  ApiCourseRow,
   ApiStudentAssignment,
   ApiStudentRecitalRow,
   ApiSubmission,
 } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+function MosqueAccent({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 220 100"
+      fill="none"
+      className={className}
+    >
+      <g fill="currentColor">
+        <path d="M18 96V57l7-9 7 9v39h-5V65h-4v31h-5Zm-2-41 9-4 9 4-9-13-9 13Zm8-16 1-8 1 8h-2Z" />
+        <path d="M52 96V70c0-13 10-23 23-23s23 10 23 23v26H52Zm7-3h32V70c0-11-8-19-16-19S59 59 59 70v23Zm13-1V74c0-5 2-9 3-9s3 4 3 9v18h-6Z" />
+        <path d="M49 70h52c-1-16-12-28-26-28S50 54 49 70Zm20-29c0-4 3-8 6-10 3 2 6 6 6 10H69Zm5-12 1-9 1 9h-2Z" />
+        <path d="M145 96V68c0-13 10-23 23-23s23 10 23 23v28h-7V68c0-9-7-16-16-16s-16 7-16 16v28h-7Zm-4-29h54c-1-16-12-28-27-28s-26 12-27 28Zm23-29c0-5 3-9 4-10 2 1 5 5 5 10h-9Zm4-12 1-9 1 9h-2Z" />
+        <path d="M125 96V74l5-7 5 7v22h-10Zm-2-23 7-4 7 4-7-11-7 11Z" />
+      </g>
+      <path d="M8 96h204" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function StudentWelcomeBanner({
+  name,
+  batchCode,
+  batchName,
+  timeZone,
+  summary,
+  courseDetails,
+  action,
+}: {
+  name: string;
+  batchCode: string;
+  batchName: string;
+  timeZone: string;
+  summary: string;
+  courseDetails?: React.ReactNode;
+  action: React.ReactNode;
+}) {
+  return (
+    <header className="relative isolate overflow-hidden rounded-2xl border border-[#E7E9E3] bg-[#F0F3E9] px-4 py-4 sm:px-6 sm:py-5">
+      <MosqueAccent className="pointer-events-none absolute -right-2 bottom-0 z-[-1] h-full w-44 text-[#DCE8D9] opacity-80 sm:w-56" />
+      <div className="relative flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E1ECE1] text-[#173D35] sm:flex">
+            <BookOpen className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#525D56] sm:text-xs">
+              <span className="font-mono-tabular font-semibold text-[#173D35]">{batchCode}</span>
+              <span aria-hidden="true">·</span>
+              <span>{batchName}</span>
+              <span aria-hidden="true">·</span>
+              <span>{timeZone}</span>
+            </div>
+            <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[#173D35] sm:text-3xl">
+              Assalamu Alaikum, {name}
+            </h1>
+            <p className="max-w-2xl text-xs leading-5 text-[#525D56] sm:text-sm">{summary}</p>
+            {courseDetails && <p className="text-[11px] leading-5 text-[#525D56]">{courseDetails}</p>}
+          </div>
+        </div>
+        {action}
+      </div>
+    </header>
+  );
+}
+
+function DashboardSectionHeading({
+  title,
+  icon,
+  action,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-[#E7E9E3] pb-3">
+      <h2 className="flex min-w-0 items-center gap-2 font-display text-base font-semibold text-[#173D35]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF2E9] text-[#1E6B4B]">
+          {icon}
+        </span>
+        <span>{title}</span>
+      </h2>
+      {action}
+    </div>
+  );
+}
 
 function realSubmissionDate(sub: ApiSubmission | undefined): string | null {
   if (!sub) return null;
@@ -60,7 +153,7 @@ function RealStudentOverview({
   profile: { fullName: string; timeZone: string } | null;
   weekAssignments: ApiStudentAssignment[];
   submissions: ApiSubmission[];
-  courses: { id: string; title: string; arabicTitle: string; status: string }[];
+  courses: ApiCourseRow[];
   recitals: ApiStudentRecitalRow[];
   currentMatnArabicTitle: string | null;
   announcement: ApiAnnouncementRow | undefined;
@@ -79,48 +172,42 @@ function RealStudentOverview({
   const currentCourse = courses.find((c) => c.status === 'active') ?? courses[0];
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2 border-b border-[#E7E9E3] pb-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
-          <span className="font-mono-tabular font-medium text-[#173D35]">{batch.code}</span>
-          <span aria-hidden="true">·</span>
-          <span>{batch.name}</span>
-          <span aria-hidden="true">·</span>
-          <span>{profile?.timeZone ?? batch.name}</span>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="font-display text-2xl font-semibold text-[#173D35]">
-              Assalamu Alaikum, {profile?.fullName ?? 'Student'}
-            </h1>
-            <p className="text-sm text-[#525D56] max-w-2xl">{batch.summary}</p>
-          </div>
+    <div className="space-y-4 sm:space-y-5">
+      <StudentWelcomeBanner
+        name={profile?.fullName ?? 'Student'}
+        batchCode={batch.code}
+        batchName={batch.name}
+        timeZone={profile?.timeZone ?? batch.name}
+        summary={batch.summary}
+        courseDetails={currentCourse && (
+          <>
+            Currently in <span className="font-medium text-[#173D35]">{currentCourse.title}</span>
+            {' · '}{currentCourse.completedLessons} of {currentCourse.totalLessons} lessons completed
+            {' · '}{currentCourse.progressPercent}% complete
+          </>
+        )}
+        action={
           <Link
             href="/student/submissions"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] px-3.5 text-xs font-medium text-[#173D35] hover:bg-[#FAF8F2]"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF]/90 px-3.5 text-xs font-semibold text-[#173D35] transition-colors hover:bg-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B] focus-visible:ring-offset-2"
           >
-            My Submissions
+            My Submissions <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
-        </div>
-        {currentCourse && (
-          <p className="text-xs text-[#737B75]">
-            Current course: <span className="font-medium text-[#202923]">{currentCourse.title}</span>
-            {' · Status: '}{currentCourse.status}
-          </p>
-        )}
-      </header>
+        }
+      />
 
-      <Card>
-        <CardHeader
+      <Card className="rounded-2xl p-4 sm:p-5">
+        <DashboardSectionHeading
           title="What to Study Next"
-          subtitle={`Assignments for ${batch.name}`}
+          icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
           action={
-            <Link href="/student/schedule" className="text-xs font-medium text-[#173D35] hover:underline">
-              Full schedule
+            <Link href="/student/schedule" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">
+              Full schedule <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           }
         />
-        <div className="mt-2 divide-y divide-[#E7E9E3]">
+        <p className="mt-3 text-xs text-[#737B75]">Assignments for {batch.name}</p>
+        <div className="mt-1 divide-y divide-[#E7E9E3]">
           {overviewAssignments.map((assignment) => {
             const status = assignment.submissionStatus;
             const sub = submissions.find((s) => s.assignmentId === assignment.id);
@@ -134,9 +221,13 @@ function RealStudentOverview({
                 : '/student/weekly-thathbeet';
 
             return (
-              <div key={assignment.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-xs text-[#737B75]">
+              <div key={assignment.id} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2E9] text-[#1E6B4B]">
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                  <p className="text-[11px] leading-5 text-[#737B75]">
                     {assignment.category === 'daily_thathbeet'
                       ? `Today · ${formatShortDateLabel(assignment.assignedDate)}`
                       : assignment.category === 'new_memorization'
@@ -144,16 +235,17 @@ function RealStudentOverview({
                       : 'This week · Completed Mutoon revision'}
                     {' · Due '}{assignment.dueDate}
                   </p>
-                  <h3 className="text-sm font-semibold text-[#202923]">{assignment.title}</h3>
-                  <p className="text-xs text-[#525D56]">{assignment.portionLabel}</p>
+                  <h3 className="break-words text-sm font-semibold text-[#202923]">{assignment.title}</h3>
+                  <p className="break-words text-xs text-[#525D56]">{assignment.portionLabel}</p>
                   {weeklyDone && submittedAt && (
                     <p className="text-xs text-[#1E6B4B]">
                       Completed for this week · {formatShortDateLabel(submittedAt)}
                     </p>
                   )}
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                  <StatusBadge status={status} />
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pl-12 sm:justify-end sm:pl-0">
+                  <StatusBadge status={status} className="rounded-full px-2 py-0.5 text-[11px]" />
                   <Link href={routeHref} className="text-xs font-semibold text-[#173D35] hover:underline">
                     {weeklyDone ? 'View assignment' : 'Open assignment'}
                     <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
@@ -168,19 +260,19 @@ function RealStudentOverview({
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#202923]">Next Live Recital</h2>
-            <Link href="/student/recitals" className="text-xs font-medium text-[#173D35] hover:underline">
-              All recitals
-            </Link>
-          </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="min-w-0 space-y-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:p-5">
+          <DashboardSectionHeading
+            title="Next Live Recital"
+            icon={<Radio className="h-4 w-4" aria-hidden="true" />}
+            action={<Link href="/student/recitals" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">All recitals <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          />
           {nextRecital ? (
-            <div className="border-l-4 border-[#C6A66B] bg-[#FFFFFF] px-4 py-3">
-              <p className="text-xs font-medium text-[#173D35]">Assigned recital group</p>
-              <h3 className="mt-1 text-sm font-semibold text-[#202923]">{nextRecital.revisionMaterial}</h3>
-              <p className="mt-1 text-xs text-[#525D56]">
+            <div className="relative isolate overflow-hidden rounded-xl border border-[#E7E9E3] bg-[#F7F7F0] px-4 py-3">
+              <MosqueAccent className="pointer-events-none absolute -right-3 bottom-0 z-[-1] h-20 w-40 text-[#DCE8D9] opacity-70" />
+              <p className="relative text-xs font-medium text-[#173D35]">Assigned recital group</p>
+              <h3 className="relative mt-1 text-sm font-semibold text-[#202923]">{nextRecital.revisionMaterial}</h3>
+              <p className="relative mt-1 text-xs text-[#525D56]">
                 <CalendarDays className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
                 {nextRecital.date} · {nextRecital.timeLabel}
               </p>
@@ -189,7 +281,7 @@ function RealStudentOverview({
                   href={nextRecital.zoomLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-flex h-9 items-center rounded-lg bg-[#173D35] px-3.5 text-xs font-medium text-[#FFFFFF] hover:bg-[#12312A]"
+                  className="relative mt-3 inline-flex h-9 items-center rounded-lg bg-[#173D35] px-3.5 text-xs font-medium text-[#FFFFFF] hover:bg-[#12312A]"
                 >
                   Join Zoom
                 </a>
@@ -200,45 +292,56 @@ function RealStudentOverview({
           )}
         </section>
 
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#202923]">Learning Progress</h2>
-            <Link href="/student/courses" className="text-xs font-medium text-[#173D35] hover:underline">
-              View courses
-            </Link>
-          </div>
+        <section className="min-w-0 space-y-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:p-5">
+          <DashboardSectionHeading
+            title="Learning Progress"
+            icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+            action={<Link href="/student/courses" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">View courses <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          />
           {currentCourse ? (
-            <div className="space-y-2 border-b border-[#E7E9E3] pb-3">
-              <p className="text-sm font-medium text-[#202923]">{currentCourse.title}</p>
+            <div className="space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 text-sm font-medium text-[#202923]">{currentCourse.title}</p>
+                <span className="shrink-0 font-mono-tabular text-xs font-semibold text-[#173D35]">{currentCourse.progressPercent}%</span>
+              </div>
               {currentMatnArabicTitle && (
                 <p dir="rtl" lang="ar" className="font-arabic text-base text-[#173D35]">
                   {currentMatnArabicTitle}
                 </p>
               )}
-              <p className="text-xs text-[#737B75]">Course status: {currentCourse.status}</p>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#EFECE0]">
+                <div className="h-full rounded-full bg-[#1E6B4B]" style={{ width: `${currentCourse.progressPercent}%` }} />
+              </div>
+              <p className="text-xs text-[#737B75]">
+                {currentCourse.completedLessons} of {currentCourse.totalLessons} lessons completed
+                {' · Course status: '}{currentCourse.status}
+              </p>
             </div>
           ) : (
             <p className="text-sm text-[#737B75]">Course progress will appear here.</p>
           )}
           {batch.weeklyThathbeetEnabled && (
-            <Link href="/student/weekly-thathbeet" className="text-xs font-medium text-[#173D35] hover:underline">
+            <Link href="/student/weekly-thathbeet" className="flex items-center gap-2 rounded-lg bg-[#EFF6EF] px-3 py-2.5 text-xs font-medium text-[#173D35] hover:bg-[#E5F0E5]">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1E6B4B]" aria-hidden="true" />
               Weekly Thathbeet is active for your batch
+              <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Link>
           )}
         </section>
       </div>
 
       {announcement && (
-        <section className="flex flex-col gap-2 border-t border-[#E7E9E3] pt-4 sm:flex-row sm:items-start sm:justify-between">
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4690E]">
               <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
               {announcement.priority === 'important' ? 'Important announcement' : 'Latest announcement'}
             </p>
             <p className="mt-1 text-sm font-semibold text-[#202923]">{announcement.title}</p>
+            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#737B75]">{announcement.body}</p>
           </div>
           <Link href="/student/announcements" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">
-            Read announcement
+            Read announcement <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </section>
       )}
@@ -371,54 +474,45 @@ export default function StudentOverviewPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2 border-b border-[#E7E9E3] pb-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
-          <span className="font-mono-tabular font-medium text-[#173D35]">
-            {activeStudentBatch.code}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{activeStudentBatch.name}</span>
-          <span aria-hidden="true">·</span>
-          <span>{activeStudent.timeZone}</span>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="font-display text-2xl font-semibold text-[#173D35]">
-              Assalamu Alaikum, {activeStudent.fullName}
-            </h1>
-            <p className="text-sm text-[#525D56] max-w-2xl">{activeStudentBatch.summary}</p>
-          </div>
+    <div className="space-y-4 sm:space-y-5">
+      <StudentWelcomeBanner
+        name={activeStudent.fullName}
+        batchCode={activeStudentBatch.code}
+        batchName={activeStudentBatch.name}
+        timeZone={activeStudent.timeZone}
+        summary={activeStudentBatch.summary}
+        courseDetails={currentCourse && (
+          <>
+            Currently in <span className="font-medium text-[#173D35]">{currentCourse.title}</span>
+            {' · '}{currentCourse.completedLessons} of {currentCourse.totalLessons} lessons completed
+            {' · '}{currentCourse.progressPercent}% complete
+          </>
+        )}
+        action={
           <Link
             href="/student/submissions"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] px-3.5 text-xs font-medium text-[#173D35] hover:bg-[#FAF8F2]"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF]/90 px-3.5 text-xs font-semibold text-[#173D35] transition-colors hover:bg-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B] focus-visible:ring-offset-2"
           >
-            My Submissions
+            My Submissions <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
-        </div>
-        {currentCourse && (
-          <p className="text-xs text-[#737B75]">
-            Current course: <span className="font-medium text-[#202923]">{currentCourse.title}</span>
-            {' · '}{currentCourse.completedLessons}/{currentCourse.totalLessons} lessons
-            {' · '}{currentCourse.progressPercent}% complete
-          </p>
-        )}
-      </header>
+        }
+      />
 
       {/* Priority submission status */}
 
       {/* Today's and weekly assignments */}
-      <Card>
-        <CardHeader
+      <Card className="rounded-2xl p-4 sm:p-5">
+        <DashboardSectionHeading
           title="What to Study Next"
-          subtitle={`Assignments for ${activeStudentBatch.name}`}
+          icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
           action={
-            <Link href="/student/schedule" className="text-xs font-medium text-[#173D35] hover:underline">
-              Full schedule
+            <Link href="/student/schedule" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">
+              Full schedule <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           }
         />
-        <div className="mt-2 divide-y divide-[#E7E9E3]">
+        <p className="mt-3 text-xs text-[#737B75]">Assignments for {activeStudentBatch.name}</p>
+        <div className="mt-1 divide-y divide-[#E7E9E3]">
           {overviewAssignments.map((assignment) => {
             const submission = getSubmissionFor(assignment.id);
             const status = submission?.status ?? 'not_submitted';
@@ -433,9 +527,13 @@ export default function StudentOverviewPage() {
                 : '/student/weekly-thathbeet';
 
             return (
-              <div key={assignment.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-xs text-[#737B75]">
+              <div key={assignment.id} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF2E9] text-[#1E6B4B]">
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                  <p className="text-[11px] leading-5 text-[#737B75]">
                     {assignment.category === 'daily_thathbeet'
                       ? `Today · ${formatShortDateLabel(assignment.assignedDate)}`
                       : assignment.category === 'new_memorization'
@@ -443,16 +541,17 @@ export default function StudentOverviewPage() {
                       : 'This week · Completed Mutoon revision'}
                     {' · Due '}{assignment.dueDate} ({assignment.timeZone})
                   </p>
-                  <h3 className="text-sm font-semibold text-[#202923]">{assignment.title}</h3>
-                  <p className="text-xs text-[#525D56]">{assignment.portionLabel}</p>
+                  <h3 className="break-words text-sm font-semibold text-[#202923]">{assignment.title}</h3>
+                  <p className="break-words text-xs text-[#525D56]">{assignment.portionLabel}</p>
                   {weeklyDone && submittedAt && (
                     <p className="text-xs text-[#1E6B4B]">
                       Completed for this week · {formatShortDateLabel(submittedAt)}
                     </p>
                   )}
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                  <StatusBadge status={status} />
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pl-12 sm:justify-end sm:pl-0">
+                  <StatusBadge status={status} className="rounded-full px-2 py-0.5 text-[11px]" />
                   <Link href={routeHref} className="text-xs font-semibold text-[#173D35] hover:underline">
                     {weeklyDone ? 'View assignment' : 'Open assignment'}
                     <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
@@ -468,19 +567,19 @@ export default function StudentOverviewPage() {
       </Card>
 
       {/* Learning and live recital priorities */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#202923]">Next Live Recital</h2>
-            <Link href="/student/recitals" className="text-xs font-medium text-[#173D35] hover:underline">
-              All recitals
-            </Link>
-          </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="min-w-0 space-y-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:p-5">
+          <DashboardSectionHeading
+            title="Next Live Recital"
+            icon={<Radio className="h-4 w-4" aria-hidden="true" />}
+            action={<Link href="/student/recitals" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">All recitals <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          />
           {nextRecital ? (
-            <div className="border-l-4 border-[#C6A66B] bg-[#FFFFFF] px-4 py-3">
-              <p className="text-xs font-medium text-[#173D35]">{recitalGroup?.name ?? 'Assigned recital group'}</p>
-              <h3 className="mt-1 text-sm font-semibold text-[#202923]">{nextRecital.revisionMaterial}</h3>
-              <p className="mt-1 text-xs text-[#525D56]">
+            <div className="relative isolate overflow-hidden rounded-xl border border-[#E7E9E3] bg-[#F7F7F0] px-4 py-3">
+              <MosqueAccent className="pointer-events-none absolute -right-3 bottom-0 z-[-1] h-20 w-40 text-[#DCE8D9] opacity-70" />
+              <p className="relative text-xs font-medium text-[#173D35]">{recitalGroup?.name ?? 'Assigned recital group'}</p>
+              <h3 className="relative mt-1 text-sm font-semibold text-[#202923]">{nextRecital.revisionMaterial}</h3>
+              <p className="relative mt-1 text-xs text-[#525D56]">
                 <CalendarDays className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
                 {nextRecital.date} · {nextRecital.timeLabel} · {nextRecital.timeZone}
               </p>
@@ -489,7 +588,7 @@ export default function StudentOverviewPage() {
                   href={nextRecital.zoomLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-flex h-9 items-center rounded-lg bg-[#173D35] px-3.5 text-xs font-medium text-[#FFFFFF] hover:bg-[#12312A]"
+                  className="relative mt-3 inline-flex h-9 items-center rounded-lg bg-[#173D35] px-3.5 text-xs font-medium text-[#FFFFFF] hover:bg-[#12312A]"
                 >
                   Join Zoom
                 </a>
@@ -500,15 +599,14 @@ export default function StudentOverviewPage() {
           )}
         </section>
 
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#202923]">Learning Progress</h2>
-            <Link href="/student/courses" className="text-xs font-medium text-[#173D35] hover:underline">
-              View courses
-            </Link>
-          </div>
+        <section className="min-w-0 space-y-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:p-5">
+          <DashboardSectionHeading
+            title="Learning Progress"
+            icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+            action={<Link href="/student/courses" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">View courses <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          />
           {currentCourse ? (
-            <div className="space-y-2 border-b border-[#E7E9E3] pb-3">
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <p className="truncate text-sm font-medium text-[#202923]">{currentCourse.title}</p>
                 <span className="shrink-0 text-xs font-mono-tabular text-[#525D56]">
@@ -516,7 +614,7 @@ export default function StudentOverviewPage() {
                 </span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[#EFECE0]">
-                <div className="h-full bg-[#173D35]" style={{ width: `${currentCourse.progressPercent}%` }} />
+                <div className="h-full rounded-full bg-[#1E6B4B]" style={{ width: `${currentCourse.progressPercent}%` }} />
               </div>
               <p className="text-xs text-[#737B75]">
                 {currentCourse.completedLessons} of {currentCourse.totalLessons} lessons completed
@@ -526,24 +624,27 @@ export default function StudentOverviewPage() {
             <p className="text-sm text-[#737B75]">Course progress will appear here.</p>
           )}
           {weeklyAllowed && (
-            <Link href="/student/weekly-thathbeet" className="text-xs font-medium text-[#173D35] hover:underline">
+            <Link href="/student/weekly-thathbeet" className="flex items-center gap-2 rounded-lg bg-[#EFF6EF] px-3 py-2.5 text-xs font-medium text-[#173D35] hover:bg-[#E5F0E5]">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1E6B4B]" aria-hidden="true" />
               Weekly Thathbeet is active for your batch
+              <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Link>
           )}
         </section>
       </div>
 
       {importantAnnouncement && (
-        <section className="flex flex-col gap-2 border-t border-[#E7E9E3] pt-4 sm:flex-row sm:items-start sm:justify-between">
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4690E]">
               <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
               {importantAnnouncement.priority === 'important' ? 'Important announcement' : 'Latest announcement'}
             </p>
             <p className="mt-1 text-sm font-semibold text-[#202923]">{importantAnnouncement.title}</p>
+            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#737B75]">{importantAnnouncement.body}</p>
           </div>
           <Link href="/student/announcements" className="shrink-0 text-xs font-medium text-[#173D35] hover:underline">
-            Read announcement
+            Read announcement <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </section>
       )}

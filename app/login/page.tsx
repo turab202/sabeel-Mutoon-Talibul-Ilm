@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Wrench } from 'lucide-react';
+import { Eye, EyeOff, Wrench } from 'lucide-react';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const { setActiveRole, setActiveStudentId } = useSabeel();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -113,13 +114,30 @@ export default function LoginPage() {
             </FieldWrapper>
 
             <FieldWrapper label="Password" htmlFor="login-password" required>
-              <Input
-                id="login-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-              />
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  aria-controls="login-password"
+                  className="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-[#737B75] hover:text-[#173D35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6A66B]/50 rounded-r-lg"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </FieldWrapper>
 
             {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
