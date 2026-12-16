@@ -24,9 +24,6 @@ export default function AdminReportsPage() {
   const pendingSubs = submissions.filter(
     (s) => s.status === 'submitted' || s.status === 'pending_review'
   ).length;
-  const correctionsSubs = submissions.filter(
-    (s) => s.status === 'correction_needed' || s.status === 'resubmission_required'
-  ).length;
 
   const examGraded = studentResults.filter((r) => r.examPassStatus !== 'not_applicable');
   const examPassed = examGraded.filter((r) => r.examPassStatus === 'pass').length;
@@ -41,7 +38,7 @@ export default function AdminReportsPage() {
   const handleExportProgramReport = () => {
     const lines: string[] = [
       `Total Batches: ${batches.length} | Tracked Students: ${students.length} | Applications: ${applications.length}`,
-      `Audio Submissions: ${submissions.length} (Accepted: ${acceptedSubs}, Pending: ${pendingSubs}, Corrections: ${correctionsSubs})`,
+      `Audio Submissions: ${submissions.length} (Accepted: ${acceptedSubs}, Pending: ${pendingSubs})`,
       `Exam Evaluations: ${examGraded.length} (Passed >=70%: ${examPassed}, Did Not Pass: ${examFailed}, Rate: ${passRate}%)`,
       `Live Recitals: ${recitalSessions.length} total sessions (${attendedRecitals} attended)`,
       '------------------------------------------------------------------------------------------------',
@@ -110,12 +107,6 @@ export default function AdminReportsPage() {
             <div className="flex items-center justify-between">
               <span className="text-[#525D56]">Pending Teacher Review</span>
               <span className="font-mono-tabular font-semibold text-[#3B5B6D]">{pendingSubs}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#525D56]">Corrections / Resubmit</span>
-              <span className="font-mono-tabular font-semibold text-[#B4690E]">
-                {correctionsSubs}
-              </span>
             </div>
           </div>
         </Card>

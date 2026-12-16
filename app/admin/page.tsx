@@ -85,7 +85,7 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-[#E7E9E3]">
+        <div className="grid grid-cols-1 gap-3 pt-4 border-t border-[#E7E9E3] min-[480px]:grid-cols-3 min-[480px]:gap-4">
           <div>
             <p className="text-xs text-[#737B75]">Applications to review</p>
             <p className="text-xl font-semibold font-mono-tabular text-[#B4690E]">

@@ -208,6 +208,7 @@ export default function AdminSchedulesPage() {
         onClose={() => setModalOpen(false)}
         title="Add Cohort Schedule Entry"
         description="Configure study portions for a specific batch date and time zone."
+        size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && (

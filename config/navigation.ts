@@ -75,7 +75,6 @@ export const WORKSPACE_NAVIGATION: Record<UserRole, NavItem[]> = {
     { label: 'Participation Tracking', href: '/admin/submissions', iconName: 'AudioLines', section: 'Teaching Operations' },
     { label: 'Recitals', href: '/admin/recitals', iconName: 'Video', section: 'Teaching Operations' },
     { label: 'Examinations', href: '/admin/examinations', iconName: 'ClipboardCheck', section: 'Teaching Operations' },
-    { label: 'Exam Builder', href: '/admin/exam-builder', iconName: 'PenSquare', section: 'Teaching Operations' },
     { label: 'Results Management', href: '/admin/results', iconName: 'Award', section: 'Results & Reporting' },
     { label: 'Weekly Results', href: '/admin/weekly-results', iconName: 'TrendingUp', section: 'Results & Reporting' },
     { label: 'Reports & Analytics', href: '/admin/reports', iconName: 'BarChart3', section: 'Results & Reporting' },

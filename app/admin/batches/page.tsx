@@ -312,6 +312,7 @@ export default function AdminBatchesPage() {
         onClose={() => setModalOpen(false)}
         title={editingBatch ? `Edit Batch ${editingBatch.code}` : 'Create New Batch / Intake'}
         description="Configure enrollment window, audience restriction, curriculum, and conditional Weekly Thathbeet."
+        size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && (

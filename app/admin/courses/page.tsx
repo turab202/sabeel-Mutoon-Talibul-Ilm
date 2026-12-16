@@ -125,7 +125,7 @@ export default function AdminCoursesPage() {
                   {course.arabicTitle}
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3 text-xs">
+                <div className="grid grid-cols-1 gap-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3 text-xs min-[480px]:grid-cols-3">
                   <div>
                     <p className="text-[#737B75]">Supervisor</p>
                     <p className="font-medium text-[#202923] mt-0.5 truncate">

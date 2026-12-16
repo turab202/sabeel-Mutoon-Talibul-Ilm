@@ -31,7 +31,7 @@ export default function AdminSubmissionsPage() {
 
   const [reviewing, setReviewing] = useState<AudioSubmission | null>(null);
   const [reviewStatus, setReviewStatus] = useState<
-    'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
+    'pending_review' | 'accepted'
   >('accepted');
   const [feedback, setFeedback] = useState('');
 
@@ -75,9 +75,7 @@ export default function AdminSubmissionsPage() {
   const openReviewModal = (sub: AudioSubmission) => {
     setReviewing(sub);
     setReviewStatus(
-      sub.status === 'accepted' ||
-        sub.status === 'correction_needed' ||
-        sub.status === 'resubmission_required'
+      sub.status === 'accepted'
         ? sub.status
         : 'accepted'
     );
@@ -170,8 +168,6 @@ export default function AdminSubmissionsPage() {
             <option value="submitted">Submitted</option>
             <option value="pending_review">Pending Review</option>
             <option value="accepted">Accepted</option>
-            <option value="correction_needed">Correction Needed</option>
-            <option value="resubmission_required">Resubmission Required</option>
           </select>
         </div>
 
@@ -273,14 +269,12 @@ export default function AdminSubmissionsPage() {
                 setReviewStatus(
                   e.target.value as Extract<
                     SubmissionStatus,
-                    'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
+                    'pending_review' | 'accepted'
                   >
                 )
               }
             >
               <option value="accepted">Accepted</option>
-              <option value="correction_needed">Correction Needed</option>
-              <option value="resubmission_required">Resubmission Required</option>
               <option value="pending_review">Pending Review</option>
             </Select>
           </FieldWrapper>
