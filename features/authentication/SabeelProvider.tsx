@@ -101,10 +101,7 @@ interface SabeelContextValue {
   }) => void;
   reviewSubmissionMock: (params: {
     submissionId: string;
-    status: Extract<
-      SubmissionStatus,
-      'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
-    >;
+    status: Extract<SubmissionStatus, 'pending_review' | 'accepted'>;
     feedback: string;
   }) => void;
   createAssignmentMock: (params: {
@@ -588,7 +585,7 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
     submissionId: string;
     status: Extract<
       SubmissionStatus,
-      'pending_review' | 'accepted' | 'correction_needed' | 'resubmission_required'
+      'pending_review' | 'accepted'
     >;
     feedback: string;
   }) => {
@@ -623,10 +620,6 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
       const statusTitle =
         status === 'accepted'
           ? 'Audio submission accepted'
-          : status === 'correction_needed'
-          ? 'Correction requested by teacher'
-          : status === 'resubmission_required'
-          ? 'Resubmission required'
           : 'Submission marked in review';
 
       setNotifications((prev) => [

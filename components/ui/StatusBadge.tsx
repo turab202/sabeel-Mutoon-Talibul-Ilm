@@ -5,7 +5,6 @@ import {
   Clock,
   FileEdit,
   MinusCircle,
-  RotateCcw,
   Send,
 } from 'lucide-react';
 import { ApplicationStatus, SubmissionStatus } from '@/types/domain';
@@ -59,16 +58,6 @@ const STATUS_MAP: Record<
     label: 'Accepted',
     colorClass: 'text-[#1E6B4B] border-[#C2DFD2] bg-[#EFF7F3]',
     Icon: CheckCircle2,
-  },
-  correction_needed: {
-    label: 'Correction needed',
-    colorClass: 'text-[#B4690E] border-[#ECD5B4] bg-[#FDF8F0]',
-    Icon: AlertCircle,
-  },
-  resubmission_required: {
-    label: 'Resubmission required',
-    colorClass: 'text-[#B42318] border-[#F0C7C3] bg-[#FDF3F2]',
-    Icon: RotateCcw,
   },
   under_review: {
     label: 'Under review',
