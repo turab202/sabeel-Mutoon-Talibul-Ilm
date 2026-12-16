@@ -9,6 +9,7 @@ const fraunces = Fraunces({
   weight: ['500', '600', '700'],
   variable: '--font-display',
   display: 'swap',
+  preload: false,
 });
 
 const dmSans = DM_Sans({
@@ -16,6 +17,7 @@ const dmSans = DM_Sans({
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
   display: 'swap',
+  preload: false,
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
@@ -23,6 +25,7 @@ const ibmPlexMono = IBM_Plex_Mono({
   weight: ['400', '500'],
   variable: '--font-mono',
   display: 'swap',
+  preload: false,
 });
 
 const amiri = Amiri({
@@ -30,6 +33,7 @@ const amiri = Amiri({
   weight: ['400', '700'],
   variable: '--font-arabic',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
