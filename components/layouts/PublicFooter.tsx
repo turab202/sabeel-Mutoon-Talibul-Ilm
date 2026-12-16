@@ -8,7 +8,7 @@ export function PublicFooter() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#E7E9E3]">
           <div className="md:col-span-5 space-y-3">
-            <div className="flex items-baseline gap-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-display text-xl font-semibold text-[#173D35]">
                 {SITE_CONFIG.platformName}
               </span>
@@ -20,7 +20,7 @@ export function PublicFooter() {
             <p className="text-sm text-[#737B75] max-w-md leading-relaxed">
               {SITE_CONFIG.description}
             </p>
-            <p className="text-xs text-[#737B75]">
+            <p className="break-words text-xs text-[#737B75]">
               Academic Cycle: {SITE_CONFIG.academicYear} · {SITE_CONFIG.contactEmail} ·
               @sabeelun_najaah
             </p>

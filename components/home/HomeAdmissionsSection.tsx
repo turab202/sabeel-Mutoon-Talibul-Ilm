@@ -64,7 +64,7 @@ export function HomeAdmissionsSection() {
             <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-6 flex items-center justify-center">
               <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
                 <Image
-                  src="/assets/aistudio/image_924a072e.png"
+                  src="/assets/admissions/image_924a072e.png"
                   alt={`Sabeelun Najaah registration banner for ${openBatch.name}`}
                   fill
                   referrerPolicy="no-referrer"

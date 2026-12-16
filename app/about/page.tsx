@@ -44,7 +44,7 @@ export default function AboutPage() {
               Sabeelun Najaah has historically coordinated Mutoon study, Shaykh audio explanations,
               book photographs, daily memorization audio clips, and group recital announcements
               across multiple WhatsApp groups. As student batches grew across time zones, critical
-              materials and teacher corrections became difficult to track.
+              materials and recital schedules became difficult to track.
             </p>
             <p className="text-sm text-[#525D56] leading-relaxed">
               SABEEL preserves the exact teaching methodology of Sabeelun Najaah while bringing
