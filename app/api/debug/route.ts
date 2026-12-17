@@ -1,41 +1,63 @@
 import { NextResponse } from 'next/server';
 
 // Temporary debug endpoint — REMOVE after fixing login
-// Visit: /api/debug to see what env vars are present and test DB + JWT
 export async function GET() {
   const checks: Record<string, string> = {};
 
-  // Check env vars present (never log values)
+  // 1. Check env vars
   checks.DATABASE_URL = process.env.DATABASE_URL ? 'SET' : 'MISSING';
-  checks.JWT_PRIVATE_KEY = process.env.JWT_PRIVATE_KEY ? `SET (length=${process.env.JWT_PRIVATE_KEY.length})` : 'MISSING';
-  checks.JWT_PUBLIC_KEY = process.env.JWT_PUBLIC_KEY ? `SET (length=${process.env.JWT_PUBLIC_KEY.length})` : 'MISSING';
+  checks.JWT_PRIVATE_KEY = process.env.JWT_PRIVATE_KEY
+    ? `SET (length=${process.env.JWT_PRIVATE_KEY.length})`
+    : 'MISSING';
+  checks.JWT_PUBLIC_KEY = process.env.JWT_PUBLIC_KEY
+    ? `SET (length=${process.env.JWT_PUBLIC_KEY.length})`
+    : 'MISSING';
   checks.SESSION_SECRET = process.env.SESSION_SECRET ? 'SET' : 'MISSING';
   checks.NEXT_PUBLIC_USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK_DATA ?? 'MISSING';
+  checks.NODE_ENV = process.env.NODE_ENV ?? 'MISSING';
 
-  // Check JWT key format
+  // 2. Check key format
   const priv = process.env.JWT_PRIVATE_KEY ?? '';
-  checks.JWT_PRIVATE_KEY_HAS_BEGIN = priv.includes('BEGIN PRIVATE KEY') ? 'YES' : 'NO';
-  checks.JWT_PRIVATE_KEY_HAS_NEWLINES = priv.includes('\n') ? 'YES (real newlines)' : 'NO (literal \\n only)';
-  checks.JWT_PRIVATE_KEY_PREVIEW = priv.substring(0, 60).replace(/\n/g, '[NL]');
+  checks.KEY_HAS_BEGIN = priv.includes('BEGIN PRIVATE KEY') ? 'YES' : 'NO';
+  checks.KEY_HAS_REAL_NEWLINES = priv.includes('\n') ? 'YES' : 'NO';
+  checks.KEY_HAS_LITERAL_SLASH_N = priv.includes('\\n') ? 'YES' : 'NO';
+  checks.KEY_FIRST_60 = priv.substring(0, 60).replace(/\n/g, '[NL]').replace(/\\n/g, '[SLN]');
+  checks.KEY_LAST_30 = priv.substring(priv.length - 30).replace(/\n/g, '[NL]').replace(/\\n/g, '[SLN]');
 
-  // Try DB connection
+  // 3. Try DB
   try {
     const { db, schema } = await import('@/lib/db');
-    const rows = await db.select({ id: schema.users.id }).from(schema.users).limit(1);
-    checks.DB_CONNECTION = `OK (${rows.length} user rows found)`;
+    const rows = await db.select({ id: schema.users.id, email: schema.users.email }).from(schema.users).limit(1);
+    checks.DB = rows.length > 0 ? `OK — found user: ${rows[0].email}` : 'OK — no users yet';
   } catch (e: unknown) {
-    checks.DB_CONNECTION = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+    checks.DB = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
   }
 
-  // Try JWT key parse
+  // 4. Try JWT private key import
   try {
     const { importPKCS8 } = await import('jose');
-    const pem = priv.includes('\\n') ? priv.replace(/\\n/g, '\n') : priv;
-    await importPKCS8(pem, 'RS256');
-    checks.JWT_KEY_PARSE = 'OK';
-  } catch (e: unknown) {
-    checks.JWT_KEY_PARSE = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+    const normalized = priv.replace(/\\n/g, '\n');
+    await importPKCS8(normalized, 'RS256');
+    checks.JWT_IMPORT = 'OK (after \\n normalization)';
+  } catch (e1: unknown) {
+    try {
+      const { importPKCS8 } = await import('jose');
+      await importPKCS8(priv, 'RS256');
+      checks.JWT_IMPORT = 'OK (raw, no normalization needed)';
+    } catch (e2: unknown) {
+      checks.JWT_IMPORT = `FAILED both ways. Error1: ${e1 instanceof Error ? e1.message : String(e1)} | Error2: ${e2 instanceof Error ? e2.message : String(e2)}`;
+    }
   }
 
-  return NextResponse.json(checks);
+  // 5. Try bcrypt (sometimes fails in edge runtimes)
+  try {
+    const bcrypt = await import('bcryptjs');
+    const hash = await bcrypt.hash('test', 10);
+    const ok2 = await bcrypt.compare('test', hash);
+    checks.BCRYPT = ok2 ? 'OK' : 'COMPARE FAILED';
+  } catch (e: unknown) {
+    checks.BCRYPT = `ERROR: ${e instanceof Error ? e.message : String(e)}`;
+  }
+
+  return NextResponse.json(checks, { status: 200 });
 }
