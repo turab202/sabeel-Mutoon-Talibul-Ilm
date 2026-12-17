@@ -22,7 +22,10 @@ function refreshAccessToken(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
-        const res = await fetch('/api/auth/refresh', { method: 'POST' });
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          credentials: 'include', // required so the httpOnly refresh_token cookie is sent
+        });
         if (!res.ok) return null;
         const data = await res.json();
         return typeof data?.accessToken === 'string' ? data.accessToken : null;
@@ -75,7 +78,12 @@ export async function apiFetch<T = unknown>(
 
   const body = options?.body !== undefined ? JSON.stringify(options.body) : undefined;
 
-  let res = await fetch(path, { method, headers: buildHeaders(authStore.getToken()), body });
+  let res = await fetch(path, {
+    method,
+    headers: buildHeaders(authStore.getToken()),
+    body,
+    credentials: 'include', // needed for httpOnly refresh_token cookie on login/logout/refresh
+  });
 
   if (
     res.status === 401 &&
@@ -86,7 +94,12 @@ export async function apiFetch<T = unknown>(
     if (refreshed) {
       authStore.setToken(refreshed);
       await rehydrateUser(refreshed);
-      res = await fetch(path, { method, headers: buildHeaders(refreshed), body });
+      res = await fetch(path, {
+        method,
+        headers: buildHeaders(refreshed),
+        body,
+        credentials: 'include',
+      });
     } else {
       authStore.clearAll();
       if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
