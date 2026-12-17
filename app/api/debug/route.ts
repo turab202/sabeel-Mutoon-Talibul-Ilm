@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 
-// Temporary debug endpoint — REMOVE after fixing login
+// Temporary debug endpoint — requires DEBUG_ENABLED=true env var
+// Remove this file once login is confirmed working
 export async function GET() {
+  if (process.env.DEBUG_ENABLED !== 'true') {
+    return NextResponse.json({ error: 'Not available' }, { status: 404 });
+  }
   const checks: Record<string, string> = {};
 
   // 1. Check env vars
