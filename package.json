@@ -32,6 +32,7 @@
     "postgres": "^3.4.7",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
+    "resend": "^6.45.0",
     "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {

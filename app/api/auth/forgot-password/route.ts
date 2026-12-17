@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { createHash, randomBytes } from 'crypto';
 import { db, schema } from '@/lib/db';
 import { ok, err, ApiError } from '@/lib/api-helpers';
+import { sendPasswordResetEmail } from '@/lib/email';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -34,8 +35,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         })
         .where(eq(schema.users.id, user.id));
 
-      // Log reset URL in non-production only — never write tokens to production logs
-      if (process.env.NODE_ENV !== 'production') {
+      if (process.env.RESEND_API_KEY) {
+        // Send real email via Resend
+        await sendPasswordResetEmail(user.email, rawToken);
+      } else if (process.env.NODE_ENV !== 'production') {
+        // Dev fallback — log the link to console
         const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
         console.log('[dev] Password reset link:', `${appUrl}/reset-password?token=${rawToken}`);
       }
