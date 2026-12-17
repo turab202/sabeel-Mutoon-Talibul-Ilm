@@ -1,15 +1,20 @@
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 const FROM_EMAIL = process.env.EMAIL_FROM ?? 'SABEEL <noreply@sabeelunnajaah.org>';
 const APP_URL = process.env.APP_URL ?? 'https://sabeel-mutoon-talibul-ilm.vercel.app';
+
+function getResend(): Resend {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) throw new Error('RESEND_API_KEY is not set');
+  return new Resend(key);
+}
 
 /**
  * Send a password reset email.
  * Called from /api/auth/forgot-password when a user requests a reset.
  */
 export async function sendPasswordResetEmail(to: string, rawToken: string): Promise<void> {
+  const resend = getResend();
   const resetUrl = `${APP_URL}/reset-password?token=${rawToken}`;
 
   await resend.emails.send({
@@ -50,6 +55,7 @@ export async function sendWelcomeEmail(
   tempPassword: string,
   role: 'student' | 'teacher' | 'admin'
 ): Promise<void> {
+  const resend = getResend();
   const roleLabel = role === 'student' ? 'Student' : role === 'teacher' ? 'Teacher' : 'Administrator';
 
   await resend.emails.send({
