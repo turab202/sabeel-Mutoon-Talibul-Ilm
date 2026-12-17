@@ -1,35 +1,39 @@
-import { drizzle } from 'drizzle-orm/neon-http';
-import { neon } from '@neondatabase/serverless';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import * as schema from '../db/schema';
 
 export { schema };
 
 /**
- * Returns a Drizzle client over Neon's HTTP driver.
+ * Returns a Drizzle client over postgres-js (standard PostgreSQL TCP driver).
  *
- * DATABASE_URL is validated lazily — only when a query is actually executed,
- * not when the module is imported. This allows Next.js to build the app
- * without DATABASE_URL being set in the build environment (e.g. GitHub Actions CI).
+ * This works with Supabase, Neon, Railway, and any standard PostgreSQL.
+ * The previous neon-http driver only worked with Neon's proprietary HTTP endpoint
+ * and was incompatible with Supabase's standard PostgreSQL wire protocol.
  *
- * Usage: const db = getDb(); inside each API route handler.
+ * Uses the transaction pooler URL (port 6543) which is compatible with
+ * Vercel serverless functions (no persistent connections).
  */
 export function getDb() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error(
       'DATABASE_URL is not set. ' +
-      'Add it to .env.local for local development or to your Vercel ' +
-      'environment variables for production.'
+        'Add it to .env.local for local development or to your Vercel environment variables for production.'
     );
   }
-  return drizzle(neon(databaseUrl), { schema });
+  const client = postgres(databaseUrl, {
+    ssl: 'require',
+    max: 1,              // serverless: one connection per function invocation
+    idle_timeout: 20,    // close idle connections quickly
+    connect_timeout: 10,
+  });
+  return drizzle(client, { schema });
 }
 
 /**
- * Lazy proxy — the actual Drizzle client is only created on first use,
- * not at module import time. This prevents build failures when DATABASE_URL
- * is absent in the build environment while still allowing `import { db }`
- * syntax across all route files.
+ * Lazy proxy — created on first use, not at module import time.
+ * Prevents build failures when DATABASE_URL is absent.
  */
 export const db = new Proxy({} as ReturnType<typeof getDb>, {
   get(_target, prop) {
