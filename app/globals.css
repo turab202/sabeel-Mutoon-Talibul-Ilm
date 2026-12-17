@@ -12,6 +12,12 @@
     --sabeel-text: #202923;
     --sabeel-text-muted: #737B75;
     --sabeel-border: #E7E9E3;
+
+    /* Font variables — populated by Google Fonts loaded via <link> in layout.tsx */
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --font-arabic: 'Amiri', 'Traditional Arabic', serif;
   }
 
   html {

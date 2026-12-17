@@ -1,40 +1,12 @@
 import type { Metadata } from 'next';
-import { Amiri, DM_Sans, Fraunces, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { SabeelProvider } from '@/features/authentication/SabeelProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display',
-  display: 'swap',
-  preload: false,
-});
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-  preload: false,
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-mono',
-  display: 'swap',
-  preload: false,
-});
-
-const amiri = Amiri({
-  subsets: ['arabic'],
-  weight: ['400', '700'],
-  variable: '--font-arabic',
-  display: 'swap',
-  preload: false,
-});
+// Google Fonts are loaded at runtime via <link> tags in the <head>
+// rather than through next/font/google, which causes intermittent build
+// failures on Vercel when the Google Fonts CDN is unreachable during compilation.
+// Font CSS variables are set in globals.css.
 
 export const metadata: Metadata = {
   title: 'SABEEL — Sabeelun Najaah | Mutoon Talibul Ilm Platform',
@@ -61,10 +33,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${fraunces.variable} ${dmSans.variable} ${ibmPlexMono.variable} ${amiri.variable}`}
-    >
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Amiri:wght@400;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body suppressHydrationWarning className="min-h-screen bg-[#F7F5ED] text-[#202923]">
         <SabeelProvider>
           <QueryProvider>{children}</QueryProvider>
