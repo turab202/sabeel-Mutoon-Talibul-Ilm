@@ -10,8 +10,62 @@ import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
 import { AudioPlayer } from '@/components/shared/AudioPlayer';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { WeeklyPortionManager } from '@/features/teacher/WeeklyPortionManager';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useAdminWeeklyPortions } from '@/hooks/admin/useAdminWeeklyPortions';
+import type { ApiWeeklyPortionRow } from '@/types/api';
 
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+// ── Real-mode weekly packs panel ──────────────────────────────────────────────
+function RealWeeklyPacksPanel() {
+  const portionsQ = useAdminWeeklyPortions();
+
+  if (portionsQ.isLoading) return <QuerySkeleton text="جارٍ تحميل الحصص الأسبوعية…" />;
+  if (portionsQ.error)
+    return <QueryError error={portionsQ.error} onRetry={() => void portionsQ.refetch()} />;
+
+  const portions: ApiWeeklyPortionRow[] = portionsQ.data ?? [];
+
+  return (
+    <div className="space-y-5">
+      {portions.length === 0 ? (
+        <EmptyState
+          title="No weekly portion packs published yet"
+          description="Portions published by teachers will appear here once available."
+        />
+      ) : (
+        portions.map((pack) => (
+          <div key={pack.id} className="rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-[#737B75]">{pack.batchId} · Week {pack.weekNumber}</p>
+                <h3 className="font-semibold text-[#202923] mt-0.5">{pack.title}</h3>
+                <p className="text-sm text-[#525D56] mt-0.5">{pack.portionLabel}</p>
+                <p className="text-xs text-[#737B75] mt-0.5">By {pack.teacherName}</p>
+              </div>
+              <span className="text-xs font-mono-tabular text-[#737B75] shrink-0">{pack.publishedAt}</span>
+            </div>
+            {pack.arabicTextSlide && (
+              <p dir="rtl" lang="ar" className="font-arabic text-base leading-relaxed text-[#173D35] bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3">
+                {pack.arabicTextSlide}
+              </p>
+            )}
+            <p className="text-xs text-[#525D56]">🎵 {pack.audioTitle} · {Math.round(pack.audioDurationSeconds / 60)} min</p>
+            {pack.explanationNotes && (
+              <p className="text-xs text-[#525D56] leading-relaxed">
+                {pack.explanationNotes.slice(0, 120)}{pack.explanationNotes.length > 120 ? '…' : ''}
+              </p>
+            )}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
 export default function AdminMaterialsPage() {
   const { courses, batches, lessons, addLessonMaterialMock } = useSabeel();
   const [activeTab, setActiveTab] = useState<'weekly_packs' | 'lessons'>('weekly_packs');
@@ -101,7 +155,11 @@ export default function AdminMaterialsPage() {
       </div>
 
       {activeTab === 'weekly_packs' ? (
-        <WeeklyPortionManager mode="admin" />
+        isMock ? (
+          <WeeklyPortionManager mode="admin" />
+        ) : (
+          <RealWeeklyPacksPanel />
+        )
       ) : (
         <>
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

@@ -13,6 +13,11 @@ import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Select, Textarea } from '@/components/ui/Input';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useAdminSubmissionCounts } from '@/hooks/admin/useAdminSubmissionCounts';
+import type { ApiSubmissionCountRow } from '@/types/api';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const CATEGORY_LABELS: Record<AssignmentCategory, string> = {
   daily_thathbeet: 'Daily Thathbeet',
@@ -20,7 +25,87 @@ const CATEGORY_LABELS: Record<AssignmentCategory, string> = {
   weekly_thathbeet: 'Weekly Thathbeet',
 };
 
-export default function AdminSubmissionsPage() {
+// ── Real-mode component ───────────────────────────────────────────────────────
+function RealAdminSubmissionsPage() {
+  const submissionsQ = useAdminSubmissionCounts();
+
+  if (submissionsQ.isLoading) return <QuerySkeleton text="جارٍ تحميل بيانات التسليمات…" />;
+  if (submissionsQ.error)
+    return <QueryError error={submissionsQ.error} onRetry={() => void submissionsQ.refetch()} />;
+
+  const rows: ApiSubmissionCountRow[] = submissionsQ.data ?? [];
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+        <p className="text-xs text-[#737B75]">
+          Quality Oversight · {rows.length} Batch(es) Monitored
+        </p>
+        <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+          Student Submission Monitoring
+        </h1>
+        <p className="text-sm text-[#525D56]">
+          Participation counts across all cohorts, broken down by assignment category.
+        </p>
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No submission data"
+          description="No audio submissions have been recorded yet."
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#E7E9E3] bg-[#FFFFFF]">
+          <table className="w-full min-w-max border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#FAF8F2] border-b border-[#E7E9E3] text-xs font-medium text-[#737B75]">
+                <th className="px-4 py-3">Batch</th>
+                <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3 text-right">Submitted</th>
+                <th className="px-4 py-3 text-right">Not Submitted</th>
+                <th className="px-4 py-3 text-right">Daily Thathbeet</th>
+                <th className="px-4 py-3 text-right">New Memorization</th>
+                <th className="px-4 py-3 text-right">Weekly Thathbeet</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E7E9E3]">
+              {rows.map((row) => (
+                <tr key={row.batchId} className="hover:bg-[#FAF8F2]/60">
+                  <td className="px-4 py-3 font-medium text-[#202923]">{row.batchCode}</td>
+                  <td className="px-4 py-3 text-right font-mono-tabular">{row.totalSubmissions}</td>
+                  <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-[#1E6B4B]">
+                    {row.submittedCount}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono-tabular text-[#B42318]">
+                    {row.notSubmittedCount}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono-tabular text-xs">
+                    {row.byCategory.daily_thathbeet
+                      ? `${row.byCategory.daily_thathbeet.submitted} / ${row.byCategory.daily_thathbeet.submitted + row.byCategory.daily_thathbeet.notSubmitted}`
+                      : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono-tabular text-xs">
+                    {row.byCategory.new_memorization
+                      ? `${row.byCategory.new_memorization.submitted} / ${row.byCategory.new_memorization.submitted + row.byCategory.new_memorization.notSubmitted}`
+                      : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono-tabular text-xs">
+                    {row.byCategory.weekly_thathbeet
+                      ? `${row.byCategory.weekly_thathbeet.submitted} / ${row.byCategory.weekly_thathbeet.submitted + row.byCategory.weekly_thathbeet.notSubmitted}`
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Mock-mode component (unchanged) ──────────────────────────────────────────
+function MockAdminSubmissionsPage() {
   const { batches, students, assignments, submissions, reviewSubmissionMock } = useSabeel();
 
   const [batchFilter, setBatchFilter] = useState<string>('all');
@@ -301,4 +386,9 @@ export default function AdminSubmissionsPage() {
       </Modal>
     </div>
   );
+}
+
+export default function AdminSubmissionsPage() {
+  if (!isMock) return <RealAdminSubmissionsPage />;
+  return <MockAdminSubmissionsPage />;
 }

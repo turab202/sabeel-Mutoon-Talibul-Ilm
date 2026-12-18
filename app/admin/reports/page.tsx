@@ -1,14 +1,134 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BarChart3, CheckCircle2, Download } from 'lucide-react';
+import { CheckCircle2, Download } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { downloadLinesAsPdf } from '@/lib/pdfExport';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useAdminReports } from '@/hooks/admin/useAdminReports';
 
-export default function AdminReportsPage() {
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+// ── Real-mode component ───────────────────────────────────────────────────────
+function RealAdminReportsPage() {
+  const reportsQ = useAdminReports();
+
+  if (reportsQ.isLoading) return <QuerySkeleton text="جارٍ تحميل التقارير…" />;
+  if (reportsQ.error)
+    return <QueryError error={reportsQ.error} onRetry={() => void reportsQ.refetch()} />;
+
+  const data = reportsQ.data!;
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">Academic Reporting · Cross-Cohort Performance</p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Reports &amp; Academic Analytics
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Review batch completion rates, submission review velocity, recital attendance, and
+            combined exam pass performance across Sabeelun Najaah.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card>
+          <CardHeader title="Program Overview" subtitle="Platform totals" />
+          <div className="mt-4 space-y-2.5 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-[#525D56]">Students</span>
+              <span className="font-mono-tabular font-semibold text-[#202923]">{data.totalStudents}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[#525D56]">Teachers</span>
+              <span className="font-mono-tabular font-semibold text-[#202923]">{data.totalTeachers}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[#525D56]">Batches</span>
+              <span className="font-mono-tabular font-semibold text-[#202923]">{data.totalBatches}</span>
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Submission Rates" subtitle="Per batch" />
+          <div className="mt-4 space-y-2 text-sm">
+            {data.submissionRates.length === 0 ? (
+              <p className="text-xs text-[#737B75]">No submission data yet.</p>
+            ) : (
+              data.submissionRates.map((r) => (
+                <div key={r.batchId} className="flex items-center justify-between">
+                  <span className="text-[#525D56]">{r.batchCode}</span>
+                  <span className="font-mono-tabular font-semibold text-[#1E6B4B]">{r.rate}%</span>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Exam Pass Rates" subtitle="Per examination" />
+          <div className="mt-4 space-y-2 text-sm">
+            {data.examPassRates.length === 0 ? (
+              <p className="text-xs text-[#737B75]">No graded exams yet.</p>
+            ) : (
+              data.examPassRates.map((r) => (
+                <div key={r.examinationId} className="flex items-center justify-between gap-2">
+                  <span className="text-[#525D56] truncate max-w-[140px]" title={r.title}>{r.title}</span>
+                  <span className="font-mono-tabular font-semibold text-[#173D35] shrink-0">{r.passRate}%</span>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#202923]">Recital Participation Rates</h2>
+          <p className="mt-1 text-sm text-[#737B75]">Per-batch live recital attendance</p>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-[#E7E9E3] bg-[#FFFFFF]">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#FAF8F2] border-b border-[#E7E9E3] text-xs font-medium text-[#737B75]">
+                <th className="px-4 py-3">Batch</th>
+                <th className="px-4 py-3 text-right">Participation Rate</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E7E9E3]">
+              {data.recitalParticipationRates.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-4 py-6 text-center text-xs text-[#737B75]">
+                    No recital data yet.
+                  </td>
+                </tr>
+              ) : (
+                data.recitalParticipationRates.map((r) => (
+                  <tr key={r.batchId} className="hover:bg-[#FAF8F2]/60">
+                    <td className="px-4 py-3 font-medium text-[#202923]">{r.batchCode}</td>
+                    <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-[#173D35]">
+                      {r.rate}%
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ── Mock-mode component (unchanged) ──────────────────────────────────────────
+function MockAdminReportsPage() {
   const {
     batches,
     students,
@@ -240,4 +360,9 @@ export default function AdminReportsPage() {
       </section>
     </div>
   );
+}
+
+export default function AdminReportsPage() {
+  if (!isMock) return <RealAdminReportsPage />;
+  return <MockAdminReportsPage />;
 }
