@@ -8,6 +8,14 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useTeacherRecitalSessions } from '@/hooks/teacher/useTeacherRecitalSessions';
+import { useTeacherRecitalGroups } from '@/hooks/teacher/useTeacherRecitalGroups';
+import { useTeacherStudents } from '@/hooks/teacher/useTeacherStudents';
+import { apiFetch, ApiClientError } from '@/lib/api-client';
+import type { ApiRecitalSessionRow, ApiRecitalGroupRow, ApiTeacherStudentRow } from '@/types/api';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const STATUS_OPTIONS: { value: RecitalParticipationStatus; label: string }[] = [
   { value: 'scheduled', label: 'Scheduled' },
@@ -16,7 +24,9 @@ const STATUS_OPTIONS: { value: RecitalParticipationStatus; label: string }[] = [
   { value: 'excused', label: 'Excused' },
 ];
 
-export default function TeacherAttendancePage() {
+// ── Mock-mode page ────────────────────────────────────────────────────────────
+
+function MockAttendancePage() {
   const {
     activeTeacher,
     batches,
@@ -259,4 +269,216 @@ export default function TeacherAttendancePage() {
       </Card>
     </div>
   );
+}
+
+// ── Real-mode session card ────────────────────────────────────────────────────
+
+interface RealSessionCardProps {
+  session: ApiRecitalSessionRow;
+  group: ApiRecitalGroupRow | undefined;
+  students: ApiTeacherStudentRow[];
+}
+
+function RealSessionCard({ session, group, students }: RealSessionCardProps) {
+  // attendance[studentId] = 'participated' | 'absent'
+  const [attendance, setAttendance] = useState<Record<string, 'participated' | 'absent'>>(() => {
+    const init: Record<string, 'participated' | 'absent'> = {};
+    students.forEach((s) => { init[s.id] = 'absent'; });
+    return init;
+  });
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleSave = () => {
+    setSaving(true);
+    setSaveError(null);
+    const participations = students.map((s) => ({
+      studentId: s.id,
+      participated: attendance[s.id] === 'participated',
+      teacherNotes: notes[s.id]?.trim() || undefined,
+    }));
+    apiFetch(`/api/teacher/recital-sessions/${session.id}/attendance`, {
+      method: 'POST',
+      body: { participations },
+    })
+      .then(() => {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 4000);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof ApiClientError) {
+          setSaveError(err.message);
+        } else {
+          setSaveError('فشل حفظ الحضور. يرجى المحاولة مرة أخرى.');
+        }
+      })
+      .finally(() => setSaving(false));
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title={`${group?.name ?? 'Recital Circle'} — ${session.date}`}
+        subtitle={`${session.timeLabel} · Material: ${session.revisionMaterial}`}
+      />
+      <div className="mt-4 space-y-4">
+        <div className="space-y-2">
+          {students.length === 0 ? (
+            <p className="text-sm text-[#737B75]">No students found for this session&apos;s batch.</p>
+          ) : (
+            <div className="divide-y divide-[#E7E9E3]">
+              {students.map((student) => (
+                <div key={student.id} className="py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                  <div className="md:col-span-3 font-medium text-sm text-[#202923]">
+                    {student.fullName}
+                  </div>
+                  <div className="md:col-span-3 flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={attendance[student.id] === 'participated' ? 'primary' : 'outline'}
+                      onClick={() =>
+                        setAttendance((prev) => ({ ...prev, [student.id]: 'participated' }))
+                      }
+                    >
+                      Participated
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={attendance[student.id] === 'absent' ? 'primary' : 'outline'}
+                      onClick={() =>
+                        setAttendance((prev) => ({ ...prev, [student.id]: 'absent' }))
+                      }
+                    >
+                      Absent
+                    </Button>
+                  </div>
+                  <div className="md:col-span-6">
+                    <Input
+                      value={notes[student.id] ?? ''}
+                      onChange={(e) =>
+                        setNotes((prev) => ({ ...prev, [student.id]: e.target.value }))
+                      }
+                      placeholder="Teacher notes (optional)"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {saveError && (
+          <div className="text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg px-3 py-2">
+            {saveError}
+          </div>
+        )}
+
+        {saved && (
+          <div className="flex items-center gap-2 text-xs font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg px-3.5 py-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Attendance saved successfully.</span>
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <Button size="sm" disabled={saving || students.length === 0} onClick={handleSave}>
+            {saving ? 'Saving…' : 'Save Attendance'}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ── Real-mode page ────────────────────────────────────────────────────────────
+
+function RealAttendancePage() {
+  const sessionsQuery = useTeacherRecitalSessions();
+  const groupsQuery = useTeacherRecitalGroups();
+  const studentsQuery = useTeacherStudents();
+
+  if (sessionsQuery.isLoading || groupsQuery.isLoading || studentsQuery.isLoading) {
+    return <QuerySkeleton text="جارٍ تحميل جلسات التلاوة…" />;
+  }
+  if (sessionsQuery.error) {
+    return (
+      <QueryError error={sessionsQuery.error} onRetry={() => { void sessionsQuery.refetch(); }} />
+    );
+  }
+
+  const sessions = sessionsQuery.data ?? [];
+  const groups = groupsQuery.data ?? [];
+  const allStudents = studentsQuery.data ?? [];
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+        <p className="text-xs text-[#737B75]">
+          Live Participation · {sessions.length} Tracked Recital Sessions
+        </p>
+        <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+          Recital Attendance &amp; Session Notes
+        </h1>
+        <p className="text-sm text-[#525D56]">
+          Mark student participation status across weekly recital circles and record teacher
+          observations on live recitation fluency.
+        </p>
+      </div>
+
+      {sessions.length === 0 ? (
+        <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-8 text-center text-sm text-[#737B75]">
+          لا توجد جلسات تلاوة مسجلة حتى الآن.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {sessions.map((session) => {
+            const group = groups.find((g) => g.id === session.groupId);
+            const batchStudents = allStudents.filter((s) => s.batchId === session.batchId);
+            return (
+              <RealSessionCard
+                key={session.id}
+                session={session}
+                group={group}
+                students={batchStudents}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {groups.length > 0 && (
+        <Card>
+          <CardHeader
+            title="Recital Group Roster"
+            subtitle="Overview of recital circles across assigned cohorts"
+          />
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-[#202923]">{group.name}</p>
+                  <span className="text-xs font-mono-tabular text-[#737B75]">
+                    {group.dayOfWeek}
+                  </span>
+                </div>
+                <p className="text-xs text-[#737B75]">{group.displaySchedule}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ── Page export ───────────────────────────────────────────────────────────────
+
+export default function TeacherAttendancePage() {
+  if (isMock) return <MockAttendancePage />;
+  return <RealAttendancePage />;
 }

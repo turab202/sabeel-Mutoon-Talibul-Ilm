@@ -18,6 +18,9 @@ import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Batch, RegistrationApplication, WaitlistInterestRecord } from '@/types/domain';
+import { apiFetch, ApiClientError } from '@/lib/api-client';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const DEFAULT_LEVEL_1_TEXTS = [
   '1. Nawaaqidhul Islam (Nullifiers of Islam)',
@@ -99,6 +102,10 @@ export default function RegisterPage() {
   const [agreedPrivacyCovenant, setAgreedPrivacyCovenant] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submittedApp, setSubmittedApp] = useState<RegistrationApplication | null>(null);
+  // Real-mode: store the reference code returned by the API
+  const [submittedRefCode, setSubmittedRefCode] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Closed-Window Waitlist Form State
   const [waitName, setWaitName] = useState('');
@@ -162,26 +169,66 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!activeBatch || !validate()) return;
 
-    const app = submitApplication({
-      fullName: fullName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      age: age.trim(),
-      gender,
-      nationality: nationality.trim(),
-      country: country.trim(),
-      timeZone,
-      preferredBatchId: activeBatch.id,
-      preferredBatchName: activeBatch.name,
-      recitalGroupPreference,
-      arabicReadingLevel,
-      priorMutoonExperience: priorMutoonExperience.trim() || 'None listed',
-      motivation: motivation.trim(),
-      weeklyCommitmentHours,
-      agreedExpectations,
-      agreedPrivacyCovenant,
-    });
-    setSubmittedApp(app);
+    if (isMock) {
+      const app = submitApplication({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        age: age.trim(),
+        gender,
+        nationality: nationality.trim(),
+        country: country.trim(),
+        timeZone,
+        preferredBatchId: activeBatch.id,
+        preferredBatchName: activeBatch.name,
+        recitalGroupPreference,
+        arabicReadingLevel,
+        priorMutoonExperience: priorMutoonExperience.trim() || 'None listed',
+        motivation: motivation.trim(),
+        weeklyCommitmentHours,
+        agreedExpectations,
+        agreedPrivacyCovenant,
+      });
+      setSubmittedApp(app);
+    } else {
+      setIsSubmitting(true);
+      setSubmitError(null);
+      apiFetch<{ referenceCode: string }>('/api/registrations', {
+        method: 'POST',
+        skipAuth: true,
+        body: {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          age: age.trim(),
+          gender,
+          nationality: nationality.trim(),
+          country: country.trim(),
+          timeZone,
+          preferredBatchId: activeBatch.id,
+          recitalGroupPreference,
+          arabicReadingLevel,
+          priorMutoonExperience: priorMutoonExperience.trim() || 'None listed',
+          motivation: motivation.trim(),
+          weeklyCommitmentHours,
+          agreedExpectations,
+          agreedPrivacyCovenant,
+        },
+      })
+        .then((data) => {
+          setSubmittedRefCode(data.referenceCode);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof ApiClientError) {
+            setSubmitError(err.message);
+          } else {
+            setSubmitError('حدث خطأ أثناء إرسال الطلب. يرجى المحاولة مرة أخرى.');
+          }
+        })
+        .finally(() => {
+          setIsSubmitting(false);
+        });
+    }
   };
 
   const handleWaitlistSubmit = (e: React.FormEvent) => {
@@ -205,10 +252,6 @@ export default function RegisterPage() {
     setWaitError(null);
     setSubmittedWaitlist(record);
   };
-
-  const selectedGroupMeta = recitalOptions.find(
-    (g) => g.value === submittedApp?.recitalGroupPreference
-  );
 
   const activeCohorts = batches.filter((b) => b.status === 'active');
 
@@ -495,7 +538,7 @@ export default function RegisterPage() {
               </div>
             </section>
 
-            {submittedApp ? (
+            {submittedApp || submittedRefCode ? (
               <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-8 space-y-6">
                 <div className="flex items-start gap-3">
                   <CheckCircle2
@@ -509,7 +552,7 @@ export default function RegisterPage() {
                     <p className="text-sm text-[#525D56]">
                       Your {activeBatch.code} registration has been recorded for{' '}
                       <span className="font-medium text-[#202923]">
-                        {submittedApp.fullName}
+                        {submittedApp ? submittedApp.fullName : fullName}
                       </span>
                       . Because SABEEL replaces WhatsApp groups with a private portal, no salam
                       voice note is needed to confirm your application.
@@ -521,15 +564,25 @@ export default function RegisterPage() {
                   <div>
                     <p className="text-xs text-[#737B75]">Application Reference Code</p>
                     <p className="font-mono-tabular text-lg font-semibold text-[#173D35] mt-0.5">
-                      {submittedApp.referenceCode}
+                      {submittedApp ? submittedApp.referenceCode : submittedRefCode}
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-[#737B75]">Chosen Recital Group</p>
                     <p className="font-medium text-[#202923] mt-0.5">
-                      {selectedGroupMeta
-                        ? `${selectedGroupMeta.label} — ${selectedGroupMeta.schedule}`
-                        : 'Group 1'}
+                      {submittedApp
+                        ? (() => {
+                            const meta = recitalOptions.find(
+                              (g) => g.value === submittedApp.recitalGroupPreference,
+                            );
+                            return meta ? `${meta.label} — ${meta.schedule}` : 'Group 1';
+                          })()
+                        : (() => {
+                            const meta = recitalOptions.find(
+                              (g) => g.value === recitalGroupPreference,
+                            );
+                            return meta ? `${meta.label} — ${meta.schedule}` : 'Group 1';
+                          })()}
                     </p>
                     <p className="text-xs text-[#737B75] mt-0.5">
                       Please take note of your chosen group number.
@@ -538,14 +591,14 @@ export default function RegisterPage() {
                   <div>
                     <p className="text-xs text-[#737B75]">Cohort Applied For</p>
                     <p className="font-medium text-[#202923] mt-0.5">
-                      {submittedApp.assignedBatchName}
+                      {submittedApp ? submittedApp.assignedBatchName : activeBatch.name}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
-                    href={`/status?ref=${encodeURIComponent(submittedApp.referenceCode)}`}
+                    href={`/status?ref=${encodeURIComponent(submittedApp ? submittedApp.referenceCode : (submittedRefCode ?? ''))}`}
                     className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
                   >
                     Track Application Status
@@ -554,6 +607,8 @@ export default function RegisterPage() {
                     variant="outline"
                     onClick={() => {
                       setSubmittedApp(null);
+                      setSubmittedRefCode(null);
+                      setSubmitError(null);
                       setEmail('');
                       setFullName('');
                       setAge('');
@@ -955,8 +1010,14 @@ export default function RegisterPage() {
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-2">
-                  <Button type="submit" size="lg" disabled={isGenderMismatch}>
-                    Submit {activeBatch.code} Registration
+                  {submitError && (
+                    <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3 mr-auto">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+                  <Button type="submit" size="lg" disabled={isGenderMismatch || isSubmitting}>
+                    {isSubmitting ? 'Submitting…' : `Submit ${activeBatch.code} Registration`}
                   </Button>
                 </div>
               </form>
