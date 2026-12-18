@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
-import { hashPassword } from '@/lib/auth';
+import { hashPassword, generateTempPassword } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
@@ -47,11 +47,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { email, password, fullName, title, timeZone, focusDisciplines } = body ?? {};
 
-    if (!email || !password || !fullName || !title || !timeZone) {
+    if (!email || !fullName || !title || !timeZone) {
       throw new ApiError(400, 'Missing required fields');
     }
 
-    const passwordHash = await hashPassword(password);
+    const plainPassword = typeof password === 'string' && password.length > 0 ? password : generateTempPassword();
+    const passwordHash = await hashPassword(plainPassword);
     const [newUser] = await db
       .insert(schema.users)
       .values({ email, passwordHash, role: 'teacher', fullName })
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
       .values({ id: newUser.id, title, timeZone, focusDisciplines: focusDisciplines ?? [] })
       .returning();
 
-    return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile }, 201);
+    return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile, tempPassword: plainPassword }, 201);
   } catch (error) {
     return err(error);
   }

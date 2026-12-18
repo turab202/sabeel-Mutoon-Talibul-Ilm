@@ -80,6 +80,10 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
   return bcrypt.compare(plain, hash);
 }
 
+export function generateTempPassword(): string {
+  return randomBytes(9).toString('base64url');
+}
+
 // Keep backward-compatible exports for any code that uses the old sign/verify names
 export const sign = signAccessToken;
 export const verify = verifyAccessToken;
