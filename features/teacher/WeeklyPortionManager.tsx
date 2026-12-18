@@ -230,6 +230,10 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   );
 }
 
+export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
+  if (!isMock && mode === 'teacher') return <RealWeeklyPortionManager mode={mode} />;
+  return <MockWeeklyPortionManager mode={mode} />;
+}
 /**
  * Weekly Portions — unified workspace for publishing weekly learning portions and assignments.
  *
@@ -240,9 +244,7 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
  * On submit, both createAssignmentMock and pushWeeklyPortionMock are called so that
  * students see both the assignment in their workspace and the material in Learning Materials.
  */
-export function WeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
-  if (!isMock && mode === 'teacher') return <RealWeeklyPortionManager mode={mode} />;
-
+function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const {
     activeTeacher,
     batches,

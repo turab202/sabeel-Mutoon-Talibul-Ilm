@@ -67,6 +67,7 @@ function RealResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
 
   useEffect(() => {
     if (apiBatches.length > 0 && !selectedBatchId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedBatchId(apiBatches[0].id);
     }
   }, [apiBatches, selectedBatchId]);
@@ -333,10 +334,12 @@ function RealResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
   );
 }
 
-// ── Mock-mode workspace ───────────────────────────────────────────────────────
 export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
   if (!isMock && scope === 'teacher') return <RealResultsWorkspace scope={scope} />;
-
+  return <MockResultsWorkspace scope={scope} />;
+}
+// ── Mock-mode workspace ───────────────────────────────────────────────────────
+function MockResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const {
     activeTeacher,
