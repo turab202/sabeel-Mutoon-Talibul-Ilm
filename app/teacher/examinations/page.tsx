@@ -189,9 +189,10 @@ function RealExaminationsPage() {
 
 export default function TeacherExaminationsPage() {
   if (!isMock) return <RealExaminationsPage />;
-
+  return <MockExaminationsPage />;
+}
+function MockExaminationsPage() {
   // ── Mock branch ──────────────────────────────────────────────────────────────
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const {
     activeTeacher,
     batches,
@@ -201,46 +202,28 @@ export default function TeacherExaminationsPage() {
     gradeExaminationMock,
   } = useSabeel();
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const assignedBatches = useMemo(
     () => batches.filter((b) => activeTeacher.assignedBatchIds.includes(b.id)),
     [batches, activeTeacher.assignedBatchIds]
   );
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [typeFilter, setTypeFilter] = useState<'all' | ExaminationType>('all');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [batchFilter, setBatchFilter] = useState<string>('all');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [createOpen, setCreateOpen] = useState(false);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newBatchId, setNewBatchId] = useState<string>(assignedBatches[0]?.id ?? 'batch-03');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newMutoonId, setNewMutoonId] = useState<string>(assignedBatches[0]?.currentMutoonId ?? mutoon[0]?.id ?? 'matn-arbaeen-nawawiyyah');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newType, setNewType] = useState<ExaminationType>('oral');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newTitle, setNewTitle] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newDate, setNewDate] = useState('2026-12-18');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newTimeSlot, setNewTimeSlot] = useState('17:00 – 17:20 GMT');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [newZoomLink, setNewZoomLink] = useState('https://zoom.us/j/98123456100');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [createError, setCreateError] = useState<string | null>(null);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [gradingExam, setGradingExam] = useState<Examination | null>(null);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [scoreLabel, setScoreLabel] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [teacherFeedback, setTeacherFeedback] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [gradeError, setGradeError] = useState<string | null>(null);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const filteredExams = useMemo(() => {
     return examinations.filter((exam) => {
       if (!activeTeacher.assignedBatchIds.includes(exam.batchId)) return false;

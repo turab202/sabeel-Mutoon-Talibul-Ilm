@@ -72,6 +72,7 @@ function RealProgressPage() {
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!selectedStudentId) { setDetail(null); return; }
     let cancelled = false;
     setDetailLoading(true);

@@ -27,6 +27,8 @@ export default function TeacherStudentsPage() {
   const [realDetail, setRealDetail] = useState<ApiTeacherProgressDetail | null>(null);
   const [realDetailLoading, setRealDetailLoading] = useState(false);
   const [realDetailError, setRealDetailError] = useState<string | null>(null);
+  // ── Mock-mode state (declared unconditionally to satisfy rules-of-hooks) ────
+  const [selectedStudent, setSelectedStudent] = useState<StudentProfile | null>(null);
 
   const openRealDetail = (student: ApiTeacherStudentRow) => {
     setSelectedRealStudent(student);
@@ -208,7 +210,6 @@ export default function TeacherStudentsPage() {
   }
 
   // ── Mock branch ──────────────────────────────────────────────────────────────
-  const [selectedStudent, setSelectedStudent] = useState<StudentProfile | null>(null);
 
   const assignedStudents = students.filter((s) =>
     activeTeacher.assignedBatchIds.includes(s.batchId)

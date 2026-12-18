@@ -251,11 +251,12 @@ function RealRecitalsPage() {
   );
 }
 
-// ── Mock-mode page ────────────────────────────────────────────────────────────
 export default function TeacherRecitalsPage() {
   if (!isMock) return <RealRecitalsPage />;
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return <MockRecitalsPage />;
+}
+// ── Mock-mode page ────────────────────────────────────────────────────────────
+function MockRecitalsPage() {
   const {
     activeTeacher,
     batches,
@@ -265,34 +266,23 @@ export default function TeacherRecitalsPage() {
     createRecitalSessionMock,
   } = useSabeel();
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const teacherGroups = useMemo(
     () => recitalGroups.filter((g) => g.teacherId === activeTeacher.id || activeTeacher.assignedBatchIds.includes(g.batchId)),
     [recitalGroups, activeTeacher.id, activeTeacher.assignedBatchIds]
   );
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const teacherSessions = useMemo(
     () => recitalSessions.filter((s) => activeTeacher.assignedBatchIds.includes(s.batchId)),
     [recitalSessions, activeTeacher.assignedBatchIds]
   );
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [modalOpen, setModalOpen] = useState(false);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [groupId, setGroupId] = useState<string>(teacherGroups[0]?.id ?? 'rg-b03-a');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [date, setDate] = useState('2026-12-12');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [timeLabel, setTimeLabel] = useState('19:00 AST (16:00 GMT)');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [revisionMaterial, setRevisionMaterial] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [zoomLink, setZoomLink] = useState(teacherGroups[0]?.zoomMeetingLink ?? 'https://zoom.us/j/94201847210');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [instructions, setInstructions] = useState('Join 10 minutes prior with your camera/microphone checked and Mutoon text ready.');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formError, setFormError] = useState<string | null>(null);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
   const handleGroupChange = (nextGroupId: string) => {

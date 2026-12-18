@@ -30,6 +30,7 @@ function RealSchedulesPage() {
   // Set default batch once loaded
   React.useEffect(() => {
     if (apiBatches.length > 0 && !selectedBatchId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedBatchId(apiBatches[0].id);
     }
   }, [apiBatches, selectedBatchId]);

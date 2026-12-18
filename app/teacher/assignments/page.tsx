@@ -224,9 +224,9 @@ function RealAssignmentsPage() {
 
 export default function TeacherAssignmentsPage() {
   if (!isMock) return <RealAssignmentsPage />;
-
-  // ── Mock branch ──────────────────────────────────────────────────────────────
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return <MockAssignmentsPage />;
+}
+function MockAssignmentsPage() {
   const {
     activeTeacher,
     batches,
@@ -235,52 +235,36 @@ export default function TeacherAssignmentsPage() {
     createAssignmentMock,
   } = useSabeel();
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const assignedBatches = useMemo(
     () => batches.filter((b) => activeTeacher.assignedBatchIds.includes(b.id)),
     [batches, activeTeacher.assignedBatchIds]
   );
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [batchFilter, setBatchFilter] = useState<string>('all');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [categoryFilter, setCategoryFilter] = useState<'all' | AssignmentCategory>('all');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [modalOpen, setModalOpen] = useState(false);
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
   const defaultBatch = assignedBatches[0] ?? batches[0];
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formBatchId, setFormBatchId] = useState<string>(defaultBatch?.id ?? 'batch-03');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formCategory, setFormCategory] = useState<AssignmentCategory>('daily_thathbeet');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formMutoonId, setFormMutoonId] = useState<string>(defaultBatch?.currentMutoonId ?? mutoon[0]?.id ?? 'matn-arbaeen-nawawiyyah');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formTitle, setFormTitle] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formPortion, setFormPortion] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formArabic, setFormArabic] = useState('');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formDueDate, setFormDueDate] = useState('2026-12-06 21:00');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formWeekNumber, setFormWeekNumber] = useState('14');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [formError, setFormError] = useState<string | null>(null);
 
   const selectedFormBatch = assignedBatches.find((b) => b.id === formBatchId) ?? assignedBatches[0];
   const isWeeklyEligible = Boolean(selectedFormBatch && selectedFormBatch.weeklyThathbeetEnabled && selectedFormBatch.completedMutoonIds.length > 0);
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const availableMutoonForForm = useMemo(() => {
     if (!selectedFormBatch) return mutoon;
     if (formCategory === 'weekly_thathbeet') return mutoon.filter((m) => selectedFormBatch.completedMutoonIds.includes(m.id));
     return mutoon;
   }, [mutoon, selectedFormBatch, formCategory]);
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const filteredAssignments = useMemo(() => {
     return assignments.filter((a) => {
       if (!activeTeacher.assignedBatchIds.includes(a.batchId)) return false;
