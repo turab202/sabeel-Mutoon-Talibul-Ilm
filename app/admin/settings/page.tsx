@@ -1,14 +1,175 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Save, ShieldCheck, Sliders } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { BatchScoringConfig, PlatformSettings } from '@/types/domain';
+import { AlertCircle, CheckCircle2, Save, ShieldCheck, Sliders } from 'lucide-react';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input } from '@/components/ui/Input';
+import { useAdminSettings } from '@/hooks/admin/useAdminSettings';
+import { apiFetch } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ApiSettingsRow } from '@/types/api';
 
-export default function AdminSettingsPage() {
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+function RealAdminSettingsPage() {
+  const settingsQ = useAdminSettings();
+  const queryClient = useQueryClient();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [form, setForm] = useState<ApiSettingsRow | null>(null);
+  const liveForm = form ?? settingsQ.data ?? null;
+
+  if (settingsQ.isLoading) {
+    return <QuerySkeleton text="Loading platform settings…" />;
+  }
+  if (settingsQ.error) {
+    return <QueryError error={settingsQ.error} onRetry={() => void settingsQ.refetch()} />;
+  }
+  if (!liveForm) {
+    return <QuerySkeleton text="Loading platform settings…" />;
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!liveForm) return;
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PUT',
+        body: {
+          programName: liveForm.programName,
+          weeklyThathbeetDefaultEnabled: liveForm.weeklyThathbeetDefaultEnabled,
+          defaultExamPassPercentage: liveForm.defaultExamPassPercentage,
+          defaultMaxRecitalSessions: liveForm.defaultMaxRecitalSessions,
+          allowStudentAudioUpload: liveForm.allowStudentAudioUpload,
+          requirePrivacyAcknowledgment: liveForm.requirePrivacyAcknowledgment,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+      setNotice('Saved global Sabeelun Najaah platform defaults.');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save settings.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const patch = (update: Partial<ApiSettingsRow>) =>
+    setForm((prev) => ({ ...(prev ?? settingsQ.data!), ...update }));
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+        <p className="text-xs text-[#737B75]">Governance &amp; Assessment Configuration</p>
+        <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+          Platform Settings
+        </h1>
+        <p className="text-sm text-[#525D56]">
+          Configure global program defaults applied to newly created cohorts.
+        </p>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader
+          title="Global Program Defaults"
+          subtitle="Default assessment thresholds and privacy covenants applied to newly created cohorts"
+          action={<ShieldCheck className="w-4 h-4 text-[#173D35]" aria-hidden="true" />}
+        />
+
+        <form onSubmit={(e) => void handleSave(e)} className="mt-4 space-y-4">
+          {formError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <FieldWrapper label="Program Display Name" htmlFor="ps-name">
+              <Input
+                id="ps-name"
+                value={liveForm.programName}
+                onChange={(e) => patch({ programName: e.target.value })}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Default Exam Pass %" htmlFor="ps-pass">
+              <Input
+                id="ps-pass"
+                type="number"
+                min={1}
+                max={100}
+                value={liveForm.defaultExamPassPercentage}
+                onChange={(e) =>
+                  patch({ defaultExamPassPercentage: Number(e.target.value) || 70 })
+                }
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Default Max Recital Sessions" htmlFor="ps-rec">
+              <Input
+                id="ps-rec"
+                type="number"
+                min={1}
+                value={liveForm.defaultMaxRecitalSessions}
+                onChange={(e) =>
+                  patch({ defaultMaxRecitalSessions: Number(e.target.value) || 8 })
+                }
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="flex flex-wrap gap-6 pt-1 text-sm text-[#202923]">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={liveForm.allowStudentAudioUpload}
+                onChange={(e) => patch({ allowStudentAudioUpload: e.target.checked })}
+                className="accent-[#173D35]"
+              />
+              <span>Allow Student Audio File Upload Alongside In-Browser Recording</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={liveForm.requirePrivacyAcknowledgment}
+                onChange={(e) => patch({ requirePrivacyAcknowledgment: e.target.checked })}
+                className="accent-[#173D35]"
+              />
+              <span>Require Sisters Privacy Covenant on Registration</span>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end pt-2 border-t border-[#E7E9E3]">
+            <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Save Platform Defaults</span>
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+// ── Mock page (preserved verbatim) ──────────────────────────────────────────
+
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { BatchScoringConfig, PlatformSettings } from '@/types/domain';
+
+function MockAdminSettingsPage() {
   const {
     batches,
     scoringConfigs,
@@ -479,4 +640,9 @@ export default function AdminSettingsPage() {
       </Card>
     </div>
   );
+}
+
+export default function AdminSettingsPage() {
+  if (!isMock) return <RealAdminSettingsPage />;
+  return <MockAdminSettingsPage />;
 }

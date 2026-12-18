@@ -10,15 +10,236 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
-import { FieldWrapper, Input, Select } from '@/components/ui/Input';
+import { FieldWrapper, Input } from '@/components/ui/Input';
+import { useAdminRecitalGroups } from '@/hooks/admin/useAdminRecitalGroups';
+import { useAdminRecitalSessions } from '@/hooks/admin/useAdminRecitalSessions';
+import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
+import { apiFetch } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ApiRecitalGroupRow } from '@/types/api';
 
-export default function AdminRecitalsPage() {
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+function RealAdminRecitalsPage() {
+  const groupsQ = useAdminRecitalGroups();
+  const sessionsQ = useAdminRecitalSessions();
+  const batchesQ = useAdminBatches();
+  const teachersQ = useAdminTeachers();
+  const queryClient = useQueryClient();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editZoomGroup, setEditZoomGroup] = useState<ApiRecitalGroupRow | null>(null);
+  const [zoomLink, setZoomLink] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  if (
+    groupsQ.isLoading ||
+    sessionsQ.isLoading ||
+    batchesQ.isLoading ||
+    teachersQ.isLoading
+  ) {
+    return <QuerySkeleton text="Loading recital groups…" />;
+  }
+  if (groupsQ.error) {
+    return <QueryError error={groupsQ.error} onRetry={() => void groupsQ.refetch()} />;
+  }
+  if (sessionsQ.error) {
+    return <QueryError error={sessionsQ.error} onRetry={() => void sessionsQ.refetch()} />;
+  }
+  if (batchesQ.error) {
+    return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
+  }
+  if (teachersQ.error) {
+    return <QueryError error={teachersQ.error} onRetry={() => void teachersQ.refetch()} />;
+  }
+
+  const groups = groupsQ.data ?? [];
+  const sessions = sessionsQ.data ?? [];
+  const batches = batchesQ.data ?? [];
+  const teachers = teachersQ.data ?? [];
+
+  const openEditZoom = (group: ApiRecitalGroupRow) => {
+    setEditZoomGroup(group);
+    setZoomLink(group.zoomMeetingLink);
+    setFormError(null);
+  };
+
+  const handleSaveZoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editZoomGroup) return;
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch(`/api/admin/recital-groups/${editZoomGroup.id}`, {
+        method: 'PUT',
+        body: { zoomMeetingLink: zoomLink.trim() },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-groups'] });
+      setNotice(`Updated Zoom link for "${editZoomGroup.name}".`);
+      setEditZoomGroup(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update Zoom link.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">
+            Live Circles &amp; Zoom Rooms · {groups.length} Recital Groups
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Recital Groups &amp; Live Zoom Schedule
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            View batch recital circles, update Zoom meeting URLs, and browse session history.
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {groups.map((group) => {
+          const batch = batches.find((b) => b.id === group.batchId);
+          const teacher = teachers.find((t) => t.id === group.teacherId);
+
+          return (
+            <Card key={group.id}>
+              <CardHeader
+                title={group.name}
+                subtitle={`${batch?.code ?? ''} · ${group.displaySchedule} · ${teacher?.fullName ?? ''}`}
+                action={
+                  <a
+                    href={group.zoomMeetingLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] transition-colors"
+                  >
+                    <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Zoom Room</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                }
+              />
+              <div className="mt-4 flex items-center justify-between text-xs text-[#737B75]">
+                <span>Time Zone: {group.timeZone}</span>
+                <Button variant="outline" size="sm" onClick={() => openEditZoom(group)}>
+                  Edit Zoom Link
+                </Button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card>
+        <CardHeader
+          title="All Scheduled & Completed Recital Sessions"
+          subtitle="Zoom URLs entered here appear directly on assigned students' recital dashboards"
+        />
+        <div className="mt-4 divide-y divide-[#E7E9E3]">
+          {sessions.length === 0 && (
+            <p className="py-3 text-sm text-[#737B75]">No sessions scheduled yet.</p>
+          )}
+          {sessions.map((session) => {
+            const group = groups.find((g) => g.id === session.groupId);
+            const batch = batches.find((b) => b.id === session.batchId);
+
+            return (
+              <div
+                key={session.id}
+                className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-mono-tabular text-[#737B75]">
+                    {session.date} · {session.timeLabel} · {batch?.code ?? ''}
+                  </p>
+                  <p className="text-sm font-semibold text-[#202923]">
+                    {group?.name ?? 'Recital Circle'}
+                  </p>
+                  <p className="text-sm text-[#525D56]">Scope: {session.revisionMaterial}</p>
+                  {session.instructions && (
+                    <p className="text-xs text-[#737B75]">
+                      Instructions: {session.instructions}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <a
+                    href={session.zoomLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2]"
+                  >
+                    <span>Join Zoom</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Modal
+        open={Boolean(editZoomGroup)}
+        onClose={() => setEditZoomGroup(null)}
+        title={`Edit Zoom Link — ${editZoomGroup?.name ?? ''}`}
+        description="Update the permanent Zoom meeting URL for this recital circle."
+      >
+        <form onSubmit={(e) => void handleSaveZoom(e)} className="space-y-4">
+          {formError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+          <FieldWrapper label="Zoom Meeting URL" htmlFor="zoom-url" required>
+            <Input
+              id="zoom-url"
+              type="url"
+              value={zoomLink}
+              onChange={(e) => setZoomLink(e.target.value)}
+              placeholder="https://zoom.us/j/..."
+            />
+          </FieldWrapper>
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setEditZoomGroup(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={submitting}>
+              Save Zoom Link
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+// ── Mock page (preserved verbatim) ──────────────────────────────────────────
+
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
+import { Select } from '@/components/ui/Input';
+
+function MockAdminRecitalsPage() {
   const {
     batches,
     teachers,
@@ -490,4 +711,9 @@ export default function AdminRecitalsPage() {
       </Modal>
     </div>
   );
+}
+
+export default function AdminRecitalsPage() {
+  if (!isMock) return <RealAdminRecitalsPage />;
+  return <MockAdminRecitalsPage />;
 }

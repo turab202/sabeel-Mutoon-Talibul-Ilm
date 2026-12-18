@@ -9,15 +9,22 @@ import {
   DoorClosed,
   DoorOpen,
   Lock,
+  AlertCircle,
 } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { ApplicationStatus, RegistrationApplication } from '@/types/domain';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { DataColumn, DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
-import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { FieldWrapper, Select, Textarea } from '@/components/ui/Input';
+import { useAdminRegistrations } from '@/hooks/admin/useAdminRegistrations';
+import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { apiFetch } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ApiRegistrationRow, ApiBatch } from '@/types/api';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 const GROUP_PREFERENCE_LABELS: Record<string, string> = {
   group_1: 'Group 1 · Sat 8:30 PM PKT',
@@ -25,7 +32,331 @@ const GROUP_PREFERENCE_LABELS: Record<string, string> = {
   group_3: 'Group 3 · Sun 2:00 PM PKT',
 };
 
-export default function AdminRegistrationsPage() {
+function RealAdminRegistrationsPage() {
+  const registrationsQ = useAdminRegistrations();
+  const batchesQ = useAdminBatches();
+  const queryClient = useQueryClient();
+
+  const [reviewApp, setReviewApp] = useState<ApiRegistrationRow | null>(null);
+  const [reviewStatus, setReviewStatus] = useState('under_review');
+  const [reviewerNotes, setReviewerNotes] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  if (registrationsQ.isLoading || batchesQ.isLoading) {
+    return <QuerySkeleton text="Loading registrations…" />;
+  }
+  if (registrationsQ.error) {
+    return (
+      <QueryError error={registrationsQ.error} onRetry={() => void registrationsQ.refetch()} />
+    );
+  }
+  if (batchesQ.error) {
+    return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
+  }
+
+  const registrations = registrationsQ.data ?? [];
+  const batches = batchesQ.data ?? [];
+  const enrollingBatches = batches.filter((b) => b.status === 'enrolling');
+
+  const openReviewModal = (reg: ApiRegistrationRow) => {
+    setReviewApp(reg);
+    setReviewStatus(reg.status);
+    setReviewerNotes(reg.reviewerNotes ?? '');
+    setFormError(null);
+  };
+
+  const handleCloseRegistration = async (batch: ApiBatch) => {
+    try {
+      await apiFetch(`/api/admin/batches/${batch.id}`, {
+        method: 'PATCH',
+        body: { status: 'active' },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice(
+        `Closed registration for ${batch.code}. The public /register page now displays the Closed & Waitlist view.`,
+      );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to close registration.');
+    }
+  };
+
+  const handleSaveReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewApp) return;
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch(`/api/admin/registrations/${reviewApp.id}/status`, {
+        method: 'PATCH',
+        body: {
+          status: reviewStatus,
+          reviewerNotes: reviewerNotes.trim() || undefined,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'registrations'] });
+      setNotice(
+        `Updated application ${reviewApp.referenceCode} (${reviewApp.fullName}) to "${reviewStatus.replace('_', ' ')}".`,
+      );
+      setReviewApp(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save decision.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const columns: DataColumn<ApiRegistrationRow>[] = [
+    {
+      key: 'applicant',
+      header: 'Applicant',
+      render: (row) => (
+        <div>
+          <p className="font-medium text-[#202923]">{row.fullName}</p>
+          <p className="text-xs font-mono-tabular text-[#737B75]">
+            {row.referenceCode} · {row.email}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'profile',
+      header: 'Details & Time Zone',
+      render: (row) => (
+        <div className="text-xs text-[#525D56] space-y-0.5">
+          <p>
+            {row.country}
+            {row.nationality ? ` (${row.nationality})` : ''}{' '}
+            {row.age ? `· Age ${row.age}` : ''}
+          </p>
+          <p className="text-[#737B75]">{row.timeZone}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'recital',
+      header: 'Reading & Recital Slot',
+      render: (row) => (
+        <div className="text-xs text-[#525D56] space-y-0.5">
+          <p className="capitalize">{row.arabicReadingLevel.replaceAll('_', ' ')}</p>
+          <p className="text-[#737B75]">
+            {row.recitalGroupPreference
+              ? (GROUP_PREFERENCE_LABELS[row.recitalGroupPreference] ??
+                row.recitalGroupPreference)
+              : row.weeklyCommitmentHours}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'submitted',
+      header: 'Submitted',
+      render: (row) => (
+        <span className="text-xs font-mono-tabular text-[#737B75]">{row.submittedAt}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      key: 'actions',
+      header: 'Review',
+      align: 'right',
+      render: (row) => (
+        <Button variant="outline" size="sm" onClick={() => openReviewModal(row)}>
+          <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Review</span>
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
+        <p className="text-xs text-[#737B75]">
+          Admissions Queue · {registrations.length} Applications
+        </p>
+        <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+          Registration &amp; Admissions Window Management
+        </h1>
+        <p className="text-sm text-[#525D56]">
+          Control whether public registration is open or closed, review applications, and update
+          application decisions.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader
+          title="Public Registration Window Status"
+          subtitle="Automatically updates the public Home page, Header CTA, and /register page"
+          action={
+            <Link href="/admin/batches" className="text-xs font-medium text-[#173D35] hover:underline">
+              Launch New Batch
+            </Link>
+          }
+        />
+        <div className="mt-4">
+          {enrollingBatches.length > 0 ? (
+            <div className="space-y-3">
+              {enrollingBatches.map((b) => (
+                <div
+                  key={b.id}
+                  className="bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#1E6B4B]">
+                      <DoorOpen className="w-4 h-4" aria-hidden="true" />
+                      <span>Public Registration Currently Open</span>
+                    </div>
+                    <p className="text-sm font-semibold text-[#202923]">
+                      {b.code} — {b.name}
+                    </p>
+                    <p className="text-xs text-[#525D56]">
+                      Deadline: {b.registrationDeadline ?? 'Open until full'} · Start: {b.startDate}
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => void handleCloseRegistration(b)}>
+                    <DoorClosed className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Close {b.code} Registration</span>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-[#FDF8F0] border border-[#ECD5B4] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#B4690E]">
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <span>Public Registration Currently Closed</span>
+                </div>
+                <p className="text-sm font-semibold text-[#202923]">
+                  Visitors to /register see the Closed Window notice and Next Cohort Waitlist form.
+                </p>
+              </div>
+              <Link
+                href="/admin/batches"
+                className="inline-flex items-center justify-center h-9 px-3.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] shrink-0"
+              >
+                Open New Batch Registration
+              </Link>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <DataTable
+        data={registrations}
+        columns={columns}
+        rowKey={(row) => row.id}
+        searchPlaceholder="Search applicant, code, or country..."
+        searchableText={(row) =>
+          `${row.fullName} ${row.referenceCode} ${row.country} ${row.email}`
+        }
+        filterOptions={[
+          { label: 'Submitted', value: 'submitted' },
+          { label: 'Under Review', value: 'under_review' },
+          { label: 'Reading Check', value: 'interview_scheduled' },
+          { label: 'Accepted', value: 'accepted' },
+          { label: 'Waitlisted', value: 'waitlisted' },
+          { label: 'Declined', value: 'declined' },
+        ]}
+        filterValue={(row) => row.status}
+      />
+
+      <Modal
+        open={Boolean(reviewApp)}
+        onClose={() => setReviewApp(null)}
+        title={`Review Application — ${reviewApp?.referenceCode ?? ''}`}
+        description={reviewApp ? `${reviewApp.fullName} · ${reviewApp.email}` : undefined}
+      >
+        {reviewApp && (
+          <form onSubmit={(e) => void handleSaveReview(e)} className="space-y-4">
+            {formError && (
+              <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-2 text-xs text-[#525D56]">
+              <p>
+                <strong className="text-[#202923]">WhatsApp / Phone:</strong> {reviewApp.phone} ·{' '}
+                <strong className="text-[#202923]">Country:</strong> {reviewApp.country}
+              </p>
+              <p>
+                <strong className="text-[#202923]">Prior Mutoon Experience:</strong>{' '}
+                {reviewApp.priorMutoonExperience || 'None noted'}
+              </p>
+              {reviewApp.motivation && (
+                <p>
+                  <strong className="text-[#202923]">Motivation:</strong> {reviewApp.motivation}
+                </p>
+              )}
+              <p>
+                <strong className="text-[#202923]">Covenants:</strong> Program Rules{' '}
+                {reviewApp.agreedExpectations ? 'Accepted' : 'Pending'} · Sisters Privacy{' '}
+                {reviewApp.agreedPrivacyCovenant ? 'Accepted' : 'Pending'}
+              </p>
+            </div>
+
+            <FieldWrapper label="Application Decision" htmlFor="app-status" required>
+              <Select
+                id="app-status"
+                value={reviewStatus}
+                onChange={(e) => setReviewStatus(e.target.value)}
+              >
+                <option value="submitted">Submitted</option>
+                <option value="under_review">Under Review</option>
+                <option value="interview_scheduled">Reading Check Scheduled</option>
+                <option value="accepted">Accepted</option>
+                <option value="waitlisted">Waitlisted</option>
+                <option value="declined">Declined</option>
+              </Select>
+            </FieldWrapper>
+
+            <FieldWrapper label="Reviewer Notes (Visible on Status Lookup)" htmlFor="app-notes">
+              <Textarea
+                id="app-notes"
+                rows={3}
+                value={reviewerNotes}
+                onChange={(e) => setReviewerNotes(e.target.value)}
+                placeholder="Share reading check details, recital placement, or onboarding guidance..."
+              />
+            </FieldWrapper>
+
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+              <Button variant="outline" size="sm" onClick={() => setReviewApp(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={submitting}>
+                Save Decision
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+// ── Mock page (preserved verbatim) ──────────────────────────────────────────
+
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { ApplicationStatus, RegistrationApplication } from '@/types/domain';
+import { Input } from '@/components/ui/Input';
+
+function MockAdminRegistrationsPage() {
   const {
     applications,
     batches,
@@ -378,4 +709,9 @@ export default function AdminRegistrationsPage() {
       </Modal>
     </div>
   );
+}
+
+export default function AdminRegistrationsPage() {
+  if (!isMock) return <RealAdminRegistrationsPage />;
+  return <MockAdminRegistrationsPage />;
 }

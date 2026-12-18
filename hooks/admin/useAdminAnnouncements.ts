@@ -10,10 +10,14 @@ export interface AdminAnnouncementFilters {
   archived?: boolean;
 }
 
-export function useAdminAnnouncements(filters?: AdminAnnouncementFilters) {
+export function useAdminAnnouncements(
+  filters?: AdminAnnouncementFilters,
+  options?: { enabled?: boolean },
+) {
   const { audience, batchId, archived } = filters ?? {};
   return useQuery({
     queryKey: ['admin', 'announcements', audience ?? null, batchId ?? null, archived ?? null],
+    enabled: options?.enabled ?? true,
     queryFn: () => {
       const params = new URLSearchParams();
       if (audience) params.set('audience', audience);

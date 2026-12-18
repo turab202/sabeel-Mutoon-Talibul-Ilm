@@ -9,10 +9,14 @@ export interface AdminStudentFilters {
   status?: string;
 }
 
-export function useAdminStudents(filters?: AdminStudentFilters) {
+export function useAdminStudents(
+  filters?: AdminStudentFilters,
+  options?: { enabled?: boolean },
+) {
   const { batchId, status } = filters ?? {};
   return useQuery({
     queryKey: ['admin', 'students', batchId ?? null, status ?? null],
+    enabled: options?.enabled ?? true,
     queryFn: () => {
       const params = new URLSearchParams();
       if (batchId) params.set('batchId', batchId);

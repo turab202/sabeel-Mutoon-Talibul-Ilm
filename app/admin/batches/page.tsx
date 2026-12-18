@@ -10,15 +10,175 @@ import {
   Layers,
   Plus,
 } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { Batch } from '@/types/domain';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
+import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
+import { apiFetch } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+function RealAdminBatchesPage() {
+  const batchesQ = useAdminBatches();
+  const teachersQ = useAdminTeachers();
+  const mutoonQ = useAdminMutoon();
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [mutating, setMutating] = useState<string | null>(null);
+
+  if (batchesQ.isLoading || teachersQ.isLoading || mutoonQ.isLoading) {
+    return <QuerySkeleton text="Loading batches…" />;
+  }
+  if (batchesQ.error) {
+    return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
+  }
+  if (teachersQ.error) {
+    return <QueryError error={teachersQ.error} onRetry={() => void teachersQ.refetch()} />;
+  }
+  if (mutoonQ.error) {
+    return <QueryError error={mutoonQ.error} onRetry={() => void mutoonQ.refetch()} />;
+  }
+
+  const batches = batchesQ.data ?? [];
+  const teachers = teachersQ.data ?? [];
+  const mutoon = mutoonQ.data ?? [];
+
+  const handleToggleRegistration = async (
+    batchId: string,
+    currentStatus: string,
+    batchCode: string,
+  ) => {
+    const nextStatus = currentStatus === 'enrolling' ? 'active' : 'enrolling';
+    setMutating(batchId);
+    try {
+      await apiFetch(`/api/admin/batches/${batchId}`, {
+        method: 'PATCH',
+        body: { status: nextStatus },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice(
+        nextStatus === 'enrolling'
+          ? `Opened public registration window for ${batchCode}.`
+          : `Closed public registration for ${batchCode} and moved cohort to Active classes.`,
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : 'Failed to update batch registration status.',
+      );
+    } finally {
+      setMutating(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-[#737B75]">
+            Cohort Architecture · {batches.length} Configured Batches
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+            Batch Creation &amp; Curriculum Management
+          </h1>
+          <p className="text-sm text-[#525D56]">
+            Open or close registration windows per batch, and view each batch&apos;s configuration.
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {batches.map((batch) => {
+          const teacher = teachers.find((t) => t.id === batch.leadTeacherId);
+          const currentMatn = mutoon.find((m) => m.id === batch.currentMutoonId);
+
+          return (
+            <Card key={batch.id}>
+              <CardHeader
+                title={`${batch.code} — ${batch.name}`}
+                subtitle={`Start: ${batch.startDate} · ${batch.timeZone}`}
+                action={<StatusBadge status={batch.status} />}
+              />
+
+              <div className="mt-4 space-y-4">
+                <p className="text-sm text-[#525D56]">{batch.summary}</p>
+
+                <div className="grid grid-cols-2 gap-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 text-xs">
+                  <div>
+                    <p className="text-[#737B75]">Current Active Matn</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {currentMatn?.title ?? '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Lead Teacher</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {teacher?.fullName ?? 'No lead teacher'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Study Days</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">
+                      {batch.studyDays?.join(', ') || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#737B75]">Level</p>
+                    <p className="font-semibold text-[#202923] mt-0.5">{batch.level}</p>
+                  </div>
+                </div>
+
+                {batch.status !== 'completed' && (
+                  <div className="pt-3 border-t border-[#E7E9E3]">
+                    <Button
+                      variant={batch.status === 'enrolling' ? 'secondary' : 'outline'}
+                      size="sm"
+                      disabled={mutating === batch.id}
+                      onClick={() =>
+                        void handleToggleRegistration(batch.id, batch.status, batch.code)
+                      }
+                    >
+                      {batch.status === 'enrolling' ? (
+                        <>
+                          <DoorClosed className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Close Registration</span>
+                        </>
+                      ) : (
+                        <>
+                          <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Open Registration</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Mock page (preserved verbatim) ──────────────────────────────────────────
+
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { Batch } from '@/types/domain';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 
-export default function AdminBatchesPage() {
+function MockAdminBatchesPage() {
   const {
     batches,
     enrollingBatches,
@@ -72,11 +232,11 @@ export default function AdminBatchesPage() {
     setWeeklyNote('');
     setStudyDays('Sunday, Monday, Tuesday, Wednesday, Thursday');
     setSummary(
-      'Level 1 cohort with recorded lectures of Shaykh Sa’eed Hassan and written commentary of Shaykh Salih Al-Fawzan.'
+      "Level 1 cohort with recorded lectures of Shaykh Sa\u2019eed Hassan and written commentary of Shaykh Salih Al-Fawzan."
     );
     setAudienceRestriction('sisters_only');
     setRegistrationDeadline('2027-01-25');
-    setSupervisors('Ustadha Umm Hudhayfah & Ustadha Umm Abdullah (Daa’iyaat in Madinah)');
+    setSupervisors("Ustadha Umm Hudhayfah & Ustadha Umm Abdullah (Daa\u2019iyaat in Madinah)");
     setFormError(null);
     setModalOpen(true);
   };
@@ -536,4 +696,9 @@ export default function AdminBatchesPage() {
       </Modal>
     </div>
   );
+}
+
+export default function AdminBatchesPage() {
+  if (!isMock) return <RealAdminBatchesPage />;
+  return <MockAdminBatchesPage />;
 }
