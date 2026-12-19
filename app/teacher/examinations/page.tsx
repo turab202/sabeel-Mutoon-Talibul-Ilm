@@ -27,7 +27,11 @@ const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 type ApiExamWithSummary = ApiExaminationRow & { participationSummary?: Record<string, number> };
 
 function RealExaminationsPage() {
-  const { activeTeacher, batches, mutoon, examinations, createExaminationMock, gradeExaminationMock } = useSabeel();
+  const { activeTeacher, batches, mutoon } = useSabeel();
+  const { data: teacherStudents = [] } = useQuery({
+    queryKey: ['teacher', 'students'],
+    queryFn: () => apiFetch<{ id: string; fullName: string; batchId: string }[]>('/api/teacher/students'),
+  });
 
   const assignedBatches = useMemo(
     () => batches.filter((b) => activeTeacher.assignedBatchIds.includes(b.id)),
@@ -43,11 +47,12 @@ function RealExaminationsPage() {
   const [batchFilter, setBatchFilter] = useState<string>('all');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Grade modal (uses mock grader since real grading API is not in scope here)
   const [gradingExam, setGradingExam] = useState<ApiExamWithSummary | null>(null);
+  const [gradingStudentId, setGradingStudentId] = useState<string>('');
   const [scoreLabel, setScoreLabel] = useState('');
   const [teacherFeedback, setTeacherFeedback] = useState('');
   const [gradeError, setGradeError] = useState<string | null>(null);
+  const [gradeSaving, setGradeSaving] = useState(false);
 
   const filteredExams = useMemo(() => {
     const rows = examsQuery.data ?? [];
@@ -58,21 +63,34 @@ function RealExaminationsPage() {
     });
   }, [examsQuery.data, typeFilter, batchFilter]);
 
-  const handleSaveGrade = (e: React.FormEvent) => {
+  const studentsForGradingExam = useMemo(() => {
+    if (!gradingExam) return [];
+    return teacherStudents.filter((s) => s.batchId === gradingExam.batchId);
+  }, [teacherStudents, gradingExam]);
+
+  const handleSaveGrade = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!gradingExam) return;
+    if (!gradingStudentId) { setGradeError('Please select the student being graded.'); return; }
     if (!scoreLabel.trim() || !teacherFeedback.trim()) {
       setGradeError('Please provide both a score/mark and teacher feedback.');
       return;
     }
-    // Grade action maps to the mock layer since the real grading endpoint is exam-specific
-    const mockExam = examinations.find((ex) => ex.id === gradingExam.id);
-    if (mockExam) {
-      gradeExaminationMock({ examId: mockExam.id, scoreLabel: scoreLabel.trim(), teacherFeedback: teacherFeedback.trim() });
-    }
-    setStatusNotice(`Recorded result (${scoreLabel.trim()}) for "${gradingExam.title}".`);
-    setGradingExam(null);
+    setGradeSaving(true);
     setGradeError(null);
+    try {
+      await apiFetch(`/api/teacher/examinations/${gradingExam.id}/grade`, {
+        method: 'POST',
+        body: { studentId: gradingStudentId, scoreLabel: scoreLabel.trim(), teacherFeedback: teacherFeedback.trim() },
+      });
+      setStatusNotice(`Recorded result (${scoreLabel.trim()}) for "${gradingExam.title}".`);
+      setGradingExam(null);
+      void examsQuery.refetch();
+    } catch (err: unknown) {
+      setGradeError(err instanceof Error ? err.message : 'Failed to save grade. Please try again.');
+    } finally {
+      setGradeSaving(false);
+    }
   };
 
   if (examsQuery.isLoading) return <QuerySkeleton text="Loading examinations…" />;
@@ -156,7 +174,7 @@ function RealExaminationsPage() {
                         </a>
                       )}
                     </div>
-                    <Button size="sm" variant={exam.availabilityStatus === 'completed' ? 'outline' : 'primary'} onClick={() => { setGradingExam(exam); setScoreLabel(''); setTeacherFeedback(''); setGradeError(null); }}>
+                    <Button size="sm" variant={exam.availabilityStatus === 'completed' ? 'outline' : 'primary'} onClick={() => { setGradingExam(exam); setGradingStudentId(''); setScoreLabel(''); setTeacherFeedback(''); setGradeError(null); }}>
                       <Award className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{exam.availabilityStatus === 'completed' ? 'Update Score & Feedback' : 'Record Grade & Feedback'}</span>
                     </Button>
@@ -171,15 +189,23 @@ function RealExaminationsPage() {
       <Modal open={Boolean(gradingExam)} onClose={() => setGradingExam(null)} title="Record Examination Result" description={gradingExam?.title}>
         <form onSubmit={handleSaveGrade} className="space-y-4">
           {gradeError && (<div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /><span>{gradeError}</span></div>)}
+          <FieldWrapper label="Student" htmlFor="grade-student-r" required>
+            <Select id="grade-student-r" value={gradingStudentId} onChange={(e) => setGradingStudentId(e.target.value)}>
+              <option value="">Select student…</option>
+              {studentsForGradingExam.map((s) => (
+                <option key={s.id} value={s.id}>{s.fullName}</option>
+              ))}
+            </Select>
+          </FieldWrapper>
           <FieldWrapper label="Score / Grade Label" htmlFor="grade-score-r" required>
-            <Input id="grade-score-r" value={scoreLabel} onChange={(e) => setScoreLabel(e.target.value)} placeholder="e.g., 94 / 100 or Mumtaz (96%)" />
+            <Input id="grade-score-r" value={scoreLabel} onChange={(e) => setScoreLabel(e.target.value)} placeholder="e.g., 8 / 10 or 94 / 100" />
           </FieldWrapper>
           <FieldWrapper label="Teacher Evaluation Feedback" htmlFor="grade-feedback-r" required>
-            <Textarea id="grade-feedback-r" rows={3} value={teacherFeedback} onChange={(e) => setTeacherFeedback(e.target.value)} placeholder="Summarize recitation accuracy, textual comprehension, and areas for review..." />
+            <Textarea id="grade-feedback-r" rows={3} value={teacherFeedback} onChange={(e) => setTeacherFeedback(e.target.value)} placeholder="Summarize recitation accuracy, comprehension, and areas for improvement..." />
           </FieldWrapper>
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
-            <Button type="button" variant="outline" size="sm" onClick={() => setGradingExam(null)}>Cancel</Button>
-            <Button type="submit" size="sm">Save &amp; Publish Result</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setGradingExam(null)} disabled={gradeSaving}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={gradeSaving}>{gradeSaving ? 'Saving…' : 'Save & Publish Result'}</Button>
           </div>
         </form>
       </Modal>
