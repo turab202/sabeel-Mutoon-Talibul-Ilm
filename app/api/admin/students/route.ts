@@ -14,6 +14,10 @@ export async function GET(request: Request) {
     const batchIdFilter = searchParams.get('batchId');
     const statusFilter = searchParams.get('status');
 
+    const conditions = [];
+    if (batchIdFilter) conditions.push(eq(schema.studentProfiles.batchId, batchIdFilter));
+    if (statusFilter) conditions.push(eq(schema.studentProfiles.status, statusFilter));
+
     const rows = await db
       .select({
         id: schema.studentProfiles.id,
@@ -32,12 +36,7 @@ export async function GET(request: Request) {
       })
       .from(schema.studentProfiles)
       .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
-      .where(
-        and(
-          batchIdFilter ? eq(schema.studentProfiles.batchId, batchIdFilter) : undefined,
-          statusFilter ? eq(schema.studentProfiles.status, statusFilter) : undefined,
-        ),
-      );
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
 
     return ok(rows);
   } catch (error) {
