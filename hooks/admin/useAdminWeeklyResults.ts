@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useSessionGate } from '@/lib/use-session-gate';
 import { apiFetch } from '@/lib/api-client';
 import type { ApiWeeklyResultRow } from '@/types/api';
 
@@ -12,6 +13,7 @@ export interface AdminWeeklyResultFilters {
 
 export function useAdminWeeklyResults(filters?: AdminWeeklyResultFilters) {
   const { batchId, weekNumber, status } = filters ?? {};
+  const sessionReady = useSessionGate();
   return useQuery({
     queryKey: ['admin', 'weekly-results', batchId ?? null, weekNumber ?? null, status ?? null],
     queryFn: () => {

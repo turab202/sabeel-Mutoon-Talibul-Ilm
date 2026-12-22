@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useSessionGate } from '@/lib/use-session-gate';
 import { apiFetch } from '@/lib/api-client';
 import type { ApiStudentAssignment } from '@/types/api';
 
@@ -14,6 +15,7 @@ export interface StudentAssignmentsFilters {
 // Route params are `date` and `week` (see app/api/student/assignments).
 export function useStudentAssignments(filters?: StudentAssignmentsFilters) {
   const { date, week, enabled } = filters ?? {};
+  const sessionReady = useSessionGate();
   return useQuery({
     queryKey: ['student', 'assignments', date ?? null, week ?? null],
     enabled: enabled ?? true,
