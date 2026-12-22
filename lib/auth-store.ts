@@ -11,6 +11,9 @@ export type AuthUser = {
 // The refresh-token cookie (httpOnly, /api/auth) is the sole cross-reload credential.
 let token: string | null = null;
 let user: AuthUser | null = null;
+// sessionReady: true once the initial refresh-cookie check completes (or in mock mode).
+// Page hooks must not fire authenticated requests until this is true.
+let sessionReady: boolean = false;
 
 const listeners = new Set<() => void>();
 
@@ -44,7 +47,17 @@ export function getUser(): AuthUser | null {
 export function clearAll(): void {
   token = null;
   user = null;
+  sessionReady = false;
   notify();
+}
+
+export function markSessionReady(): void {
+  sessionReady = true;
+  notify();
+}
+
+export function isSessionReady(): boolean {
+  return sessionReady;
 }
 
 export function subscribe(cb: () => void): () => void {
@@ -62,10 +75,15 @@ export const authStore = {
   getUser,
   clearAll,
   subscribe,
+  markSessionReady,
+  isSessionReady,
 };
 
 export function useAuthUser(): AuthUser | null {
-  // Server snapshot keeps prerendered workspace shells valid; client hydration
-  // re-renders with the in-memory user once mounted.
   return useSyncExternalStore(subscribe, () => getUser(), () => null);
+}
+
+/** Returns true once the refresh-cookie check has completed (token is valid or absent). */
+export function useSessionReady(): boolean {
+  return useSyncExternalStore(subscribe, () => isSessionReady(), () => false);
 }

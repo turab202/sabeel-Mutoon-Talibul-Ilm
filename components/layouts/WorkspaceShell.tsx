@@ -48,7 +48,7 @@ import {
 import { UserRole } from '@/types/domain';
 import { DevRoleSwitcher } from '@/components/shared/DevRoleSwitcher';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { authStore, useAuthUser, type AuthUser } from '@/lib/auth-store';
+import { authStore, useAuthUser, useSessionReady, type AuthUser } from '@/lib/auth-store';
 import { apiFetch } from '@/lib/api-client';
 import { useStudentNotifications } from '@/hooks/student/useStudentNotifications';
 import { useTeacherNotifications } from '@/hooks/teacher/useTeacherNotifications';
@@ -102,7 +102,14 @@ export function WorkspaceShell({
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-  const [sessionReady, setSessionReady] = useState(isMock);
+  const [sessionReady, setSessionReady] = useState(() => {
+    if (isMock) {
+      // In mock mode the session is immediately ready — no refresh needed
+      authStore.markSessionReady();
+      return true;
+    }
+    return false;
+  });
   const { setActiveRole, activeStudent, activeStudentBatch, activeTeacher, notifications } =
     useSabeel();
   const authUser = useAuthUser();
@@ -142,6 +149,7 @@ export function WorkspaceShell({
       } finally {
         if (active) {
           setSessionReady(true);
+          authStore.markSessionReady();
           if (!authStore.getUser()) router.replace('/login');
         }
       }
