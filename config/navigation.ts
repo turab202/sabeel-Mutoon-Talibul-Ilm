@@ -81,6 +81,7 @@ export const WORKSPACE_NAVIGATION: Record<UserRole, NavItem[]> = {
     { label: 'Announcements', href: '/admin/announcements', iconName: 'Megaphone', section: 'Communications & Settings' },
     { label: 'Notifications', href: '/admin/notifications', iconName: 'Bell', section: 'Communications & Settings' },
     { label: 'Account Settings', href: '/admin/account', iconName: 'KeyRound', section: 'Communications & Settings' },
+    { label: 'Admin Permissions', href: '/admin/permissions', iconName: 'Shield', section: 'Communications & Settings' },
     { label: 'Settings', href: '/admin/settings', iconName: 'Settings', section: 'Communications & Settings' },
   ],
 };
