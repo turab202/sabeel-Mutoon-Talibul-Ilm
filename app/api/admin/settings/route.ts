@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     if (!row) {
       [row] = await db
         .insert(schema.platformSettings)
-        .values({ id: 1 })
+        .values({ id: 1, programName: 'Sabeelun Najaah — Mutoon Talibul Ilm' })
         .onConflictDoNothing()
         .returning();
       // If another request inserted it concurrently, read again
