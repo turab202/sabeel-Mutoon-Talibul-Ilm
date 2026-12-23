@@ -33,7 +33,7 @@ export async function hasPermission(
         isNull(schema.adminPermissions.revokedAt),
         or(
           isNull(schema.adminPermissions.batchId),
-          eq(schema.adminPermissions.batchId, batchId ?? ''),
+          ...(batchId ? [eq(schema.adminPermissions.batchId, batchId)] : []),
         ),
       ),
     )
