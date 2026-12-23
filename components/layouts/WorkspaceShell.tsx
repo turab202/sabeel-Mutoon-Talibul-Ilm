@@ -386,7 +386,14 @@ export function WorkspaceShell({
     <div className="min-h-screen flex flex-col bg-[#F7F5ED]">
       {isMock && <DevRoleSwitcher />}
 
-      {!isMock && (!sessionReady || !authUser || authUser.role !== role) ? null : (
+      {!isMock && !sessionReady ? (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="flex flex-col items-center gap-3 text-[#737B75]">
+            <div className="w-8 h-8 border-2 border-[#E7E9E3] border-t-[#173D35] rounded-full animate-spin" />
+            <span className="text-sm">Restoring session…</span>
+          </div>
+        </div>
+      ) : !isMock && (!authUser || authUser.role !== role) ? null : (
       <>
       <div className="flex-1 flex min-h-0">
         <aside className={`hidden shrink-0 lg:block ${role === 'teacher' ? 'w-[212px]' : 'w-[264px]'}`}>

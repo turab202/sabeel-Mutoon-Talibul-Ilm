@@ -9,13 +9,30 @@ export async function GET(request: Request) {
     requireRole(user, 'admin');
 
     // Singleton row — always read live from the DB, never cached.
-    const [row] = await db
+    // Auto-create with defaults if missing (e.g. first run after migration).
+    let [row] = await db
       .select()
       .from(schema.platformSettings)
       .where(eq(schema.platformSettings.id, 1))
       .limit(1);
-    if (!row) throw new ApiError(500, 'Platform settings row is missing');
 
+    if (!row) {
+      [row] = await db
+        .insert(schema.platformSettings)
+        .values({ id: 1 })
+        .onConflictDoNothing()
+        .returning();
+      // If another request inserted it concurrently, read again
+      if (!row) {
+        [row] = await db
+          .select()
+          .from(schema.platformSettings)
+          .where(eq(schema.platformSettings.id, 1))
+          .limit(1);
+      }
+    }
+
+    if (!row) throw new ApiError(500, 'Failed to initialise platform settings');
     return ok(row);
   } catch (error) {
     return err(error);
