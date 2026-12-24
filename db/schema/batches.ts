@@ -45,6 +45,7 @@ export const batches = pgTable(
     supervisors: text('supervisors'),
     curriculumTexts: text('curriculum_texts').array().default(sql`'{}'::text[]`),
     recitalSlotOptions: jsonb('recital_slot_options'),
+    bannerImageUrl: text('banner_image_url'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
   },

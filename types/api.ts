@@ -40,6 +40,7 @@ export interface ApiBatch {
   supervisors: string | null;
   curriculumTexts: string[] | null;
   recitalSlotOptions: unknown;
+  bannerImageUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -478,10 +479,11 @@ export interface ApiAdminStudentRow {
   createdAt: string;
 }
 
-/** GET /api/teacher/students — teacher-scoped student roster (no recitalGroupId). */
+/** GET /api/teacher/students — teacher-scoped student roster. */
 export interface ApiTeacherStudentRow {
   id: string;
   batchId: string;
+  recitalGroupId: string | null;
   timeZone: string;
   status: string;
   dailyThathbeetStreak: number;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -60,13 +60,31 @@ export default function RegisterPage() {
     enrollingBatches[0]?.id ?? ''
   );
 
+  // Real-mode: fetch actual enrolling batches from the DB
+  const [realEnrollingBatches, setRealEnrollingBatches] = useState<Batch[] | null>(null);
+  useEffect(() => {
+    if (isMock) return;
+    fetch('/api/public/batches?status=enrolling')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((data: unknown) => {
+        if (Array.isArray(data)) setRealEnrollingBatches(data as Batch[]);
+      })
+      .catch(() => {
+        // silent — page shows closed-window state until data loads
+      });
+  }, []);
+
+  const displayEnrollingBatches =
+    !isMock && realEnrollingBatches !== null ? realEnrollingBatches : enrollingBatches;
+
   // Resolve active enrolling batch dynamically even when batches open/close
   const activeBatch = useMemo(() => {
-    if (enrollingBatches.length === 0) return undefined;
+    if (displayEnrollingBatches.length === 0) return undefined;
     return (
-      enrollingBatches.find((b) => b.id === preferredBatchId) ?? enrollingBatches[0]
+      displayEnrollingBatches.find((b) => b.id === preferredBatchId) ??
+      displayEnrollingBatches[0]
     );
-  }, [enrollingBatches, preferredBatchId]);
+  }, [displayEnrollingBatches, preferredBatchId]);
 
   const activeAudience = activeBatch?.audienceRestriction ?? 'sisters_only';
   const recitalOptions = activeBatch?.recitalSlotOptions ?? DEFAULT_RECITAL_GROUP_OPTIONS;
@@ -451,7 +469,7 @@ export default function RegisterPage() {
                 <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-5 flex items-center justify-center">
                   <div className="relative w-full max-w-[340px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
                     <Image
-                      src="/assets/admissions/image_924a072e.png"
+                      src={activeBatch.bannerImageUrl ?? '/assets/admissions/image_924a072e.png'}
                       alt={`Official Sabeelun Najaah registration banner for ${activeBatch.name}`}
                       fill
                       priority
@@ -761,7 +779,7 @@ export default function RegisterPage() {
                       onChange={(e) => {
                         const nextId = e.target.value;
                         setPreferredBatchId(nextId);
-                        const nextB = enrollingBatches.find((item) => item.id === nextId);
+                        const nextB = displayEnrollingBatches.find((item) => item.id === nextId);
                         if (nextB?.audienceRestriction === 'brothers_only') {
                           setGender('male');
                         } else if (nextB?.audienceRestriction === 'sisters_only') {
@@ -773,7 +791,7 @@ export default function RegisterPage() {
                         setRecitalGroupPreference(nextSlot);
                       }}
                     >
-                      {enrollingBatches.map((b) => (
+                      {displayEnrollingBatches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.code} — {b.name}
                         </option>

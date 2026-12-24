@@ -1,0 +1,83 @@
+import { createClient } from '@supabase/supabase-js';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '@/lib/db';
+import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
+import { hasPermission } from '@/lib/permissions';
+import { getPresignedUploadUrl, deleteFile } from '@/lib/storage';
+
+function getPublicUrl(storageKey: string): string {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) {
+    throw new Error('Supabase storage is not configured.');
+  }
+  const client = createClient(url, serviceKey, { auth: { persistSession: false } });
+  return client.storage.from('batch-banners').getPublicUrl(storageKey).data.publicUrl;
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_batches'))) {
+      throw new ApiError(403, 'Forbidden');
+    }
+    const { id } = await params;
+
+    const body = await request.json();
+    const { fileName, contentType } = body ?? {};
+    if (!fileName || !contentType) {
+      throw new ApiError(400, 'fileName and contentType are required');
+    }
+
+    const storageKey = `banners/${id}/${Date.now()}-${fileName}`;
+    const { uploadUrl } = await getPresignedUploadUrl('batch-banners', storageKey, 3600);
+    const publicUrl = getPublicUrl(storageKey);
+
+    return ok({ uploadUrl, storageKey, publicUrl });
+  } catch (error) {
+    return err(error);
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_batches'))) {
+      throw new ApiError(403, 'Forbidden');
+    }
+    const { id } = await params;
+
+    const [batch] = await db
+      .select({ bannerImageUrl: schema.batches.bannerImageUrl })
+      .from(schema.batches)
+      .where(eq(schema.batches.id, id))
+      .limit(1);
+
+    if (!batch) throw new ApiError(404, 'Batch not found');
+
+    if (batch.bannerImageUrl) {
+      // Extract the storage key from the public URL: everything after /batch-banners/
+      const parts = batch.bannerImageUrl.split('/batch-banners/');
+      if (parts.length === 2) {
+        await deleteFile('batch-banners', parts[1]);
+      }
+    }
+
+    await db
+      .update(schema.batches)
+      .set({ bannerImageUrl: null, updatedAt: new Date() })
+      .where(eq(schema.batches.id, id));
+
+    return ok({ success: true });
+  } catch (error) {
+    return err(error);
+  }
+}

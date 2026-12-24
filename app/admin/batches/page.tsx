@@ -1,14 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
   DoorClosed,
   DoorOpen,
   Edit3,
+  ImagePlus,
   Layers,
   Plus,
+  Settings2,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -19,6 +23,11 @@ import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
 import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { Batch } from '@/types/domain';
+import { Modal } from '@/components/ui/Modal';
+import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import type { ApiBatch, ApiScoringConfig } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -29,6 +38,21 @@ function RealAdminBatchesPage() {
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
   const [mutating, setMutating] = useState<string | null>(null);
+
+  // Banner upload state
+  const [bannerPanelId, setBannerPanelId] = useState<string | null>(null);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string | null>(null);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Scoring config modal state
+  const [scoringBatch, setScoringBatch] = useState<ApiBatch | null>(null);
+  const [scoringConfig, setScoringConfig] = useState<ApiScoringConfig | null>(null);
+  const [scoringLoading, setScoringLoading] = useState(false);
+  const [scoringSubmitting, setScoringSubmitting] = useState(false);
+  const [scoringError, setScoringError] = useState<string | null>(null);
 
   if (batchesQ.isLoading || teachersQ.isLoading || mutoonQ.isLoading) {
     return <QuerySkeleton text="Loading batches…" />;
@@ -72,6 +96,118 @@ function RealAdminBatchesPage() {
     } finally {
       setMutating(null);
     }
+  };
+
+  const openBannerPanel = (batchId: string) => {
+    setBannerPanelId(batchId);
+    setBannerFile(null);
+    setBannerPreviewUrl(null);
+    setBannerError(null);
+  };
+
+  const closeBannerPanel = () => {
+    setBannerPanelId(null);
+    setBannerFile(null);
+    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+    setBannerPreviewUrl(null);
+    setBannerError(null);
+  };
+
+  const handleBannerFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) return;
+    setBannerFile(file);
+    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+    setBannerPreviewUrl(URL.createObjectURL(file));
+    setBannerError(null);
+  };
+
+  const handleBannerUpload = async (batchId: string) => {
+    if (!bannerFile) {
+      setBannerError('Please select an image file first.');
+      return;
+    }
+    setBannerUploading(true);
+    setBannerError(null);
+    try {
+      const { uploadUrl, publicUrl } = await apiFetch<{
+        uploadUrl: string;
+        storageKey: string;
+        publicUrl: string;
+      }>(`/api/admin/batches/${batchId}/banner`, {
+        method: 'POST',
+        body: { fileName: bannerFile.name, contentType: bannerFile.type },
+      });
+      await fetch(uploadUrl, {
+        method: 'PUT',
+        body: bannerFile,
+        headers: { 'Content-Type': bannerFile.type },
+      });
+      await apiFetch(`/api/admin/batches/${batchId}`, {
+        method: 'PUT',
+        body: { bannerImageUrl: publicUrl },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice('Banner image uploaded successfully.');
+      closeBannerPanel();
+    } catch (error) {
+      setBannerError(error instanceof Error ? error.message : 'Upload failed.');
+    } finally {
+      setBannerUploading(false);
+    }
+  };
+
+  const handleBannerRemove = async (batchId: string) => {
+    setBannerUploading(true);
+    setBannerError(null);
+    try {
+      await apiFetch(`/api/admin/batches/${batchId}/banner`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice('Banner image removed.');
+      closeBannerPanel();
+    } catch (error) {
+      setBannerError(error instanceof Error ? error.message : 'Remove failed.');
+    } finally {
+      setBannerUploading(false);
+    }
+  };
+
+  const openScoringModal = async (batch: ApiBatch) => {
+    setScoringBatch(batch);
+    setScoringConfig(null);
+    setScoringError(null);
+    setScoringLoading(true);
+    try {
+      const cfg = await apiFetch<ApiScoringConfig>(`/api/admin/batches/${batch.id}/scoring`);
+      setScoringConfig(cfg);
+    } catch (err) {
+      setScoringError(err instanceof Error ? err.message : 'Failed to load scoring config.');
+    } finally {
+      setScoringLoading(false);
+    }
+  };
+
+  const handleSaveScoring = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scoringBatch || !scoringConfig) return;
+    setScoringSubmitting(true);
+    setScoringError(null);
+    try {
+      await apiFetch(`/api/admin/batches/${scoringBatch.id}/scoring`, {
+        method: 'PUT',
+        body: scoringConfig,
+      });
+      setNotice(`Scoring configuration updated for ${scoringBatch.code}.`);
+      setScoringBatch(null);
+    } catch (err) {
+      setScoringError(err instanceof Error ? err.message : 'Failed to save scoring config.');
+    } finally {
+      setScoringSubmitting(false);
+    }
+  };
+
+  const updScoring = (field: keyof ApiScoringConfig, value: unknown) => {
+    setScoringConfig((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
   return (
@@ -139,7 +275,7 @@ function RealAdminBatchesPage() {
                 </div>
 
                 {batch.status !== 'completed' && (
-                  <div className="pt-3 border-t border-[#E7E9E3]">
+                  <div className="pt-3 border-t border-[#E7E9E3] flex flex-wrap gap-2">
                     <Button
                       variant={batch.status === 'enrolling' ? 'secondary' : 'outline'}
                       size="sm"
@@ -160,6 +296,97 @@ function RealAdminBatchesPage() {
                         </>
                       )}
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        bannerPanelId === batch.id ? closeBannerPanel() : openBannerPanel(batch.id)
+                      }
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Banner Image</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void openScoringModal(batch)}
+                    >
+                      <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Scoring Config</span>
+                    </Button>
+                  </div>
+                )}
+
+                {bannerPanelId === batch.id && (
+                  <div className="rounded-lg border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-[#202923]">
+                        Registration Banner Image
+                      </p>
+                      <button
+                        type="button"
+                        onClick={closeBannerPanel}
+                        className="text-[#737B75] hover:text-[#202923]"
+                        aria-label="Close banner panel"
+                      >
+                        <X className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {batch.bannerImageUrl && (
+                      <div className="flex items-start gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={batch.bannerImageUrl}
+                          alt="Current banner"
+                          className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={bannerUploading}
+                          onClick={() => void handleBannerRemove(batch.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Remove</span>
+                        </Button>
+                      </div>
+                    )}
+
+                    {bannerPreviewUrl && (
+                      <div>
+                        <p className="text-xs text-[#737B75] mb-1">Preview</p>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={bannerPreviewUrl}
+                          alt="Selected banner preview"
+                          className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white"
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="text-xs text-[#525D56]"
+                        onChange={handleBannerFileChange}
+                      />
+                      {bannerError && (
+                        <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-2">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{bannerError}</span>
+                        </div>
+                      )}
+                      <Button
+                        size="sm"
+                        disabled={!bannerFile || bannerUploading}
+                        onClick={() => void handleBannerUpload(batch.id)}
+                      >
+                        {bannerUploading ? 'Uploading…' : 'Save Banner'}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -167,16 +394,104 @@ function RealAdminBatchesPage() {
           );
         })}
       </div>
+
+      {/* Scoring config modal */}
+      <Modal
+        open={Boolean(scoringBatch)}
+        onClose={() => setScoringBatch(null)}
+        title={`Scoring Configuration — ${scoringBatch?.code ?? ''}`}
+        description="Configure component maximums, exam settings, and enabled toggles for this batch."
+        size="lg"
+      >
+        {scoringLoading ? (
+          <p className="text-sm text-[#737B75]">Loading scoring configuration…</p>
+        ) : scoringError && !scoringConfig ? (
+          <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{scoringError}</span>
+          </div>
+        ) : scoringConfig ? (
+          <form onSubmit={(e) => void handleSaveScoring(e)} className="space-y-5">
+            {scoringError && (
+              <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{scoringError}</span>
+              </div>
+            )}
+            <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+              <h3 className="text-sm font-semibold text-[#202923]">Score Maximums</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <FieldWrapper label="Max Thathbeet" htmlFor="sc-maxThathbeet">
+                  <Input id="sc-maxThathbeet" type="number" min={0} value={String(scoringConfig.maxThathbeet)} onChange={(e) => updScoring('maxThathbeet', e.target.value)} />
+                </FieldWrapper>
+                <FieldWrapper label="Max New Memorization" htmlFor="sc-maxNewMem">
+                  <Input id="sc-maxNewMem" type="number" min={0} value={String(scoringConfig.maxNewMemorization)} onChange={(e) => updScoring('maxNewMemorization', e.target.value)} />
+                </FieldWrapper>
+                <FieldWrapper label="Max Live Recital" htmlFor="sc-maxRecital">
+                  <Input id="sc-maxRecital" type="number" min={0} value={String(scoringConfig.maxLiveRecital)} onChange={(e) => updScoring('maxLiveRecital', e.target.value)} />
+                </FieldWrapper>
+                <FieldWrapper label="Max Weekly Thathbeet" htmlFor="sc-maxWeekly">
+                  <Input id="sc-maxWeekly" type="number" min={0} value={String(scoringConfig.maxWeeklyThathbeet)} onChange={(e) => updScoring('maxWeeklyThathbeet', e.target.value)} />
+                </FieldWrapper>
+                <FieldWrapper label="Max Written Exam" htmlFor="sc-maxWritten">
+                  <Input id="sc-maxWritten" type="number" min={0} value={String(scoringConfig.maxWrittenExam)} onChange={(e) => updScoring('maxWrittenExam', e.target.value)} />
+                </FieldWrapper>
+                <FieldWrapper label="Max Oral Exam" htmlFor="sc-maxOral">
+                  <Input id="sc-maxOral" type="number" min={0} value={String(scoringConfig.maxOralExam)} onChange={(e) => updScoring('maxOralExam', e.target.value)} />
+                </FieldWrapper>
+              </div>
+            </section>
+            <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+              <h3 className="text-sm font-semibold text-[#202923]">Exam Settings</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FieldWrapper label="Pass Percentage (%)" htmlFor="sc-passPct">
+                  <Input id="sc-passPct" type="number" min={1} max={100} value={String(scoringConfig.examPassPercentage)} onChange={(e) => updScoring('examPassPercentage', Number(e.target.value))} />
+                </FieldWrapper>
+                <FieldWrapper label="Recital Calculation Method" htmlFor="sc-recMethod">
+                  <Select id="sc-recMethod" value={scoringConfig.recitalCalculationMethod} onChange={(e) => updScoring('recitalCalculationMethod', e.target.value as ApiScoringConfig['recitalCalculationMethod'])}>
+                    <option value="sum">Sum</option>
+                    <option value="average">Average</option>
+                    <option value="convert_to_fixed">Convert to Fixed</option>
+                  </Select>
+                </FieldWrapper>
+              </div>
+              {scoringConfig.recitalCalculationMethod === 'convert_to_fixed' && (
+                <FieldWrapper label="Recital Convert Target" htmlFor="sc-recTarget">
+                  <Input id="sc-recTarget" type="number" min={0} value={String(scoringConfig.recitalConvertTarget ?? '')} onChange={(e) => updScoring('recitalConvertTarget', e.target.value || null)} />
+                </FieldWrapper>
+              )}
+            </section>
+            <section className="space-y-3 border-b border-[#E7E9E3] pb-4">
+              <h3 className="text-sm font-semibold text-[#202923]">Component Toggles</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {([
+                  ['useThathbeet', 'Daily Thathbeet'],
+                  ['useNewMemorization', 'New Memorization'],
+                  ['useLiveRecital', 'Live Recital'],
+                  ['useWeeklyThathbeet', 'Weekly Thathbeet'],
+                  ['useWrittenExam', 'Written Exam'],
+                  ['useOralExam', 'Oral Exam'],
+                ] as [keyof ApiScoringConfig, string][]).map(([field, label]) => (
+                  <label key={field} className="flex items-center gap-2 text-xs text-[#202923] cursor-pointer">
+                    <input type="checkbox" checked={Boolean(scoringConfig[field])} onChange={(e) => updScoring(field, e.target.checked)} className="accent-[#173D35]" />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setScoringBatch(null)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={scoringLoading || scoringSubmitting || !scoringConfig}>
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Save Scoring Config</span>
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
     </div>
   );
 }
-
-// ── Mock page (preserved verbatim) ──────────────────────────────────────────
-
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { Batch } from '@/types/domain';
-import { Modal } from '@/components/ui/Modal';
-import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 
 function MockAdminBatchesPage() {
   const {

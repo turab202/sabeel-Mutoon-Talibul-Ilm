@@ -137,6 +137,7 @@ export interface Batch {
   supervisors?: string;
   curriculumTexts?: string[];
   recitalSlotOptions?: { value: string; label: string; schedule: string }[];
+  bannerImageUrl?: string;
 }
 
 export interface StudentProfile {

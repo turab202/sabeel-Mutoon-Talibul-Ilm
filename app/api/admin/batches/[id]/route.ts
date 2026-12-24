@@ -35,7 +35,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { programId, code, name, arabicName, level, startDate, timeZone, status,
       leadTeacherId, currentMutoonId, weeklyThathbeetOverride, weeklyThathbeetNote,
       studyDays, summary, audienceRestriction, registrationDeadline,
-      supervisors, curriculumTexts, recitalSlotOptions } = body ?? {};
+      supervisors, curriculumTexts, recitalSlotOptions, bannerImageUrl } = body ?? {};
 
     const [updated] = await db
       .update(schema.batches)
@@ -59,6 +59,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         ...(supervisors !== undefined && { supervisors }),
         ...(curriculumTexts !== undefined && { curriculumTexts }),
         ...(recitalSlotOptions !== undefined && { recitalSlotOptions }),
+        ...(bannerImageUrl !== undefined && { bannerImageUrl }),
         updatedAt: new Date(),
       })
       .where(eq(schema.batches.id, id))
