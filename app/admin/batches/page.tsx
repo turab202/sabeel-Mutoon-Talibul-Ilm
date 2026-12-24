@@ -130,7 +130,9 @@ function RealAdminBatchesPage() {
     setBannerUploading(true);
     setBannerError(null);
     try {
-      const { uploadUrl, publicUrl } = await apiFetch<{
+      // POST /banner returns a presigned upload URL and writes the public URL
+      // to the batch record atomically, so no separate PUT is needed.
+      const { uploadUrl } = await apiFetch<{
         uploadUrl: string;
         storageKey: string;
         publicUrl: string;
@@ -142,10 +144,6 @@ function RealAdminBatchesPage() {
         method: 'PUT',
         body: bannerFile,
         headers: { 'Content-Type': bannerFile.type },
-      });
-      await apiFetch(`/api/admin/batches/${batchId}`, {
-        method: 'PUT',
-        body: { bannerImageUrl: publicUrl },
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
       setNotice('Banner image uploaded successfully.');

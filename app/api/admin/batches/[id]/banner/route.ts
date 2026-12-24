@@ -1,18 +1,19 @@
-import { createClient } from '@supabase/supabase-js';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
 import { getPresignedUploadUrl, deleteFile } from '@/lib/storage';
 
-function getPublicUrl(storageKey: string): string {
+/**
+ * Derive a public URL for a Supabase storage object without any credentials.
+ * Public buckets serve objects at a deterministic URL — no auth call required.
+ */
+function buildPublicUrl(storageKey: string): string {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) {
-    throw new Error('Supabase storage is not configured.');
+  if (!url) {
+    throw new Error('NEXT_PUBLIC_SUPABASE_URL is not set.');
   }
-  const client = createClient(url, serviceKey, { auth: { persistSession: false } });
-  return client.storage.from('batch-banners').getPublicUrl(storageKey).data.publicUrl;
+  return `${url}/storage/v1/object/public/batch-banners/${storageKey}`;
 }
 
 export async function POST(
@@ -35,7 +36,16 @@ export async function POST(
 
     const storageKey = `banners/${id}/${Date.now()}-${fileName}`;
     const { uploadUrl } = await getPresignedUploadUrl('batch-banners', storageKey, 3600);
-    const publicUrl = getPublicUrl(storageKey);
+    const publicUrl = buildPublicUrl(storageKey);
+
+    // Persist the public URL to the batch record immediately so the upload
+    // and the DB write are coupled in one server round-trip. The client still
+    // needs to PUT the file to `uploadUrl`, but no separate PATCH call is
+    // required to record the URL.
+    await db
+      .update(schema.batches)
+      .set({ bannerImageUrl: publicUrl, updatedAt: new Date() })
+      .where(eq(schema.batches.id, id));
 
     return ok({ uploadUrl, storageKey, publicUrl });
   } catch (error) {
