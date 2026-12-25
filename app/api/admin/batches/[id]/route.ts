@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
+import { deleteFile } from '@/lib/storage';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -36,6 +37,23 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       leadTeacherId, currentMutoonId, weeklyThathbeetOverride, weeklyThathbeetNote,
       studyDays, summary, audienceRestriction, registrationDeadline,
       supervisors, curriculumTexts, recitalSlotOptions, bannerImageUrl } = body ?? {};
+
+    // If the caller is explicitly clearing the banner (bannerImageUrl === null),
+    // delete the existing storage object before zeroing the DB column so we
+    // don't leave orphaned files in Supabase storage.
+    if (bannerImageUrl === null) {
+      const [current] = await db
+        .select({ bannerImageUrl: schema.batches.bannerImageUrl })
+        .from(schema.batches)
+        .where(eq(schema.batches.id, id))
+        .limit(1);
+      if (current?.bannerImageUrl) {
+        const parts = current.bannerImageUrl.split('/batch-banners/');
+        if (parts.length === 2) {
+          await deleteFile('batch-banners', parts[1]);
+        }
+      }
+    }
 
     const [updated] = await db
       .update(schema.batches)
