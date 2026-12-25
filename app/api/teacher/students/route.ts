@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       .select({
         id: schema.studentProfiles.id,
         batchId: schema.studentProfiles.batchId,
+        recitalGroupId: schema.studentProfiles.recitalGroupId,
         timeZone: schema.studentProfiles.timeZone,
         status: schema.studentProfiles.status,
         dailyThathbeetStreak: schema.studentProfiles.dailyThathbeetStreak,

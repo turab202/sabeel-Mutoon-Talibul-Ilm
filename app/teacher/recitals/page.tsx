@@ -19,8 +19,10 @@ import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { useTeacherRecitalGroups } from '@/hooks/teacher/useTeacherRecitalGroups';
 import { useTeacherRecitalSessions } from '@/hooks/teacher/useTeacherRecitalSessions';
 import { useTeacherBatches } from '@/hooks/teacher/useTeacherBatches';
+import { useTeacherStudents } from '@/hooks/teacher/useTeacherStudents';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
+import type { ApiRecitalSessionRow } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -30,6 +32,7 @@ function RealRecitalsPage() {
   const groupsQuery = useTeacherRecitalGroups();
   const sessionsQuery = useTeacherRecitalSessions();
   const batchesQuery = useTeacherBatches();
+  const studentsQuery = useTeacherStudents(undefined, { enabled: true });
 
   const [modalOpen, setModalOpen] = useState(false);
   const [groupId, setGroupId] = useState<string>('');
@@ -42,9 +45,18 @@ function RealRecitalsPage() {
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Attendance modal state
+  const [attendSession, setAttendSession] = useState<ApiRecitalSessionRow | null>(null);
+  const [attended, setAttended] = useState<Set<string>>(new Set());
+  const [teacherNotes, setTeacherNotes] = useState<Record<string, string>>({});
+  const [attendSubmitting, setAttendSubmitting] = useState(false);
+  const [attendError, setAttendError] = useState<string | null>(null);
+  const [attendanceSavedSessionIds, setAttendanceSavedSessionIds] = useState<Set<string>>(new Set());
+
   const groups = groupsQuery.data ?? [];
   const sessions = sessionsQuery.data ?? [];
   const batches = batchesQuery.data ?? [];
+  const allStudents = studentsQuery.data ?? [];
 
   const handleGroupChange = (nextGroupId: string) => {
     setGroupId(nextGroupId);
@@ -67,6 +79,22 @@ function RealRecitalsPage() {
     setInstructions('Join 10 minutes prior with your camera/microphone checked and Mutoon text ready.');
     setFormError(null);
     setModalOpen(true);
+  };
+
+  const openAttendModal = (session: ApiRecitalSessionRow) => {
+    setAttendSession(session);
+    setAttended(new Set());
+    setTeacherNotes({});
+    setAttendError(null);
+  };
+
+  const toggleAttend = (studentId: string) => {
+    setAttended((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) next.delete(studentId);
+      else next.add(studentId);
+      return next;
+    });
   };
 
   const handleScheduleSession = async (e: React.FormEvent) => {
@@ -101,6 +129,34 @@ function RealRecitalsPage() {
       setFormError(err instanceof Error ? err.message : 'Failed to schedule recital session.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSaveAttendance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!attendSession) return;
+    setAttendSubmitting(true);
+    setAttendError(null);
+    const sessionStudents = allStudents.filter(
+      (s) => s.recitalGroupId === attendSession.groupId,
+    );
+    const entries = sessionStudents.map((s) => ({
+      studentId: s.id,
+      participated: attended.has(s.id),
+      teacherNotes: teacherNotes[s.id]?.trim() || undefined,
+    }));
+    try {
+      await apiFetch(`/api/teacher/recital-sessions/${attendSession.id}/attendance`, {
+        method: 'POST',
+        body: { entries },
+      });
+      setAttendanceSavedSessionIds((prev) => new Set(prev).add(attendSession.id));
+      setCreatedNotice(`Attendance recorded for session on ${attendSession.date}.`);
+      setAttendSession(null);
+    } catch (err: unknown) {
+      setAttendError(err instanceof Error ? err.message : 'Failed to save attendance.');
+    } finally {
+      setAttendSubmitting(false);
     }
   };
 
@@ -175,6 +231,7 @@ function RealRecitalsPage() {
           ) : sessions.map((session) => {
             const group = groups.find((g) => g.id === session.groupId);
             const batch = batches.find((b) => b.id === session.batchId);
+            const isSaved = attendanceSavedSessionIds.has(session.id);
             return (
               <div key={session.id} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div className="space-y-1 min-w-0">
@@ -191,21 +248,28 @@ function RealRecitalsPage() {
                     <p className="text-xs text-[#525D56]">Instructions: {session.instructions}</p>
                   )}
                 </div>
-                <a
-                  href={session.zoomLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2] transition-colors shrink-0"
-                >
-                  <span>Zoom Room</span>
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {isSaved && <StatusBadge status="recorded" />}
+                  <a
+                    href={session.zoomLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#202923] hover:bg-[#FAF8F2] transition-colors"
+                  >
+                    <span>Zoom Room</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                  <Button variant="outline" size="sm" onClick={() => openAttendModal(session)}>
+                    Mark Attendance
+                  </Button>
+                </div>
               </div>
             );
           })}
         </div>
       </Card>
 
+      {/* Schedule session modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -246,6 +310,81 @@ function RealRecitalsPage() {
             <Button type="submit" size="sm" disabled={submitting}>{submitting ? 'Scheduling…' : 'Publish Recital Session'}</Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Attendance modal */}
+      <Modal
+        open={Boolean(attendSession)}
+        onClose={() => setAttendSession(null)}
+        title={`Mark Attendance — ${attendSession?.date ?? ''}`}
+        description={attendSession ? `${attendSession.revisionMaterial}` : undefined}
+      >
+        {attendSession && (() => {
+          const sessionStudents = allStudents.filter(
+            (s) => s.recitalGroupId === attendSession.groupId,
+          );
+          return (
+            <form onSubmit={(e) => { void handleSaveAttendance(e); }} className="space-y-4">
+              {attendError && (
+                <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{attendError}</span>
+                </div>
+              )}
+              {sessionStudents.length === 0 ? (
+                <p className="text-sm text-[#737B75]">No students assigned to this recital group.</p>
+              ) : (
+                <div className="divide-y divide-[#E7E9E3]">
+                  {sessionStudents.map((s) => (
+                    <div key={s.id} className="py-3 first:pt-0 space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-[#202923]">{s.fullName}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => { if (!attended.has(s.id)) toggleAttend(s.id); }}
+                            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                              attended.has(s.id)
+                                ? 'bg-[#1E6B4B] text-white'
+                                : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'
+                            }`}
+                          >
+                            Participated
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { if (attended.has(s.id)) toggleAttend(s.id); }}
+                            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                              !attended.has(s.id)
+                                ? 'bg-[#B42318] text-white'
+                                : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'
+                            }`}
+                          >
+                            Absent
+                          </button>
+                        </div>
+                      </div>
+                      <Input
+                        value={teacherNotes[s.id] ?? ''}
+                        onChange={(e) =>
+                          setTeacherNotes((prev) => ({ ...prev, [s.id]: e.target.value }))
+                        }
+                        placeholder="Optional note (tajwid feedback, etc.)"
+                        className="text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
+                <Button type="submit" size="sm" disabled={attendSubmitting || sessionStudents.length === 0}>
+                  {attendSubmitting ? 'Saving…' : 'Save Attendance'}
+                </Button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
     </div>
   );

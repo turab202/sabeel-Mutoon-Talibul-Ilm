@@ -31,7 +31,7 @@ function RealNotificationsPage() {
   const handleMarkRead = async (id: string) => {
     setMarkingId(id);
     try {
-      await apiFetch(`/api/teacher/notifications/${id}/read`, { method: 'POST' });
+      await apiFetch(`/api/teacher/notifications/${id}/read`, { method: 'PATCH' });
       await queryClient.invalidateQueries({ queryKey: ['teacher', 'notifications'] });
     } catch {
       // Best-effort
