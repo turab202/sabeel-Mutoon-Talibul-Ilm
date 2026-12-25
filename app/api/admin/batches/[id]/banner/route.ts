@@ -38,15 +38,11 @@ export async function POST(
     const { uploadUrl } = await getPresignedUploadUrl('batch-banners', storageKey, 3600);
     const publicUrl = buildPublicUrl(storageKey);
 
-    // Persist the public URL to the batch record immediately so the upload
-    // and the DB write are coupled in one server round-trip. The client still
-    // needs to PUT the file to `uploadUrl`, but no separate PATCH call is
-    // required to record the URL.
-    await db
-      .update(schema.batches)
-      .set({ bannerImageUrl: publicUrl, updatedAt: new Date() })
-      .where(eq(schema.batches.id, id));
-
+    // Return the presigned upload URL and the eventual public URL without
+    // writing to the DB. The client must PUT the file to `uploadUrl`, then
+    // call PUT /api/admin/batches/{id} with { bannerImageUrl: publicUrl } to
+    // persist. This ordering prevents a broken URL from landing in the DB if
+    // the browser upload fails.
     return ok({ uploadUrl, storageKey, publicUrl });
   } catch (error) {
     return err(error);

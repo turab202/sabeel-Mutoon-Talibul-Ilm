@@ -130,9 +130,8 @@ function RealAdminBatchesPage() {
     setBannerUploading(true);
     setBannerError(null);
     try {
-      // POST /banner returns a presigned upload URL and writes the public URL
-      // to the batch record atomically, so no separate PUT is needed.
-      const { uploadUrl } = await apiFetch<{
+      // Step 1: Get presigned upload URL and the eventual public URL.
+      const { uploadUrl, publicUrl } = await apiFetch<{
         uploadUrl: string;
         storageKey: string;
         publicUrl: string;
@@ -140,10 +139,19 @@ function RealAdminBatchesPage() {
         method: 'POST',
         body: { fileName: bannerFile.name, contentType: bannerFile.type },
       });
-      await fetch(uploadUrl, {
+      // Step 2: Upload the file bytes directly to Supabase storage.
+      const uploadRes = await fetch(uploadUrl, {
         method: 'PUT',
         body: bannerFile,
         headers: { 'Content-Type': bannerFile.type },
+      });
+      if (!uploadRes.ok) {
+        throw new Error(`Storage upload failed: ${uploadRes.status} ${uploadRes.statusText}`);
+      }
+      // Step 3: Persist the public URL only after the file is confirmed in storage.
+      await apiFetch(`/api/admin/batches/${batchId}`, {
+        method: 'PUT',
+        body: { bannerImageUrl: publicUrl },
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
       setNotice('Banner image uploaded successfully.');
