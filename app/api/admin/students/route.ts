@@ -77,6 +77,14 @@ export async function POST(request: Request) {
 
     return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile, tempPassword: plainPassword }, 201);
   } catch (error) {
+    if (
+      error !== null &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code: string }).code === '23505'
+    ) {
+      return err(new ApiError(409, 'An account with this email already exists'));
+    }
     return err(error);
   }
 }

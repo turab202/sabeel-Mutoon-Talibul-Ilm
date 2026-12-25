@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { DataColumn, DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
-import { FieldWrapper, Select, Textarea } from '@/components/ui/Input';
+import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { useAdminRegistrations } from '@/hooks/admin/useAdminRegistrations';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import { apiFetch } from '@/lib/api-client';
@@ -44,6 +44,15 @@ function RealAdminRegistrationsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Student account creation state
+  const [studentEmail, setStudentEmail] = useState('');
+  const [studentFullName, setStudentFullName] = useState('');
+  const [studentBatchId, setStudentBatchId] = useState('');
+  const [studentTimeZone, setStudentTimeZone] = useState('');
+  const [creatingStudent, setCreatingStudent] = useState(false);
+  const [studentCreateError, setStudentCreateError] = useState<string | null>(null);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
+
   if (registrationsQ.isLoading || batchesQ.isLoading) {
     return <QuerySkeleton text="Loading registrations…" />;
   }
@@ -65,6 +74,15 @@ function RealAdminRegistrationsPage() {
     setReviewStatus(reg.status);
     setReviewerNotes(reg.reviewerNotes ?? '');
     setFormError(null);
+    // Pre-fill student creation fields
+    setStudentEmail(reg.email);
+    setStudentFullName(reg.fullName);
+    setStudentTimeZone(reg.timeZone ?? '');
+    const firstActiveBatch = batches.find((b) => b.status === 'active' || b.status === 'enrolling');
+    setStudentBatchId(firstActiveBatch?.id ?? '');
+    setStudentCreateError(null);
+    setTempPassword(null);
+    setCreatingStudent(false);
   };
 
   const handleCloseRegistration = async (batch: ApiBatch) => {
@@ -79,6 +97,39 @@ function RealAdminRegistrationsPage() {
       );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Failed to close registration.');
+    }
+  };
+
+  const handleCreateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentEmail.trim() || !studentFullName.trim() || !studentBatchId || !studentTimeZone.trim()) {
+      setStudentCreateError('Email, full name, batch, and time zone are required.');
+      return;
+    }
+    setCreatingStudent(true);
+    setStudentCreateError(null);
+    setTempPassword(null);
+    try {
+      const result = await apiFetch<{ tempPassword: string }>('/api/admin/students', {
+        method: 'POST',
+        body: {
+          email: studentEmail.trim(),
+          fullName: studentFullName.trim(),
+          batchId: studentBatchId,
+          timeZone: studentTimeZone.trim(),
+        },
+      });
+      setTempPassword(result.tempPassword);
+      setNotice(`Student account created for ${studentFullName.trim()}.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to create account.';
+      if (msg.includes('409') || msg.toLowerCase().includes('already exists')) {
+        setStudentCreateError('An account with this email already exists.');
+      } else {
+        setStudentCreateError(msg);
+      }
+    } finally {
+      setCreatingStudent(false);
     }
   };
 
@@ -335,6 +386,52 @@ function RealAdminRegistrationsPage() {
               />
             </FieldWrapper>
 
+            {reviewStatus === 'accepted' && (
+              <section className="border border-[#C2DFD2] rounded-lg p-4 space-y-3 bg-[#EFF7F3]">
+                <h3 className="text-sm font-semibold text-[#173D35]">Create Student Account</h3>
+                {studentCreateError && (
+                  <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{studentCreateError}</span>
+                  </div>
+                )}
+                {tempPassword ? (
+                  <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3 space-y-1">
+                    <p className="text-xs font-semibold text-[#173D35]">Account created — share this securely:</p>
+                    <p className="font-mono text-sm text-[#202923] select-all">{tempPassword}</p>
+                    <p className="text-xs text-[#737B75]">Share this temporary password with the student privately.</p>
+                  </div>
+                ) : (
+                  <form onSubmit={(e) => void handleCreateStudent(e)} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <FieldWrapper label="Full Name" htmlFor="cs-name" required>
+                        <Input id="cs-name" value={studentFullName} onChange={(e) => setStudentFullName(e.target.value)} placeholder="Student full name" />
+                      </FieldWrapper>
+                      <FieldWrapper label="Email" htmlFor="cs-email" required>
+                        <Input id="cs-email" type="email" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} placeholder="student@example.com" />
+                      </FieldWrapper>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <FieldWrapper label="Batch" htmlFor="cs-batch" required>
+                        <Select id="cs-batch" value={studentBatchId} onChange={(e) => setStudentBatchId(e.target.value)}>
+                          <option value="">Select batch…</option>
+                          {batches.filter((b) => b.status !== 'completed').map((b) => (
+                            <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
+                          ))}
+                        </Select>
+                      </FieldWrapper>
+                      <FieldWrapper label="Time Zone" htmlFor="cs-tz" required>
+                        <Input id="cs-tz" value={studentTimeZone} onChange={(e) => setStudentTimeZone(e.target.value)} placeholder="Asia/Karachi" />
+                      </FieldWrapper>
+                    </div>
+                    <Button type="submit" size="sm" disabled={creatingStudent}>
+                      {creatingStudent ? 'Creating…' : 'Create Student Account'}
+                    </Button>
+                  </form>
+                )}
+              </section>
+            )}
+
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
               <Button variant="outline" size="sm" onClick={() => setReviewApp(null)}>
                 Cancel
@@ -354,7 +451,6 @@ function RealAdminRegistrationsPage() {
 
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { ApplicationStatus, RegistrationApplication } from '@/types/domain';
-import { Input } from '@/components/ui/Input';
 
 function MockAdminRegistrationsPage() {
   const {
