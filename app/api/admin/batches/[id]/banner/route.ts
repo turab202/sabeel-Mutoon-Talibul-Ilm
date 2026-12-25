@@ -34,6 +34,11 @@ export async function POST(
       throw new ApiError(400, 'fileName and contentType are required');
     }
 
+    const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!ALLOWED_IMAGE_TYPES.includes(contentType)) {
+      throw new ApiError(400, `contentType must be one of: ${ALLOWED_IMAGE_TYPES.join(', ')}`);
+    }
+
     const storageKey = `banners/${id}/${Date.now()}-${fileName}`;
     const { uploadUrl } = await getPresignedUploadUrl('batch-banners', storageKey, 3600);
     const publicUrl = buildPublicUrl(storageKey);

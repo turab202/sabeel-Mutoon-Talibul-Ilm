@@ -249,7 +249,7 @@ export default function RegisterPage() {
     }
   };
 
-  const handleWaitlistSubmit = (e: React.FormEvent) => {
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
       waitName.trim().length < 2 ||
@@ -259,16 +259,55 @@ export default function RegisterPage() {
       setWaitError('Please enter your full name, valid email address, and country.');
       return;
     }
-    const record = submitWaitlistMock({
-      fullName: waitName.trim(),
-      email: waitEmail.trim(),
-      country: waitCountry.trim(),
-      timeZone: waitTimeZone,
-      preferredLevel: waitLevel,
-      notes: waitNotes.trim() || undefined,
-    });
     setWaitError(null);
-    setSubmittedWaitlist(record);
+
+    if (isMock) {
+      const record = submitWaitlistMock({
+        fullName: waitName.trim(),
+        email: waitEmail.trim(),
+        country: waitCountry.trim(),
+        timeZone: waitTimeZone,
+        preferredLevel: waitLevel,
+        notes: waitNotes.trim() || undefined,
+      });
+      setSubmittedWaitlist(record);
+      return;
+    }
+
+    // Real mode — persist to the database via the public API
+    try {
+      const row = await fetch('/api/public/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: waitName.trim(),
+          email: waitEmail.trim(),
+          country: waitCountry.trim(),
+          timeZone: waitTimeZone,
+          preferredLevel: waitLevel,
+          notes: waitNotes.trim() || undefined,
+        }),
+      }).then(async (res) => {
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          throw new Error(payload?.error ?? 'Failed to submit waitlist request.');
+        }
+        return res.json();
+      });
+      // Shape returned matches WaitlistInterestRecord closely enough for the success UI
+      setSubmittedWaitlist({
+        id: row.id,
+        fullName: row.fullName ?? waitName.trim(),
+        email: row.email ?? waitEmail.trim(),
+        country: row.country ?? waitCountry.trim(),
+        timeZone: row.timeZone ?? waitTimeZone,
+        preferredLevel: row.preferredLevel ?? waitLevel,
+        notes: row.notes ?? undefined,
+        submittedAt: row.submittedAt ?? new Date().toISOString().slice(0, 10),
+      });
+    } catch (err) {
+      setWaitError(err instanceof Error ? err.message : 'Failed to submit. Please try again.');
+    }
   };
 
   const activeCohorts = batches.filter((b) => b.status === 'active');
