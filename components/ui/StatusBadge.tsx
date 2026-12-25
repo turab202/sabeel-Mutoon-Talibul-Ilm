@@ -28,7 +28,8 @@ type AnyStatus =
   | 'fail'
   | 'not_applicable'
   | 'archived'
-  | 'on_leave';
+  | 'on_leave'
+  | 'recorded';
 
 const STATUS_MAP: Record<
   AnyStatus,
@@ -158,6 +159,11 @@ const STATUS_MAP: Record<
     label: 'On Leave',
     colorClass: 'text-[#B4690E] border-[#ECD5B4] bg-[#FDF8F0]',
     Icon: Clock,
+  },
+  recorded: {
+    label: 'Recorded',
+    colorClass: 'text-[#1E6B4B] border-[#C2DFD2] bg-[#EFF7F3]',
+    Icon: CheckCircle2,
   },
 };
 

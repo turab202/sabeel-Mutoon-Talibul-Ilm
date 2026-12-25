@@ -20,9 +20,10 @@ import { useAdminRecitalGroups } from '@/hooks/admin/useAdminRecitalGroups';
 import { useAdminRecitalSessions } from '@/hooks/admin/useAdminRecitalSessions';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
+import { useAdminStudents } from '@/hooks/admin/useAdminStudents';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ApiRecitalGroupRow } from '@/types/api';
+import type { ApiRecitalGroupRow, ApiRecitalSessionRow } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -31,6 +32,7 @@ function RealAdminRecitalsPage() {
   const sessionsQ = useAdminRecitalSessions();
   const batchesQ = useAdminBatches();
   const teachersQ = useAdminTeachers();
+  const studentsQ = useAdminStudents(undefined, { enabled: true });
   const queryClient = useQueryClient();
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,36 +41,46 @@ function RealAdminRecitalsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  if (
-    groupsQ.isLoading ||
-    sessionsQ.isLoading ||
-    batchesQ.isLoading ||
-    teachersQ.isLoading
-  ) {
+  // Attendance report modal state
+  const [attendSession, setAttendSession] = useState<ApiRecitalSessionRow | null>(null);
+  const [attended, setAttended] = useState<Set<string>>(new Set());
+  const [attendSubmitting, setAttendSubmitting] = useState(false);
+  const [attendError, setAttendError] = useState<string | null>(null);
+  const [attendanceSavedSessionIds, setAttendanceSavedSessionIds] = useState<Set<string>>(new Set());
+
+  if (groupsQ.isLoading || sessionsQ.isLoading || batchesQ.isLoading || teachersQ.isLoading) {
     return <QuerySkeleton text="Loading recital groups…" />;
   }
-  if (groupsQ.error) {
-    return <QueryError error={groupsQ.error} onRetry={() => void groupsQ.refetch()} />;
-  }
-  if (sessionsQ.error) {
-    return <QueryError error={sessionsQ.error} onRetry={() => void sessionsQ.refetch()} />;
-  }
-  if (batchesQ.error) {
-    return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
-  }
-  if (teachersQ.error) {
-    return <QueryError error={teachersQ.error} onRetry={() => void teachersQ.refetch()} />;
-  }
+  if (groupsQ.error) return <QueryError error={groupsQ.error} onRetry={() => void groupsQ.refetch()} />;
+  if (sessionsQ.error) return <QueryError error={sessionsQ.error} onRetry={() => void sessionsQ.refetch()} />;
+  if (batchesQ.error) return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
+  if (teachersQ.error) return <QueryError error={teachersQ.error} onRetry={() => void teachersQ.refetch()} />;
 
   const groups = groupsQ.data ?? [];
   const sessions = sessionsQ.data ?? [];
   const batches = batchesQ.data ?? [];
   const teachers = teachersQ.data ?? [];
+  const allStudents = studentsQ.data ?? [];
 
   const openEditZoom = (group: ApiRecitalGroupRow) => {
     setEditZoomGroup(group);
     setZoomLink(group.zoomMeetingLink);
     setFormError(null);
+  };
+
+  const openAttendModal = (session: ApiRecitalSessionRow) => {
+    setAttendSession(session);
+    setAttended(new Set());
+    setAttendError(null);
+  };
+
+  const toggleAttend = (studentId: string) => {
+    setAttended((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) next.delete(studentId);
+      else next.add(studentId);
+      return next;
+    });
   };
 
   const handleSaveZoom = async (e: React.FormEvent) => {
@@ -88,6 +100,33 @@ function RealAdminRecitalsPage() {
       setFormError(err instanceof Error ? err.message : 'Failed to update Zoom link.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSaveAttendance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!attendSession) return;
+    setAttendSubmitting(true);
+    setAttendError(null);
+    const sessionStudents = allStudents.filter(
+      (s) => s.recitalGroupId === attendSession.groupId,
+    );
+    const entries = sessionStudents.map((s) => ({
+      studentId: s.id,
+      participated: attended.has(s.id),
+    }));
+    try {
+      await apiFetch(`/api/admin/recital-sessions/${attendSession.id}/report`, {
+        method: 'POST',
+        body: { entries },
+      });
+      setAttendanceSavedSessionIds((prev) => new Set(prev).add(attendSession.id));
+      setNotice(`Attendance report recorded for session on ${attendSession.date}.`);
+      setAttendSession(null);
+    } catch (err) {
+      setAttendError(err instanceof Error ? err.message : 'Failed to save attendance.');
+    } finally {
+      setAttendSubmitting(false);
     }
   };
 
@@ -118,7 +157,6 @@ function RealAdminRecitalsPage() {
         {groups.map((group) => {
           const batch = batches.find((b) => b.id === group.batchId);
           const teacher = teachers.find((t) => t.id === group.teacherId);
-
           return (
             <Card key={group.id}>
               <CardHeader
@@ -160,7 +198,7 @@ function RealAdminRecitalsPage() {
           {sessions.map((session) => {
             const group = groups.find((g) => g.id === session.groupId);
             const batch = batches.find((b) => b.id === session.batchId);
-
+            const isSaved = attendanceSavedSessionIds.has(session.id);
             return (
               <div
                 key={session.id}
@@ -175,12 +213,11 @@ function RealAdminRecitalsPage() {
                   </p>
                   <p className="text-sm text-[#525D56]">Scope: {session.revisionMaterial}</p>
                   {session.instructions && (
-                    <p className="text-xs text-[#737B75]">
-                      Instructions: {session.instructions}
-                    </p>
+                    <p className="text-xs text-[#737B75]">Instructions: {session.instructions}</p>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {isSaved && <StatusBadge status="recorded" />}
                   <a
                     href={session.zoomLink}
                     target="_blank"
@@ -190,6 +227,9 @@ function RealAdminRecitalsPage() {
                     <span>Join Zoom</span>
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
+                  <Button variant="outline" size="sm" onClick={() => openAttendModal(session)}>
+                    Attendance Report
+                  </Button>
                 </div>
               </div>
             );
@@ -197,6 +237,7 @@ function RealAdminRecitalsPage() {
         </div>
       </Card>
 
+      {/* Edit Zoom Link modal */}
       <Modal
         open={Boolean(editZoomGroup)}
         onClose={() => setEditZoomGroup(null)}
@@ -220,14 +261,75 @@ function RealAdminRecitalsPage() {
             />
           </FieldWrapper>
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
-            <Button variant="outline" size="sm" onClick={() => setEditZoomGroup(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
-              Save Zoom Link
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setEditZoomGroup(null)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={submitting}>Save Zoom Link</Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Attendance report modal */}
+      <Modal
+        open={Boolean(attendSession)}
+        onClose={() => setAttendSession(null)}
+        title={`Attendance Report — ${attendSession?.date ?? ''}`}
+        description={attendSession ? `${attendSession.revisionMaterial}` : undefined}
+      >
+        {attendSession && (() => {
+          const sessionStudents = allStudents.filter(
+            (s) => s.recitalGroupId === attendSession.groupId,
+          );
+          return (
+            <form onSubmit={(e) => void handleSaveAttendance(e)} className="space-y-4">
+              {attendError && (
+                <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{attendError}</span>
+                </div>
+              )}
+              {sessionStudents.length === 0 ? (
+                <p className="text-sm text-[#737B75]">No students assigned to this recital group.</p>
+              ) : (
+                <div className="divide-y divide-[#E7E9E3]">
+                  {sessionStudents.map((s) => (
+                    <div key={s.id} className="py-3 first:pt-0 flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-[#202923]">{s.fullName}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => { if (!attended.has(s.id)) toggleAttend(s.id); }}
+                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                            attended.has(s.id)
+                              ? 'bg-[#1E6B4B] text-white'
+                              : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'
+                          }`}
+                        >
+                          Participated
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { if (attended.has(s.id)) toggleAttend(s.id); }}
+                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                            !attended.has(s.id)
+                              ? 'bg-[#B42318] text-white'
+                              : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'
+                          }`}
+                        >
+                          Absent
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
+                <Button type="submit" size="sm" disabled={attendSubmitting || sessionStudents.length === 0}>
+                  {attendSubmitting ? 'Saving…' : 'Save Report'}
+                </Button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
     </div>
   );
