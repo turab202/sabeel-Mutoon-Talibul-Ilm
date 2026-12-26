@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, FileText, Image as ImageIcon, Plus } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { LessonMaterial } from '@/types/domain';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +13,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { WeeklyPortionManager } from '@/features/teacher/WeeklyPortionManager';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { useAdminWeeklyPortions } from '@/hooks/admin/useAdminWeeklyPortions';
+import { useAdminLessons } from '@/hooks/admin/useAdminLessons';
+import { useAdminCourses } from '@/hooks/admin/useAdminCourses';
+import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
+import { useQueryClient } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api-client';
 import type { ApiWeeklyPortionRow } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
@@ -67,14 +72,14 @@ function RealWeeklyPacksPanel() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function AdminMaterialsPage() {
-  const { courses, batches, lessons, addLessonMaterialMock } = useSabeel();
   const [activeTab, setActiveTab] = useState<'weekly_packs' | 'lessons'>('weekly_packs');
 
   const [courseFilter, setCourseFilter] = useState<string>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [courseId, setCourseId] = useState(courses[0]?.id ?? '');
+  const [courseId, setCourseId] = useState('');
+  const [mutoonId, setMutoonId] = useState('');
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonArabicTitle, setLessonArabicTitle] = useState('');
   const [assignedPortion, setAssignedPortion] = useState('');
@@ -84,15 +89,22 @@ export default function AdminMaterialsPage() {
   const [description, setDescription] = useState('');
   const [pageReference, setPageReference] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const visibleLessons = useMemo(
-    () =>
-      lessons.filter((l) => courseFilter === 'all' || l.courseId === courseFilter),
-    [lessons, courseFilter]
-  );
+  const lessonsQ = useAdminLessons(courseFilter !== 'all' ? courseFilter : undefined);
+  const coursesQ = useAdminCourses();
+  const batchesQ = useAdminBatches();
+  const mutoonQ = useAdminMutoon();
+  const queryClient = useQueryClient();
+
+  const courses = coursesQ.data ?? [];
+  const batches = batchesQ.data ?? [];
+  const visibleLessons = lessonsQ.data ?? [];
 
   const openAddModal = () => {
-    setCourseId(courseFilter !== 'all' ? courseFilter : courses[0]?.id ?? '');
+    const firstCourseId = courseFilter !== 'all' ? courseFilter : (courses[0]?.id ?? '');
+    setCourseId(firstCourseId);
+    setMutoonId(mutoonQ.data?.[0]?.id ?? '');
     setLessonTitle('');
     setLessonArabicTitle('');
     setAssignedPortion('');
@@ -105,26 +117,53 @@ export default function AdminMaterialsPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lessonTitle.trim() || !assignedPortion.trim() || !materialTitle.trim()) {
       setFormError('Please fill in lesson title, assigned portion, and material title.');
       return;
     }
+    if (!courseId) {
+      setFormError('Please select a course.');
+      return;
+    }
+    if (!mutoonId) {
+      setFormError('Please select a Mutoon.');
+      return;
+    }
 
-    addLessonMaterialMock({
-      courseId,
-      lessonTitle: lessonTitle.trim(),
-      lessonArabicTitle: lessonArabicTitle.trim() || lessonTitle.trim(),
-      assignedPortion: assignedPortion.trim(),
-      materialType,
-      materialTitle: materialTitle.trim(),
-      arabicContent: arabicContent.trim() || undefined,
-      description: description.trim() || undefined,
-      pageReference: pageReference.trim() || undefined,
-    });
-    setNotice(`Added lesson "${lessonTitle.trim()}" and learning material.`);
-    setModalOpen(false);
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const courseLessons = (lessonsQ.data ?? []).filter((l) => l.courseId === courseId);
+      await apiFetch('/api/admin/lessons', {
+        method: 'POST',
+        body: {
+          courseId,
+          mutoonId,
+          orderIndex: courseLessons.length,
+          title: lessonTitle.trim(),
+          arabicTitle: lessonArabicTitle.trim() || lessonTitle.trim(),
+          assignedPortion: assignedPortion.trim(),
+          materials: [
+            {
+              type: materialType,
+              title: materialTitle.trim(),
+              arabicContent: arabicContent.trim() || undefined,
+              description: description.trim() || undefined,
+              pageReference: pageReference.trim() || undefined,
+            },
+          ],
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'lessons'] });
+      setNotice(`Added lesson "${lessonTitle.trim()}" and learning material.`);
+      setModalOpen(false);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Failed to save lesson material.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -165,7 +204,7 @@ export default function AdminMaterialsPage() {
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
-            Arabic Texts, Shaykh Audio &amp; PDFs · {lessons.length} Lessons
+            Arabic Texts, Shaykh Audio &amp; PDFs · {lessonsQ.data?.length ?? 0} Lessons
           </p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">
             Arabic Learning Materials &amp; Lessons
@@ -196,7 +235,7 @@ export default function AdminMaterialsPage() {
           aria-label="Filter lessons by course"
           className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs font-medium text-[#202923]"
         >
-          <option value="all">All Courses ({lessons.length})</option>
+          <option value="all">All Courses ({lessonsQ.data?.length ?? 0})</option>
           {courses.map((c) => {
             const b = batches.find((item) => item.id === c.batchId);
             return (
@@ -211,6 +250,11 @@ export default function AdminMaterialsPage() {
         </span>
       </div>
 
+      {lessonsQ.isLoading && <QuerySkeleton text="جارٍ تحميل الدروس…" />}
+      {lessonsQ.error && (
+        <QueryError error={lessonsQ.error} onRetry={() => void lessonsQ.refetch()} />
+      )}
+
       <div className="space-y-5">
         {visibleLessons.map((lesson) => {
           const course = courses.find((c) => c.id === lesson.courseId);
@@ -219,7 +263,7 @@ export default function AdminMaterialsPage() {
           return (
             <Card key={lesson.id}>
               <CardHeader
-                title={`Lesson ${lesson.order}: ${lesson.title}`}
+                title={`Lesson ${lesson.orderIndex}: ${lesson.title}`}
                 subtitle={`${batch?.code ?? ''} · ${course?.title ?? ''} · Portion: ${lesson.assignedPortion}`}
                 action={
                   <span dir="rtl" lang="ar" className="font-arabic text-base text-[#173D35]">
@@ -235,8 +279,8 @@ export default function AdminMaterialsPage() {
                       <ArabicTextBlock
                         key={mat.id}
                         title={mat.title}
-                        sourceLabel={mat.pageReference}
-                        text={mat.arabicContent}
+                        sourceLabel={mat.pageReference ?? undefined}
+                        text={mat.arabicContent ?? ''}
                         size="sm"
                       />
                     );
@@ -251,7 +295,7 @@ export default function AdminMaterialsPage() {
                         </p>
                         <AudioPlayer
                           title={mat.title}
-                          subtitle={mat.description}
+                          subtitle={mat.description ?? undefined}
                           durationSeconds={mat.durationSeconds ?? (mat.type === 'metn_audio' ? 120 : 900)}
                         />
                       </div>
@@ -300,6 +344,20 @@ export default function AdminMaterialsPage() {
               <span>{formError}</span>
             </div>
           )}
+
+          <FieldWrapper label="Mutoon" htmlFor="mat-mutoon" required>
+            <Select
+              id="mat-mutoon"
+              value={mutoonId}
+              onChange={(e) => setMutoonId(e.target.value)}
+            >
+              {(mutoonQ.data ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title}
+                </option>
+              ))}
+            </Select>
+          </FieldWrapper>
 
           <FieldWrapper label="Course" htmlFor="mat-course" required>
             <Select
@@ -410,8 +468,8 @@ export default function AdminMaterialsPage() {
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm">
-              Save Learning Material
+            <Button type="submit" size="sm" disabled={submitting}>
+              {submitting ? 'Saving…' : 'Save Learning Material'}
             </Button>
           </div>
         </form>
