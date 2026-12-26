@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
-import { ok, err, ApiError } from '@/lib/api-helpers';
+import { ok, err } from '@/lib/api-helpers';
 
 /** Fields the public /register page actually uses. */
 const PUBLIC_BATCH_COLUMNS = {
@@ -10,6 +10,7 @@ const PUBLIC_BATCH_COLUMNS = {
   arabicName: schema.batches.arabicName,
   level: schema.batches.level,
   status: schema.batches.status,
+  timeZone: schema.batches.timeZone,
   audienceRestriction: schema.batches.audienceRestriction,
   registrationDeadline: schema.batches.registrationDeadline,
   supervisors: schema.batches.supervisors,
@@ -23,17 +24,20 @@ const PUBLIC_BATCH_COLUMNS = {
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status') ?? 'enrolling';
+    const status = searchParams.get('status') ?? 'all';
 
-    if (status !== 'enrolling') {
-      throw new ApiError(400, 'Invalid status: only "enrolling" is permitted on this endpoint');
+    if (status === 'enrolling' || status === 'active') {
+      const batches = await db
+        .select(PUBLIC_BATCH_COLUMNS)
+        .from(schema.batches)
+        .where(eq(schema.batches.status, status));
+      return ok(batches);
     }
 
+    // 'all' or no param — return everything
     const batches = await db
       .select(PUBLIC_BATCH_COLUMNS)
-      .from(schema.batches)
-      .where(eq(schema.batches.status, status));
-
+      .from(schema.batches);
     return ok(batches);
   } catch (error) {
     return err(error);

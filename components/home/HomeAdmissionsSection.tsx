@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Bell, CalendarClock, Lock } from 'lucide-react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { usePublicBatches } from '@/hooks/public/usePublicBatches';
 
 const DEFAULT_TEXTS = [
   'Nawaaqidhul Islam',
@@ -14,8 +14,8 @@ const DEFAULT_TEXTS = [
 ];
 
 export function HomeHeroActions() {
-  const { enrollingBatches } = useSabeel();
-  const activeEnrolling = enrollingBatches[0];
+  const { data } = usePublicBatches('enrolling');
+  const activeEnrolling = data?.[0];
 
   return (
     <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -42,9 +42,11 @@ export function HomeHeroActions() {
 }
 
 export function HomeAdmissionsSection() {
-  const { enrollingBatches, batches } = useSabeel();
-  const openBatch = enrollingBatches[0];
-  const activeCohorts = batches.filter((b) => b.status === 'active');
+  const { data: enrollingData } = usePublicBatches('enrolling');
+  const { data: activeData } = usePublicBatches('active');
+
+  const openBatch = enrollingData?.[0];
+  const activeCohorts = activeData ?? [];
 
   const audienceLabel =
     openBatch?.audienceRestriction === 'brothers_only'
@@ -55,6 +57,9 @@ export function HomeAdmissionsSection() {
 
   const textsToDisplay = openBatch?.curriculumTexts ?? DEFAULT_TEXTS;
 
+  const bannerSrc = openBatch?.bannerImageUrl ?? '/assets/admissions/image_924a072e.png';
+  const isExternalBanner = openBatch?.bannerImageUrl?.startsWith('http') ?? false;
+
   return (
     <>
       {/* Admissions Status Banner */}
@@ -64,10 +69,11 @@ export function HomeAdmissionsSection() {
             <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-6 flex items-center justify-center">
               <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
                 <Image
-                  src="/assets/admissions/image_924a072e.png"
+                  src={bannerSrc}
                   alt={`Sabeelun Najaah registration banner for ${openBatch.name}`}
                   fill
                   referrerPolicy="no-referrer"
+                  unoptimized={isExternalBanner}
                   className="object-contain"
                 />
               </div>
@@ -137,9 +143,9 @@ export function HomeAdmissionsSection() {
                   <span>Apply for {openBatch.code}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
-                {enrollingBatches.length > 1 && (
+                {(enrollingData?.length ?? 0) > 1 && (
                   <span className="text-xs text-[#737B75]">
-                    +{enrollingBatches.length - 1} other batch open on registration page
+                    +{(enrollingData?.length ?? 1) - 1} other batch open on registration page
                   </span>
                 )}
                 <Link

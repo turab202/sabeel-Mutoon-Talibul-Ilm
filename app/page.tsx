@@ -1,18 +1,28 @@
+export const dynamic = 'force-dynamic';
+
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { asc, eq } from 'drizzle-orm';
 import { ArrowRight, BookOpen, Calendar, Headphones, Video } from 'lucide-react';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
 import { HomeAdmissionsSection, HomeHeroActions } from '@/components/home/HomeAdmissionsSection';
-import { MOCK_BATCHES, MOCK_MUTOON } from '@/services/mock/data';
+import { getDb, schema } from '@/lib/db';
 import heroManuscriptImg from '@/src/assets/images/hero_mutoon_manuscript_1796207695732.jpg';
 import studyLibraryImg from '@/src/assets/images/study_library_hall_1796207696542.jpg';
 import mutoonPagesImg from '@/src/assets/images/mutoon_pages_detail_1796207696907.jpg';
 
-export default function HomePage() {
-  const featuredMatn = MOCK_MUTOON[0];
+export default async function HomePage() {
+  const db = getDb();
+
+  const [activeBatchRows, mutoonRows] = await Promise.all([
+    db.select({ id: schema.batches.id }).from(schema.batches).where(eq(schema.batches.status, 'active')),
+    db.select().from(schema.mutoonBooks).orderBy(asc(schema.mutoonBooks.createdAt)),
+  ]);
+
+  const featuredMatn = mutoonRows[0];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
@@ -90,7 +100,7 @@ export default function HomePage() {
             <div className="p-5 space-y-1">
               <p className="text-xs text-[#737B75]">Active Cohorts</p>
               <p className="text-sm font-semibold text-[#202923] tabular-nums">
-                {MOCK_BATCHES.length} Active Batches
+                {activeBatchRows.length} Active Batches
               </p>
               <p className="text-xs text-[#737B75]">
                 Foundational, Intermediate, and Advanced stages
@@ -208,36 +218,49 @@ export default function HomePage() {
         {/* Arabic RTL Mutoon Showcase */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
-                  <span>Sample Curriculum Text</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{featuredMatn.discipline}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{featuredMatn.level}</span>
+            {featuredMatn ? (
+              <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
+                    <span>Sample Curriculum Text</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{featuredMatn.discipline}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{featuredMatn.level}</span>
+                  </div>
+                  <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35]">
+                    {featuredMatn.title}
+                  </h2>
+                  <p className="text-sm text-[#525D56] leading-relaxed">
+                    Arabic learning materials are presented verbatim with full diacritical markings
+                    (Harakaat) and proper right-to-left typography without altering or translating the
+                    classical Arabic text.
+                  </p>
                 </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35]">
-                  {featuredMatn.title}
-                </h2>
-                <p className="text-sm text-[#525D56] leading-relaxed">
-                  Arabic learning materials are presented verbatim with full diacritical markings
-                  (Harakaat) and proper right-to-left typography without altering or translating the
-                  classical Arabic text.
-                </p>
+
+                <ArabicTextBlock
+                  title={featuredMatn.arabicTitle}
+                  sourceLabel={featuredMatn.arabicAuthor}
+                  text={featuredMatn.sampleArabicExcerpt ?? ''}
+                  size="md"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                  <span className="text-xs text-[#737B75] tabular-nums">
+                    {mutoonRows.length} Core Mutoon Texts Cataloged
+                  </span>
+                  <Link
+                    href="/courses"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#173D35] hover:underline underline-offset-4 decoration-[#C6A66B]"
+                  >
+                    <span>View All Courses &amp; Mutoon</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
-
-              <ArabicTextBlock
-                title={featuredMatn.arabicTitle}
-                sourceLabel={featuredMatn.arabicAuthor}
-                text={featuredMatn.sampleArabicExcerpt}
-                size="md"
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                <span className="text-xs text-[#737B75] tabular-nums">
-                  {MOCK_MUTOON.length} Core Mutoon Texts Cataloged
-                </span>
+            ) : (
+              <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 flex flex-col justify-center items-center space-y-4 text-center">
+                <p className="text-sm text-[#737B75]">No curriculum texts have been added yet.</p>
                 <Link
                   href="/courses"
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-[#173D35] hover:underline underline-offset-4 decoration-[#C6A66B]"
@@ -246,7 +269,7 @@ export default function HomePage() {
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
               </div>
-            </div>
+            )}
 
             <div className="lg:col-span-5 relative min-h-[280px] rounded-xl overflow-hidden border border-[#E7E9E3] bg-[#EFECE0]">
               <Image

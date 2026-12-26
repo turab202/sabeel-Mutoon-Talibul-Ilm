@@ -6,13 +6,14 @@ import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { PUBLIC_NAV_LINKS } from '@/config/navigation';
 import { BrandMark } from '@/components/shared/BrandMark';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
+import { usePublicBatches } from '@/hooks/public/usePublicBatches';
 
 export function PublicHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { enrollingBatches } = useSabeel();
-  const ctaLabel = enrollingBatches.length > 0 ? 'Apply Now' : 'Next Cohort Waitlist';
+  const { data, isLoading } = usePublicBatches('enrolling');
+  const ctaLabel =
+    isLoading || (data?.length ?? 0) === 0 ? 'Next Cohort Waitlist' : 'Apply Now';
 
   return (
     <header className="sticky top-0 z-40 bg-[#F7F5ED]/95 backdrop-blur-sm border-b border-[#E7E9E3]">
