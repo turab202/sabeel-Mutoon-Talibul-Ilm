@@ -21,6 +21,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
 import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
+import { useAdminPrograms } from '@/hooks/admin/useAdminPrograms';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
@@ -35,6 +36,7 @@ function RealAdminBatchesPage() {
   const batchesQ = useAdminBatches();
   const teachersQ = useAdminTeachers();
   const mutoonQ = useAdminMutoon();
+  const programsQ = useAdminPrograms();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
   const [mutating, setMutating] = useState<string | null>(null);
@@ -53,6 +55,27 @@ function RealAdminBatchesPage() {
   const [scoringLoading, setScoringLoading] = useState(false);
   const [scoringSubmitting, setScoringSubmitting] = useState(false);
   const [scoringError, setScoringError] = useState<string | null>(null);
+
+  // Batch create/edit modal state
+  const [batchFormOpen, setBatchFormOpen] = useState(false);
+  const [editingBatch, setEditingBatch] = useState<ApiBatch | null>(null);
+  const [batchSaving, setBatchSaving] = useState(false);
+  const [batchFormError, setBatchFormError] = useState<string | null>(null);
+  const [bfCode, setBfCode] = useState('');
+  const [bfName, setBfName] = useState('');
+  const [bfArabicName, setBfArabicName] = useState('');
+  const [bfLevel, setBfLevel] = useState<'Foundational' | 'Intermediate' | 'Advanced'>('Foundational');
+  const [bfStatus, setBfStatus] = useState<'enrolling' | 'active' | 'completed'>('enrolling');
+  const [bfStartDate, setBfStartDate] = useState('');
+  const [bfTimeZone, setBfTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
+  const [bfLeadTeacherId, setBfLeadTeacherId] = useState('');
+  const [bfCurrentMutoonId, setBfCurrentMutoonId] = useState('');
+  const [bfWeeklyOverride, setBfWeeklyOverride] = useState<'inherit' | 'enabled' | 'disabled'>('inherit');
+  const [bfStudyDays, setBfStudyDays] = useState('Sunday, Monday, Tuesday, Wednesday, Thursday');
+  const [bfSummary, setBfSummary] = useState('');
+  const [bfAudience, setBfAudience] = useState<'open' | 'sisters_only' | 'brothers_only'>('open');
+  const [bfDeadline, setBfDeadline] = useState('');
+  const [bfSupervisors, setBfSupervisors] = useState('');
 
   if (batchesQ.isLoading || teachersQ.isLoading || mutoonQ.isLoading) {
     return <QuerySkeleton text="Loading batches…" />;
@@ -216,6 +239,84 @@ function RealAdminBatchesPage() {
     setScoringConfig((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
+  // ── Batch create/edit handlers ───────────────────────────────────────────────
+  const openCreateBatch = () => {
+    setEditingBatch(null);
+    setBfCode(''); setBfName(''); setBfArabicName('');
+    setBfLevel('Foundational'); setBfStatus('enrolling');
+    setBfStartDate(new Date().toISOString().slice(0, 10));
+    setBfTimeZone('Asia/Karachi (PKT UTC+5)');
+    setBfLeadTeacherId(''); setBfCurrentMutoonId('');
+    setBfWeeklyOverride('inherit');
+    setBfStudyDays('Sunday, Monday, Tuesday, Wednesday, Thursday');
+    setBfSummary(''); setBfAudience('open');
+    setBfDeadline(''); setBfSupervisors('');
+    setBatchFormError(null);
+    setBatchFormOpen(true);
+  };
+
+  const openEditBatch = (b: ApiBatch) => {
+    setEditingBatch(b);
+    setBfCode(b.code ?? ''); setBfName(b.name ?? ''); setBfArabicName(b.arabicName ?? '');
+    setBfLevel((b.level as 'Foundational' | 'Intermediate' | 'Advanced') ?? 'Foundational');
+    setBfStatus((b.status as 'enrolling' | 'active' | 'completed') ?? 'active');
+    setBfStartDate(b.startDate ?? ''); setBfTimeZone(b.timeZone ?? '');
+    setBfLeadTeacherId(b.leadTeacherId ?? '');
+    setBfCurrentMutoonId(b.currentMutoonId ?? '');
+    setBfWeeklyOverride((b.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled') ?? 'inherit');
+    setBfStudyDays(Array.isArray(b.studyDays) ? b.studyDays.join(', ') : '');
+    setBfSummary(b.summary ?? ''); setBfAudience((b.audienceRestriction as 'open' | 'sisters_only' | 'brothers_only') ?? 'open');
+    setBfDeadline(b.registrationDeadline ?? ''); setBfSupervisors(b.supervisors ?? '');
+    setBatchFormError(null);
+    setBatchFormOpen(true);
+  };
+
+  const handleBatchSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bfName.trim() || !bfSummary.trim()) {
+      setBatchFormError('Batch name and summary are required.');
+      return;
+    }
+    if (!editingBatch && !bfCode.trim()) {
+      setBatchFormError('Batch code is required.');
+      return;
+    }
+    setBatchSaving(true); setBatchFormError(null);
+    try {
+      const programs = programsQ.data ?? [];
+      const payload = {
+        name: bfName.trim(), arabicName: bfArabicName.trim() || bfName.trim(),
+        level: bfLevel, status: bfStatus, startDate: bfStartDate,
+        timeZone: bfTimeZone.trim(), summary: bfSummary.trim(),
+        leadTeacherId: bfLeadTeacherId || null,
+        currentMutoonId: bfCurrentMutoonId || null,
+        weeklyThathbeetOverride: bfWeeklyOverride,
+        studyDays: bfStudyDays.split(',').map((s) => s.trim()).filter(Boolean),
+        audienceRestriction: bfAudience || null,
+        registrationDeadline: bfDeadline.trim() || null,
+        supervisors: bfSupervisors.trim() || null,
+      };
+      if (editingBatch) {
+        await apiFetch(`/api/admin/batches/${editingBatch.id}`, { method: 'PUT', body: payload });
+        setNotice(`Updated batch ${editingBatch.code}.`);
+      } else {
+        const programId = programs[0]?.id;
+        if (!programId) throw new Error('No program found. Please seed the program first.');
+        await apiFetch('/api/admin/batches', {
+          method: 'POST',
+          body: { ...payload, programId, code: bfCode.trim() },
+        });
+        setNotice(`Created new batch ${bfCode.trim()}.`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setBatchFormOpen(false);
+    } catch (err) {
+      setBatchFormError(err instanceof Error ? err.message : 'Failed to save batch.');
+    } finally {
+      setBatchSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -230,6 +331,10 @@ function RealAdminBatchesPage() {
             Open or close registration windows per batch, and view each batch&apos;s configuration.
           </p>
         </div>
+        <Button onClick={openCreateBatch}>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Create Batch</span>
+        </Button>
       </div>
 
       {notice && (
@@ -319,6 +424,14 @@ function RealAdminBatchesPage() {
                     >
                       <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Scoring Config</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditBatch(batch)}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit Batch</span>
                     </Button>
                   </div>
                 )}
@@ -494,6 +607,123 @@ function RealAdminBatchesPage() {
             </div>
           </form>
         ) : null}
+      </Modal>
+
+      {/* ── Batch Create / Edit Modal ─────────────────────────────────────── */}
+      <Modal
+        open={batchFormOpen}
+        onClose={() => setBatchFormOpen(false)}
+        title={editingBatch ? `Edit Batch — ${editingBatch.code}` : 'Create New Batch'}
+        description={editingBatch ? 'Update batch configuration.' : 'Configure a new cohort. All fields can be edited after creation.'}
+      >
+        <form onSubmit={(e) => void handleBatchSave(e)} className="space-y-4">
+          {batchFormError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{batchFormError}</span>
+            </div>
+          )}
+
+          {!editingBatch && (
+            <FieldWrapper label="Batch Code" htmlFor="bf-code" required hint="e.g. SN-B05 — cannot be changed after creation">
+              <Input id="bf-code" value={bfCode} onChange={(e) => setBfCode(e.target.value)} placeholder="SN-B05" />
+            </FieldWrapper>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Batch Name" htmlFor="bf-name" required>
+              <Input id="bf-name" value={bfName} onChange={(e) => setBfName(e.target.value)} placeholder="Mutoon Talib Al-'Ilm Level 1 — Batch 5" />
+            </FieldWrapper>
+            <FieldWrapper label="Arabic Name" htmlFor="bf-arabic">
+              <Input id="bf-arabic" value={bfArabicName} onChange={(e) => setBfArabicName(e.target.value)} placeholder="الدفعة الخامسة" dir="rtl" lang="ar" className="font-arabic" />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FieldWrapper label="Level" htmlFor="bf-level">
+              <Select id="bf-level" value={bfLevel} onChange={(e) => setBfLevel(e.target.value as 'Foundational' | 'Intermediate' | 'Advanced')}>
+                <option value="Foundational">Foundational</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Status" htmlFor="bf-status">
+              <Select id="bf-status" value={bfStatus} onChange={(e) => setBfStatus(e.target.value as 'enrolling' | 'active' | 'completed')}>
+                <option value="enrolling">Enrolling</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Audience" htmlFor="bf-audience">
+              <Select id="bf-audience" value={bfAudience} onChange={(e) => setBfAudience(e.target.value as 'open' | 'sisters_only' | 'brothers_only')}>
+                <option value="open">Open</option>
+                <option value="sisters_only">Sisters Only</option>
+                <option value="brothers_only">Brothers Only</option>
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Start Date" htmlFor="bf-start">
+              <Input id="bf-start" type="date" value={bfStartDate} onChange={(e) => setBfStartDate(e.target.value)} />
+            </FieldWrapper>
+            <FieldWrapper label="Registration Deadline" htmlFor="bf-deadline">
+              <Input id="bf-deadline" type="date" value={bfDeadline} onChange={(e) => setBfDeadline(e.target.value)} />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Timezone" htmlFor="bf-tz" hint="e.g. Asia/Karachi (PKT UTC+5)">
+            <Input id="bf-tz" value={bfTimeZone} onChange={(e) => setBfTimeZone(e.target.value)} placeholder="Asia/Karachi (PKT UTC+5)" />
+          </FieldWrapper>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Lead Teacher" htmlFor="bf-teacher">
+              <Select id="bf-teacher" value={bfLeadTeacherId} onChange={(e) => setBfLeadTeacherId(e.target.value)}>
+                <option value="">— None assigned —</option>
+                {(teachersQ.data ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>{t.fullName}</option>
+                ))}
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Current Mutoon" htmlFor="bf-mutoon">
+              <Select id="bf-mutoon" value={bfCurrentMutoonId} onChange={(e) => setBfCurrentMutoonId(e.target.value)}>
+                <option value="">— Not set —</option>
+                {(mutoonQ.data ?? []).map((m) => (
+                  <option key={m.id} value={m.id}>{m.title}</option>
+                ))}
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldWrapper label="Weekly Thathbeet Override" htmlFor="bf-weekly" hint="'Inherit' uses the platform default setting">
+              <Select id="bf-weekly" value={bfWeeklyOverride} onChange={(e) => setBfWeeklyOverride(e.target.value as 'inherit' | 'enabled' | 'disabled')}>
+                <option value="inherit">Inherit platform default</option>
+                <option value="enabled">Enabled (force on)</option>
+                <option value="disabled">Disabled (force off)</option>
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Study Days" htmlFor="bf-days" hint="Comma-separated day names">
+              <Input id="bf-days" value={bfStudyDays} onChange={(e) => setBfStudyDays(e.target.value)} placeholder="Sunday, Monday, Tuesday, Wednesday, Thursday" />
+            </FieldWrapper>
+          </div>
+
+          <FieldWrapper label="Supervisors" htmlFor="bf-supervisors">
+            <Input id="bf-supervisors" value={bfSupervisors} onChange={(e) => setBfSupervisors(e.target.value)} placeholder="Ustadha Umm Hudhayfah & Ustadha Umm Abdullah" />
+          </FieldWrapper>
+
+          <FieldWrapper label="Batch Summary" htmlFor="bf-summary" required>
+            <Textarea id="bf-summary" rows={2} value={bfSummary} onChange={(e) => setBfSummary(e.target.value)} placeholder="Brief description of this cohort's current stage and learning focus." />
+          </FieldWrapper>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button type="button" variant="outline" size="sm" onClick={() => setBatchFormOpen(false)} disabled={batchSaving}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={batchSaving}>
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{batchSaving ? 'Saving…' : editingBatch ? 'Save Changes' : 'Create Batch'}</span>
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );
