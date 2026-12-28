@@ -31,6 +31,10 @@ export const studentProfiles = pgTable(
     dailyThathbeetStreak: integer('daily_thathbeet_streak').notNull().default(0),
     completedAssignments: integer('completed_assignments').notNull().default(0),
     totalAssigned: integer('total_assigned').notNull().default(0),
+    phone: text('phone'),
+    gender: text('gender'),
+    country: text('country'),
+    nationality: text('nationality'),
   },
   (table) => [
     check('student_profiles_status_check', sql`status IN ('active','on_leave')`),

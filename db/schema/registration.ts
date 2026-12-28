@@ -1,7 +1,59 @@
 import { sql } from 'drizzle-orm';
-import { AnyPgColumn, boolean, check, date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  AnyPgColumn,
+  boolean,
+  check,
+  date,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { batches } from './batches';
 import { users } from './users';
+
+export const registrationForms = pgTable(
+  'registration_forms',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    description: text('description'),
+    formType: text('form_type').notNull(),
+    status: text('status').notNull().default('draft'),
+    opensAt: timestamp('opens_at', { withTimezone: true }),
+    closesAt: timestamp('closes_at', { withTimezone: true }),
+    instructions: text('instructions'),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
+  },
+  (table) => [
+    check(
+      'registration_forms_form_type_check',
+      sql`form_type IN ('existing_student_onboarding','new_admission')`,
+    ),
+    check('registration_forms_status_check', sql`status IN ('draft','published','closed')`),
+  ],
+);
+
+export const registrationFormBatches = pgTable(
+  'registration_form_batches',
+  {
+    formId: uuid('form_id')
+      .notNull()
+      .references(() => registrationForms.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references((): AnyPgColumn => batches.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.formId, table.batchId] }),
+    index('registration_form_batches_batch_id_idx').on(table.batchId),
+  ],
+);
 
 export const registrationApplications = pgTable(
   'registration_applications',
@@ -32,9 +84,16 @@ export const registrationApplications = pgTable(
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
+    formId: uuid('form_id').references(() => registrationForms.id),
+    userId: uuid('user_id').references(() => users.id),
+    applicationType: text('application_type'),
   },
   (table) => [
     check('registration_applications_gender_check', sql`gender IN ('female','male')`),
+    check(
+      'registration_applications_application_type_check',
+      sql`application_type IN ('existing_student_onboarding','new_admission')`,
+    ),
     check(
       'registration_applications_status_check',
       sql`status IN ('submitted','under_review','interview_scheduled','accepted','waitlisted','declined')`,

@@ -46,11 +46,15 @@ export const batches = pgTable(
     curriculumTexts: text('curriculum_texts').array().default(sql`'{}'::text[]`),
     recitalSlotOptions: jsonb('recital_slot_options'),
     bannerImageUrl: text('banner_image_url'),
+    registrationOpen: boolean('registration_open').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
   },
   (table) => [
-    check('batches_status_check', sql`status IN ('active','enrolling','completed')`),
+    check(
+      'batches_status_check',
+      sql`status IN ('active','enrolling','completed','archived')`,
+    ),
     check(
       'batches_weekly_thathbeet_override_check',
       sql`weekly_thathbeet_override IN ('inherit','enabled','disabled')`,

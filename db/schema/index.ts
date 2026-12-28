@@ -10,4 +10,5 @@ export * from './examinations';
 export * from './results';
 export * from './communication';
 export * from './registration';
+export * from './activation';
 export * from './admin';
