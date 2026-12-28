@@ -29,16 +29,7 @@ const RETENTION_DAYS: Record<string, number> = {
 
 const BATCH_SIZE = 50; // process 50 files per run to stay within function timeout
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Allow Vercel Cron (CRON_SECRET) or skip auth entirely in development
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
-
+async function runCleanup(): Promise<NextResponse> {
   const results: Record<string, number> = {
     daily_thathbeet: 0,
     new_memorization: 0,
@@ -89,10 +80,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ deleted: results, timestamp: new Date().toISOString() });
 }
 
-// Allow GET for health-check / manual trigger from admin UI
-export async function GET(): Promise<NextResponse> {
-  return NextResponse.json({
-    message: 'POST to this endpoint to run audio cleanup',
-    retentionPolicy: RETENTION_DAYS,
-  });
+function authorized(request: NextRequest): boolean {
+  // Allow Vercel Cron (CRON_SECRET bearer) or skip auth entirely in development
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) return true;
+  return request.headers.get('authorization') === `Bearer ${cronSecret}`;
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return runCleanup();
+}
+
+// Vercel Cron invokes GET requests — run the same cleanup job.
+// Also usable as a health-check / manual trigger from the admin UI.
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return runCleanup();
 }
