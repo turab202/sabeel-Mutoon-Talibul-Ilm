@@ -198,8 +198,7 @@ export default function TeacherOverviewPage() {
             </h2>
             <div className="divide-y divide-[#E7E9E3]">
               {[
-                { label: 'Assignments', href: '/teacher/assignments' },
-                { label: 'Weekly Portion Materials', href: '/teacher/materials' },
+                { label: 'Weekly Materials & Assignments', href: '/teacher/materials' },
                 { label: 'Batch Study Schedules', href: '/teacher/schedules' },
               ].map((item) => (
                 <Link key={item.href} href={item.href} className="flex min-h-10 items-center justify-between gap-3 rounded-md px-2 text-sm font-medium text-[#202923] transition-colors hover:bg-[#FAF8F2]">
@@ -400,8 +399,7 @@ export default function TeacherOverviewPage() {
           </h2>
           <div className="divide-y divide-[#E7E9E3]">
             {[
-              { label: 'Assignments', href: '/teacher/assignments' },
-              { label: 'Weekly Portion Materials', href: '/teacher/materials' },
+              { label: 'Weekly Materials & Assignments', href: '/teacher/materials' },
               { label: 'Batch Study Schedules', href: '/teacher/schedules' },
             ].map((item) => (
               <Link key={item.href} href={item.href} className="flex min-h-10 items-center justify-between gap-3 rounded-md px-2 text-sm font-medium text-[#202923] transition-colors hover:bg-[#FAF8F2]">

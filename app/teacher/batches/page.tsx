@@ -101,11 +101,11 @@ export default function TeacherBatchesPage() {
                       <span>Students</span>
                     </Link>
                     <Link
-                      href="/teacher/assignments"
+                      href="/teacher/materials"
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-[#173D35] hover:underline"
                     >
                       <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Assignments</span>
+                      <span>Materials & Assignments</span>
                     </Link>
                     <Link
                       href="/teacher/schedules"
@@ -198,11 +198,11 @@ export default function TeacherBatchesPage() {
                     <span>Students</span>
                   </Link>
                   <Link
-                    href="/teacher/assignments"
+                    href="/teacher/materials"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#173D35] hover:underline"
                   >
                     <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Assignments</span>
+                    <span>Materials & Assignments</span>
                   </Link>
                   <Link
                     href="/teacher/schedules"
