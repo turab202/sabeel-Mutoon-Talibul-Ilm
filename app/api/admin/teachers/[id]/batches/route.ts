@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
+import { writeAuditLog } from '@/lib/audit-log';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -38,6 +39,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         .values(batchIds.map((batchId: string) => ({ teacherId: id, batchId })));
     }
 
+    await writeAuditLog({
+      actorId: user.sub,
+      actorRole: user.role,
+      action: 'assign_batches',
+      resourceType: 'teacher',
+      resourceId: id,
+      payload: { batchIds },
+    });
     return ok({ teacherId: id, batchIds });
   } catch (error) {
     return err(error);

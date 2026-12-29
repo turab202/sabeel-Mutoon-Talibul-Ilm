@@ -28,7 +28,7 @@ export interface ApiBatch {
   level: string;
   startDate: string;
   timeZone: string;
-  status: 'active' | 'enrolling' | 'completed';
+  status: 'active' | 'enrolling' | 'completed' | 'archived';
   leadTeacherId: string | null;
   currentMutoonId: string | null;
   weeklyThathbeetOverride: 'inherit' | 'enabled' | 'disabled';
@@ -151,10 +151,14 @@ export interface ApiWeeklyPortionRow {
   audioDurationSeconds: number;
   explanationAudioTitle: string | null;
   explanationAudioStorageKey: string | null;
+  explanationAudioUrl: string | null;
   explanationAudioDurationSeconds: number | null;
   explanationNotes: string;
   bookPageReference: string | null;
+  bookPdfStorageKey: string | null;
   createdAt: string;
+  /** Embedded linked assignment row for edit prefill (admin GET only). */
+  assignment?: ApiAssignment | null;
 }
 
 // ── Submissions ──────────────────────────────────────────────────────────────
@@ -277,6 +281,8 @@ export interface ApiCourseRow {
   title: string;
   arabicTitle: string;
   status: 'active' | 'completed' | 'upcoming';
+  orderIndex: number;
+  isAssigned: boolean;
   progressPercent: number;
   completedLessons: number;
   totalLessons: number;
@@ -326,6 +332,10 @@ export interface ApiMutoonRow {
   totalLinesOrItems: number;
   summary: string;
   sampleArabicExcerpt: string | null;
+  displayOrder: number;
+  coverImageUrl: string | null;
+  isActive: boolean;
+  usedByBatchIds?: string[];
   createdAt: string;
 }
 
@@ -502,6 +512,7 @@ export interface ApiAdminTeacherRow {
   isActive: boolean;
   createdAt: string;
   batchIds: string[];
+  protectedRecordCount: number;
 }
 
 /** GET /api/admin/permissions — grant rows joined with the target admin user. */

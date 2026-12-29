@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
+  Archive,
   CheckCircle2,
   DoorClosed,
   DoorOpen,
@@ -55,6 +56,14 @@ function RealAdminBatchesPage() {
   const [scoringLoading, setScoringLoading] = useState(false);
   const [scoringSubmitting, setScoringSubmitting] = useState(false);
   const [scoringError, setScoringError] = useState<string | null>(null);
+
+  // Delete / archive state
+  const [deleteTarget, setDeleteTarget] = useState<ApiBatch | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState<string | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ApiBatch | null>(null);
+  const [archiving, setArchiving] = useState(false);
 
   // Batch create/edit modal state
   const [batchFormOpen, setBatchFormOpen] = useState(false);
@@ -139,6 +148,17 @@ function RealAdminBatchesPage() {
   const handleBannerFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     if (!file) return;
+    const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!ALLOWED.includes(file.type)) {
+      setBannerError('Only JPEG, PNG, WebP, or GIF images are accepted.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setBannerError('Image must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     setBannerFile(file);
     if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
     setBannerPreviewUrl(URL.createObjectURL(file));
@@ -237,6 +257,48 @@ function RealAdminBatchesPage() {
 
   const updScoring = (field: keyof ApiScoringConfig, value: unknown) => {
     setScoringConfig((prev) => (prev ? { ...prev, [field]: value } : prev));
+  };
+
+  const handleDeleteClick = async (batch: ApiBatch) => {
+    setDeleteBlocked(null);
+    setDeleteConfirmText('');
+    setDeleteTarget(batch);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiFetch(`/api/admin/batches/${deleteTarget.id}`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice(`Batch ${deleteTarget.code} permanently deleted.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Delete failed.';
+      // 409 means protected records exist — surface the reason
+      setDeleteBlocked(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleArchiveConfirm = async () => {
+    if (!archiveTarget) return;
+    setArchiving(true);
+    try {
+      await apiFetch(`/api/admin/batches/${archiveTarget.id}`, {
+        method: 'PATCH',
+        body: { status: 'archived' },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
+      setNotice(`Batch ${archiveTarget.code} archived. All historical records are preserved.`);
+      setArchiveTarget(null);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Archive failed.');
+      setArchiveTarget(null);
+    } finally {
+      setArchiving(false);
+    }
   };
 
   // ── Batch create/edit handlers ───────────────────────────────────────────────
@@ -385,46 +447,51 @@ function RealAdminBatchesPage() {
                   </div>
                 </div>
 
-                {batch.status !== 'completed' && (
-                  <div className="pt-3 border-t border-[#E7E9E3] flex flex-wrap gap-2">
-                    <Button
-                      variant={batch.status === 'enrolling' ? 'secondary' : 'outline'}
-                      size="sm"
-                      disabled={mutating === batch.id}
-                      onClick={() =>
-                        void handleToggleRegistration(batch.id, batch.status, batch.code)
-                      }
-                    >
-                      {batch.status === 'enrolling' ? (
-                        <>
-                          <DoorClosed className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Close Registration</span>
-                        </>
-                      ) : (
-                        <>
-                          <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Open Registration</span>
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        bannerPanelId === batch.id ? closeBannerPanel() : openBannerPanel(batch.id)
-                      }
-                    >
-                      <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Banner Image</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void openScoringModal(batch)}
-                    >
-                      <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Scoring Config</span>
-                    </Button>
+                <div className="pt-3 border-t border-[#E7E9E3] flex flex-wrap gap-2">
+                    {batch.status !== 'completed' && batch.status !== 'archived' && (
+                      <Button
+                        variant={batch.status === 'enrolling' ? 'secondary' : 'outline'}
+                        size="sm"
+                        disabled={mutating === batch.id}
+                        onClick={() =>
+                          void handleToggleRegistration(batch.id, batch.status, batch.code)
+                        }
+                      >
+                        {batch.status === 'enrolling' ? (
+                          <>
+                            <DoorClosed className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Close Registration</span>
+                          </>
+                        ) : (
+                          <>
+                            <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Open Registration</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+                    {batch.status !== 'archived' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          bannerPanelId === batch.id ? closeBannerPanel() : openBannerPanel(batch.id)
+                        }
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Banner Image</span>
+                      </Button>
+                    )}
+                    {batch.status !== 'archived' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openScoringModal(batch)}
+                      >
+                        <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Scoring Config</span>
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -433,21 +500,32 @@ function RealAdminBatchesPage() {
                       <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Edit Batch</span>
                     </Button>
+                    {batch.status !== 'archived' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setArchiveTarget(batch)}
+                      >
+                        <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Archive</span>
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleDeleteClick(batch)}
+                      className="text-[#B42318] border-[#F0C7C3] hover:bg-[#FDF3F2]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Delete</span>
+                    </Button>
                   </div>
-                )}
 
                 {bannerPanelId === batch.id && (
                   <div className="rounded-lg border border-[#E7E9E3] bg-[#FAF8F2] p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-[#202923]">
-                        Registration Banner Image
-                      </p>
-                      <button
-                        type="button"
-                        onClick={closeBannerPanel}
-                        className="text-[#737B75] hover:text-[#202923]"
-                        aria-label="Close banner panel"
-                      >
+                      <p className="text-sm font-semibold text-[#202923]">Registration Banner Image</p>
+                      <button type="button" onClick={closeBannerPanel} className="text-[#737B75] hover:text-[#202923]" aria-label="Close banner panel">
                         <X className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
@@ -455,17 +533,8 @@ function RealAdminBatchesPage() {
                     {batch.bannerImageUrl && (
                       <div className="flex items-start gap-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={batch.bannerImageUrl}
-                          alt="Current banner"
-                          className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={bannerUploading}
-                          onClick={() => void handleBannerRemove(batch.id)}
-                        >
+                        <img src={batch.bannerImageUrl} alt="Current banner" className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white" />
+                        <Button variant="outline" size="sm" disabled={bannerUploading} onClick={() => void handleBannerRemove(batch.id)}>
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Remove</span>
                         </Button>
@@ -476,33 +545,19 @@ function RealAdminBatchesPage() {
                       <div>
                         <p className="text-xs text-[#737B75] mb-1">Preview</p>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={bannerPreviewUrl}
-                          alt="Selected banner preview"
-                          className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white"
-                        />
+                        <img src={bannerPreviewUrl} alt="Selected banner preview" className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white" />
                       </div>
                     )}
 
                     <div className="space-y-2">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="text-xs text-[#525D56]"
-                        onChange={handleBannerFileChange}
-                      />
+                      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="text-xs text-[#525D56]" onChange={handleBannerFileChange} />
                       {bannerError && (
                         <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-2">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{bannerError}</span>
                         </div>
                       )}
-                      <Button
-                        size="sm"
-                        disabled={!bannerFile || bannerUploading}
-                        onClick={() => void handleBannerUpload(batch.id)}
-                      >
+                      <Button size="sm" disabled={!bannerFile || bannerUploading} onClick={() => void handleBannerUpload(batch.id)}>
                         {bannerUploading ? 'Uploading…' : 'Save Banner'}
                       </Button>
                     </div>
@@ -609,7 +664,88 @@ function RealAdminBatchesPage() {
         ) : null}
       </Modal>
 
-      {/* ── Batch Create / Edit Modal ─────────────────────────────────────── */}
+      {/* ── Archive Confirmation Modal ─────────────────────────────────── */}
+      <Modal
+        open={Boolean(archiveTarget)}
+        onClose={() => setArchiveTarget(null)}
+        title={`Archive Batch — ${archiveTarget?.code ?? ''}`}
+        description="Archiving preserves all student records, results, and historical data. The batch will no longer appear in new registration options."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#525D56]">
+            You are about to archive <strong className="text-[#202923]">{archiveTarget?.name}</strong>.
+            All enrolled students, submissions, results, and recordings will remain intact and
+            accessible to administrators.
+          </p>
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button variant="outline" size="sm" onClick={() => setArchiveTarget(null)} disabled={archiving}>Cancel</Button>
+            <Button size="sm" disabled={archiving} onClick={() => void handleArchiveConfirm()}>
+              <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{archiving ? 'Archiving…' : 'Archive Batch'}</span>
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ── Delete Confirmation Modal ─────────────────────────────────────── */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => { setDeleteTarget(null); setDeleteBlocked(null); setDeleteConfirmText(''); }}
+        title={`Delete Batch — ${deleteTarget?.code ?? ''}`}
+        description="Permanent deletion cannot be undone."
+      >
+        <div className="space-y-4">
+          {deleteBlocked ? (
+            <>
+              <div className="flex items-start gap-2 text-sm text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{deleteBlocked}</span>
+              </div>
+              <p className="text-sm text-[#525D56]">
+                Use <strong>Archive Batch</strong> to safely retire this batch while keeping all
+                historical records intact.
+              </p>
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+                <Button variant="outline" size="sm" onClick={() => { setDeleteTarget(null); setDeleteBlocked(null); }}>Close</Button>
+                <Button size="sm" onClick={() => { const t = deleteTarget; setDeleteTarget(null); setDeleteBlocked(null); if (t) setArchiveTarget(t); }}>
+                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Archive Instead</span>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-[#525D56]">
+                You are about to <strong className="text-[#B42318]">permanently delete</strong>{' '}
+                <strong className="text-[#202923]">{deleteTarget?.name}</strong>. This action
+                cannot be undone. The batch and all its configuration will be removed.
+              </p>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#202923]">
+                  Type <span className="font-mono bg-[#FAF8F2] px-1 rounded">{deleteTarget?.code}</span> to confirm:
+                </p>
+                <Input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={deleteTarget?.code ?? ''}
+                />
+              </div>
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+                <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button>
+                <Button
+                  size="sm"
+                  disabled={deleting || deleteConfirmText !== deleteTarget?.code}
+                  onClick={() => void handleDeleteConfirm()}
+                  className="bg-[#B42318] hover:bg-[#922018] text-white border-transparent"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{deleting ? 'Deleting…' : 'Permanently Delete'}</span>
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
       <Modal
         open={batchFormOpen}
         onClose={() => setBatchFormOpen(false)}

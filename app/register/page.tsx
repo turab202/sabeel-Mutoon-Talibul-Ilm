@@ -504,11 +504,12 @@ export default function RegisterPage() {
           /* STATE A: REGISTRATION OPEN FOR ACTIVE ENROLLING BATCH(ES) */
           <>
             <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-12">
+              <div className={activeBatch.bannerImageUrl ? 'grid grid-cols-1 lg:grid-cols-12' : 'block'}>
+                {activeBatch.bannerImageUrl && (
                 <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-5 flex items-center justify-center">
                   <div className="relative w-full max-w-[340px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
                     <Image
-                      src={activeBatch.bannerImageUrl ?? '/assets/admissions/image_924a072e.png'}
+                      src={activeBatch.bannerImageUrl}
                       alt={`Official Sabeelun Najaah registration banner for ${activeBatch.name}`}
                       fill
                       priority
@@ -517,8 +518,9 @@ export default function RegisterPage() {
                     />
                   </div>
                 </div>
+              )}
 
-                <div className="lg:col-span-7 p-6 sm:p-8 space-y-5">
+                <div className={activeBatch.bannerImageUrl ? 'lg:col-span-7 p-6 sm:p-8 space-y-5' : 'p-6 sm:p-8 space-y-5'}>
                   <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
                     <p className="text-xs font-medium text-[#1E6B4B]">
                       Registration Open ·{' '}

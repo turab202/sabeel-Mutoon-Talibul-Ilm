@@ -62,6 +62,7 @@ export const WORKSPACE_NAVIGATION: Record<UserRole, NavItem[]> = {
   ],
   admin: [
     { label: 'Overview', href: '/admin', iconName: 'LayoutDashboard', section: 'Overview' },
+    { label: 'Registration Forms', href: '/admin/registration-forms', iconName: 'ClipboardList', section: 'Admissions & People' },
     { label: 'Applications & Waitlist', href: '/admin/registrations', iconName: 'UserPlus', section: 'Admissions & People' },
     { label: 'Students', href: '/admin/students', iconName: 'Users', section: 'Admissions & People' },
     { label: 'Teachers', href: '/admin/teachers', iconName: 'GraduationCap', section: 'Admissions & People' },

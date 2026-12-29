@@ -15,7 +15,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
-import { FieldWrapper, Input } from '@/components/ui/Input';
+import { FieldWrapper, Input, Select } from '@/components/ui/Input';
 import { useAdminRecitalGroups } from '@/hooks/admin/useAdminRecitalGroups';
 import { useAdminRecitalSessions } from '@/hooks/admin/useAdminRecitalSessions';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
@@ -339,7 +339,6 @@ function RealAdminRecitalsPage() {
 
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
-import { Select } from '@/components/ui/Input';
 
 function MockAdminRecitalsPage() {
   const {

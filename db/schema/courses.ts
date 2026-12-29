@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   AnyPgColumn,
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -30,6 +31,8 @@ export const courses = pgTable(
     title: text('title').notNull(),
     arabicTitle: text('arabic_title').notNull(),
     status: text('status').notNull(),
+    orderIndex: integer('order_index').notNull().default(0),
+    isAssigned: boolean('is_assigned').notNull().default(true),
     progressPercent: integer('progress_percent').notNull().default(0),
     completedLessons: integer('completed_lessons').notNull().default(0),
     totalLessons: integer('total_lessons').notNull().default(0),

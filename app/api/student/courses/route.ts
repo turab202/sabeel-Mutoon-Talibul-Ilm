@@ -1,4 +1,4 @@
-import { eq, asc } from 'drizzle-orm';
+import { and, eq, asc } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 
@@ -11,8 +11,8 @@ export async function GET(request: Request) {
     const courses = await db
       .select()
       .from(schema.courses)
-      .where(eq(schema.courses.batchId, user.batchId))
-      .orderBy(asc(schema.courses.createdAt));
+      .where(and(eq(schema.courses.batchId, user.batchId), eq(schema.courses.isAssigned, true)))
+      .orderBy(asc(schema.courses.orderIndex), asc(schema.courses.createdAt));
 
     return ok(courses);
   } catch (error) {

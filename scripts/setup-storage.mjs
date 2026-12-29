@@ -16,12 +16,6 @@ const supabase = createClient(url, serviceKey, { auth: { persistSession: false }
 const buckets = [
   {
     name: 'learning-materials',
-    // Learning materials are intentionally public — they are non-sensitive educational content
-    // (Shaykh audio, Matn text, PDFs) that benefits from CDN caching. No per-request signing
-    // overhead is needed for content that is the same for every enrolled student.
-    // Student submission audio (student-submissions bucket) is private and always requires a
-    // signed URL.
-    // fileSizeLimit: 50 MB — Supabase free tier maximum per file.
     options: { public: true, fileSizeLimit: 52428800 },
   },
   {
@@ -30,6 +24,16 @@ const buckets = [
       public: false,
       fileSizeLimit: 52428800,
       allowedMimeTypes: ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/x-m4a', 'audio/wav', 'audio/ogg'],
+    },
+  },
+  {
+    // Batch registration banner images — public so they can be served without
+    // signed URLs on the public registration page.
+    name: 'batch-banners',
+    options: {
+      public: true,
+      fileSizeLimit: 5242880, // 5 MB
+      allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
     },
   },
 ];

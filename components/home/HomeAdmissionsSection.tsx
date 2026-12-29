@@ -57,29 +57,29 @@ export function HomeAdmissionsSection() {
 
   const textsToDisplay = openBatch?.curriculumTexts ?? DEFAULT_TEXTS;
 
-  const bannerSrc = openBatch?.bannerImageUrl ?? '/assets/admissions/image_924a072e.png';
-  const isExternalBanner = openBatch?.bannerImageUrl?.startsWith('http') ?? false;
+  const hasBanner = Boolean(openBatch?.bannerImageUrl);
 
   return (
     <>
       {/* Admissions Status Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         {openBatch ? (
-          <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-            <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-6 flex items-center justify-center">
-              <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
-                <Image
-                  src={bannerSrc}
-                  alt={`Sabeelun Najaah registration banner for ${openBatch.name}`}
-                  fill
-                  referrerPolicy="no-referrer"
-                  unoptimized={isExternalBanner}
-                  className="object-contain"
-                />
+          <div className={`bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden${hasBanner ? ' grid grid-cols-1 lg:grid-cols-12' : ''}`}>
+            {hasBanner && (
+              <div className="lg:col-span-5 bg-[#FAF8F2] border-b lg:border-b-0 lg:border-r border-[#E7E9E3] p-6 flex items-center justify-center">
+                <div className="relative w-full max-w-[320px] aspect-[3/4] rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
+                  <Image
+                    src={openBatch.bannerImageUrl!}
+                    alt={`Sabeelun Najaah registration banner for ${openBatch.name}`}
+                    fill
+                    referrerPolicy="no-referrer"
+                    className="object-contain"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
-            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
+            <div className={`${hasBanner ? 'lg:col-span-7' : ''} p-6 sm:p-8 flex flex-col justify-between space-y-6`}>
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
                   <span className="font-medium text-[#1E6B4B]">Registration Open</span>

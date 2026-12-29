@@ -11,7 +11,7 @@ import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { DISCIPLINES, LEVELS } from '@/lib/mutoon-validation';
+import { DISCIPLINES, LEVELS } from '@/lib/mutoon-constants';
 import type { ApiMutoonRow } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, integer, pgTable, text, timestamp, uuid, boolean } from 'drizzle-orm/pg-core';
 
 export const programs = pgTable('programs', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -23,6 +23,9 @@ export const mutoonBooks = pgTable(
     totalLinesOrItems: integer('total_lines_or_items').notNull(),
     summary: text('summary').notNull(),
     sampleArabicExcerpt: text('sample_arabic_excerpt'),
+    displayOrder: integer('display_order').notNull().default(0),
+    coverImageUrl: text('cover_image_url'),
+    isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
   },
   (table) => [

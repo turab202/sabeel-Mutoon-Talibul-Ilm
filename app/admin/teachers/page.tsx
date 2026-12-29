@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Edit3, GraduationCap, KeyRound, Plus, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Edit3, GraduationCap, KeyRound, Plus, Search, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input } from '@/components/ui/Input';
 import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
@@ -26,6 +26,12 @@ function RealAdminTeachersPage() {
   const [assignTeacher, setAssignTeacher] = useState<ApiAdminTeacherRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [editTeacher, setEditTeacher] = useState<ApiAdminTeacherRow | null>(null);
+  const [deleteTeacher, setDeleteTeacher] = useState<ApiAdminTeacherRow | null>(null);
+  const [editFullName, setEditFullName] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [editTimeZone, setEditTimeZone] = useState('');
 
   const [fullName, setFullName] = useState('');
   const [title, setTitle] = useState('Mutoon Instructor & Reviewer');
@@ -46,6 +52,9 @@ function RealAdminTeachersPage() {
 
   const teachers = teachersQ.data ?? [];
   const batches = batchesQ.data ?? [];
+  const visibleTeachers = teachers.filter((teacher) =>
+    `${teacher.fullName} ${teacher.email} ${teacher.title}`.toLowerCase().includes(search.toLowerCase()),
+  );
 
   const openAddModal = () => {
     setFullName('');
@@ -126,6 +135,63 @@ function RealAdminTeachersPage() {
     }
   };
 
+  const openEditTeacher = (teacher: ApiAdminTeacherRow) => {
+    setEditTeacher(teacher);
+    setEditFullName(teacher.fullName);
+    setEditTitle(teacher.title);
+    setEditTimeZone(teacher.timeZone);
+    setFormError(null);
+  };
+
+  const handleEditTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTeacher) return;
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch(`/api/admin/teachers/${editTeacher.id}`, {
+        method: 'PUT',
+        body: { fullName: editFullName.trim(), title: editTitle.trim(), timeZone: editTimeZone.trim() },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'teachers'] });
+      setNotice(`Updated ${editFullName.trim()}.`);
+      setEditTeacher(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update teacher.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const setTeacherActive = async (teacher: ApiAdminTeacherRow, isActive: boolean) => {
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch(`/api/admin/teachers/${teacher.id}`, { method: 'PUT', body: { isActive } });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'teachers'] });
+      setNotice(isActive ? `Reactivated ${teacher.fullName}.` : `Deactivated ${teacher.fullName}. Batch assignments were removed.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to change teacher status.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteTeacher = async () => {
+    if (!deleteTeacher) return;
+    setSubmitting(true);
+    try {
+      await apiFetch(`/api/admin/teachers/${deleteTeacher.id}`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'teachers'] });
+      setNotice(`Permanently deleted ${deleteTeacher.fullName}.`);
+      setDeleteTeacher(null);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Teacher deletion was prevented.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -176,8 +242,19 @@ function RealAdminTeachersPage() {
         </div>
       )}
 
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#737B75]" />
+        <Input
+          aria-label="Search teachers"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by name, email, or role"
+          className="pl-9"
+        />
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {teachers.map((teacher) => {
+        {visibleTeachers.map((teacher) => {
           const assigned = batches.filter((b) => (teacher.batchIds ?? []).includes(b.id));
           return (
             <Card key={teacher.id}>
@@ -185,10 +262,26 @@ function RealAdminTeachersPage() {
                 title={teacher.fullName}
                 subtitle={`${teacher.title} · ${teacher.timeZone}`}
                 action={
-                  <Button variant="outline" size="sm" onClick={() => openAssignModal(teacher)}>
-                    <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Assign Batches</span>
-                  </Button>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => openEditTeacher(teacher)}>
+                      <Edit3 className="w-3.5 h-3.5" /> <span>Edit</span>
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => openAssignModal(teacher)}>
+                      <GraduationCap className="w-3.5 h-3.5" /> <span>Assign</span>
+                    </Button>
+                    {teacher.isActive ? (
+                      <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, false)}>
+                        <UserX className="w-3.5 h-3.5" /> <span>Deactivate</span>
+                      </Button>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, true)}>
+                        <UserCheck className="w-3.5 h-3.5" /> <span>Reactivate</span>
+                      </Button>
+                    )}
+                    <Button variant="danger" size="sm" onClick={() => setDeleteTeacher(teacher)}>
+                      <Trash2 className="w-3.5 h-3.5" /> <span>Delete</span>
+                    </Button>
+                  </div>
                 }
               />
               <div className="mt-4 space-y-3 text-sm">
@@ -327,6 +420,50 @@ function RealAdminTeachersPage() {
           </div>
         </form>
       </Modal>
+
+      <Modal
+        open={Boolean(editTeacher)}
+        onClose={() => setEditTeacher(null)}
+        title={`Edit Teacher — ${editTeacher?.fullName ?? ''}`}
+        description="Update teacher account information."
+      >
+        <form onSubmit={(event) => void handleEditTeacher(event)} className="space-y-4">
+          {formError && (
+            <div className="text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              {formError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Full Name" htmlFor="edit-teacher-name" required>
+              <Input id="edit-teacher-name" value={editFullName} onChange={(event) => setEditFullName(event.target.value)} />
+            </FieldWrapper>
+            <FieldWrapper label="Role / Title" htmlFor="edit-teacher-title" required>
+              <Input id="edit-teacher-title" value={editTitle} onChange={(event) => setEditTitle(event.target.value)} />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Time Zone" htmlFor="edit-teacher-zone" required>
+            <Input id="edit-teacher-zone" value={editTimeZone} onChange={(event) => setEditTimeZone(event.target.value)} />
+          </FieldWrapper>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" size="sm" onClick={() => setEditTeacher(null)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={submitting}>Save Changes</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTeacher)}
+        onClose={() => setDeleteTeacher(null)}
+        onConfirm={() => void handleDeleteTeacher()}
+        title={`Delete ${deleteTeacher?.fullName ?? 'teacher'}?`}
+        message={
+          deleteTeacher?.protectedRecordCount
+            ? 'Permanent deletion is blocked because this teacher has historical or protected teaching records. Deactivate the account and remove active batch assignments instead.'
+            : 'Permanent deletion is allowed only if no protected teaching records remain. This confirmation cannot be undone.'
+        }
+        confirmLabel="Delete Teacher"
+        variant="danger"
+      />
     </div>
   );
 }

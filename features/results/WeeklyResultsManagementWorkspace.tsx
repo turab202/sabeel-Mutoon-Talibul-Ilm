@@ -360,9 +360,9 @@ export function WeeklyResultsManagementWorkspace({
 }: {
   scope: 'teacher' | 'admin';
 }) {
+  /* eslint-disable react-hooks/rules-of-hooks */
   if (!isMock && scope === 'teacher') return <RealWeeklyResultsWorkspace scope={scope} />;
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const {
     activeTeacher,
     batches,

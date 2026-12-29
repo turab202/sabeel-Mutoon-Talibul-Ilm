@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { verifyAccessToken, type JwtPayload } from '@/lib/auth';
+import { db, schema } from '@/lib/db';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -15,7 +17,19 @@ export async function getAuthUser(request: Request): Promise<JwtPayload> {
   }
   const token = authHeader.slice(7);
   try {
-    return await verifyAccessToken(token);
+    const user = await verifyAccessToken(token);
+    const [activeUser] = await db.select({ isActive: schema.users.isActive })
+      .from(schema.users)
+      .where(eq(schema.users.id, user.sub))
+      .limit(1);
+    if (!activeUser?.isActive) throw new ApiError(401, 'Unauthorized');
+    if (user.role === 'teacher') {
+      const assignments = await db.select({ batchId: schema.teacherBatchAssignments.batchId })
+        .from(schema.teacherBatchAssignments)
+        .where(eq(schema.teacherBatchAssignments.teacherId, user.sub));
+      return { ...user, teacherBatchIds: assignments.map((assignment) => assignment.batchId) };
+    }
+    return user;
   } catch {
     throw new ApiError(401, 'Unauthorized');
   }
