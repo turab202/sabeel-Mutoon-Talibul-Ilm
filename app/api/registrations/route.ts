@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { err } from '@/lib/api-helpers';
 
@@ -6,6 +7,12 @@ import { err } from '@/lib/api-helpers';
  * Public registration endpoint — no authentication. Rate limiting and abuse
  * protection are expected to come from the edge (Vercel) layer; this handler
  * only validates payload shape and persists the application.
+ *
+ * Optional `formSlug`: when supplied, the application is validated against the
+ * published registration form it names. Existing-student onboarding forms use a
+ * reduced required field set (fullName, email, phone, preferredBatchId) and the
+ * batch must be one of the form's eligible batches. Without `formSlug` the
+ * original full-application validation applies unchanged.
  */
 function makeReferenceCode(): string {
   const year = new Date().getFullYear();
@@ -20,18 +27,84 @@ export async function POST(request: Request): Promise<NextResponse> {
       fullName, email, phone, age, gender, nationality, country, timeZone,
       preferredBatchId, recitalGroupPreference, arabicReadingLevel,
       priorMutoonExperience, motivation, weeklyCommitmentHours,
-      agreedExpectations, agreedPrivacyCovenant,
+      agreedExpectations, agreedPrivacyCovenant, formSlug,
     } = body ?? {};
 
-    if (!fullName || !email || !email.includes('@') || !phone || !country || !timeZone ||
-        !arabicReadingLevel || !priorMutoonExperience || !weeklyCommitmentHours) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    let formId: string | null = null;
+    let applicationType: string | null = null;
+    let eligibleBatchIds: string[] = [];
+
+    if (formSlug) {
+      const [form] = await db
+        .select()
+        .from(schema.registrationForms)
+        .where(eq(schema.registrationForms.slug, String(formSlug)))
+        .limit(1);
+      if (!form) {
+        return NextResponse.json({ error: 'Unknown registration form' }, { status: 400 });
+      }
+      if (form.status !== 'published') {
+        return NextResponse.json(
+          { error: 'This registration form is not currently available' },
+          { status: 410 },
+        );
+      }
+      const now = Date.now();
+      if (form.opensAt && now < form.opensAt.getTime()) {
+        return NextResponse.json(
+          { error: 'Registration for this form has not opened yet' },
+          { status: 410 },
+        );
+      }
+      if (form.closesAt && now > form.closesAt.getTime()) {
+        return NextResponse.json(
+          { error: 'Registration for this form is closed' },
+          { status: 410 },
+        );
+      }
+
+      const links = await db
+        .select({ batchId: schema.registrationFormBatches.batchId })
+        .from(schema.registrationFormBatches)
+        .where(eq(schema.registrationFormBatches.formId, form.id));
+      eligibleBatchIds = links.map((link) => link.batchId);
+      formId = form.id;
+      applicationType = form.formType;
     }
-    if (!agreedExpectations || !agreedPrivacyCovenant) {
-      return NextResponse.json(
-        { error: 'Expectations and privacy covenant must be acknowledged' },
-        { status: 400 },
-      );
+
+    const isOnboarding = applicationType === 'existing_student_onboarding';
+
+    if (isOnboarding) {
+      if (!fullName || !email || !email.includes('@') || !phone || !preferredBatchId) {
+        return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      }
+      if (!eligibleBatchIds.includes(preferredBatchId)) {
+        return NextResponse.json(
+          { error: 'The selected batch is not available on this registration form' },
+          { status: 400 },
+        );
+      }
+    } else {
+      if (!fullName || !email || !email.includes('@') || !phone || !country || !timeZone ||
+          !arabicReadingLevel || !priorMutoonExperience || !weeklyCommitmentHours) {
+        return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      }
+      if (!agreedExpectations || !agreedPrivacyCovenant) {
+        return NextResponse.json(
+          { error: 'Expectations and privacy covenant must be acknowledged' },
+          { status: 400 },
+        );
+      }
+      if (
+        preferredBatchId &&
+        eligibleBatchIds.length > 0 &&
+        !eligibleBatchIds.includes(preferredBatchId)
+      ) {
+        return NextResponse.json(
+          { error: 'The selected batch is not available on this registration form' },
+          { status: 400 },
+        );
+      }
     }
 
     const today = new Date().toISOString().slice(0, 10);
@@ -47,14 +120,19 @@ export async function POST(request: Request): Promise<NextResponse> {
             referenceCode: makeReferenceCode(),
             fullName, email: String(email).toLowerCase().trim(), phone,
             age: age ?? null, gender: gender ?? null, nationality: nationality ?? null,
-            country, timeZone,
+            country: country ?? 'Not provided',
+            timeZone: timeZone ?? 'Asia/Karachi (PKT UTC+5)',
             preferredBatchId: preferredBatchId ?? null,
             recitalGroupPreference: recitalGroupPreference ?? null,
-            arabicReadingLevel, priorMutoonExperience,
-            motivation: motivation ?? null, weeklyCommitmentHours,
-            agreedExpectations: Boolean(agreedExpectations),
-            agreedPrivacyCovenant: Boolean(agreedPrivacyCovenant),
+            arabicReadingLevel: arabicReadingLevel ?? 'intermediate',
+            priorMutoonExperience: priorMutoonExperience ?? 'None listed',
+            motivation: motivation ?? null,
+            weeklyCommitmentHours: weeklyCommitmentHours ?? '5–7 hours / week',
+            agreedExpectations: Boolean(agreedExpectations ?? isOnboarding),
+            agreedPrivacyCovenant: Boolean(agreedPrivacyCovenant ?? isOnboarding),
             status: 'submitted', submittedAt: today,
+            ...(formId && { formId }),
+            ...(applicationType && { applicationType }),
           })
           .returning();
       } catch (dbErr: unknown) {

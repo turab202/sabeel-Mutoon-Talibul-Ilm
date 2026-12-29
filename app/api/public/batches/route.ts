@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { ok, err } from '@/lib/api-helpers';
 
@@ -27,10 +27,17 @@ export async function GET(request: Request) {
     const status = searchParams.get('status') ?? 'all';
 
     if (status === 'enrolling' || status === 'active') {
+      // 'enrolling' visibility also surfaces batches whose independent
+      // registration flag is open, so admins control the public window
+      // without changing the batch lifecycle status.
       const batches = await db
         .select(PUBLIC_BATCH_COLUMNS)
         .from(schema.batches)
-        .where(eq(schema.batches.status, status));
+        .where(
+          status === 'enrolling'
+            ? or(eq(schema.batches.status, 'enrolling'), eq(schema.batches.registrationOpen, true))
+            : eq(schema.batches.status, status),
+        );
       return ok(batches);
     }
 

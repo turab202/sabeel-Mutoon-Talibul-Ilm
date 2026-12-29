@@ -50,6 +50,27 @@
       "when": 1798475571945,
       "tag": "0006_gigantic_human_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798499510125,
+      "tag": "0007_futuristic_gressill",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798503379687,
+      "tag": "0008_curriculum_and_teacher_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798503679682,
+      "tag": "0009_batch_curriculum_assignments",
+      "breakpoints": true
     }
   ]
 }

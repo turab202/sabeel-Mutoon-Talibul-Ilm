@@ -53,7 +53,8 @@ export async function sendWelcomeEmail(
   to: string,
   fullName: string,
   tempPassword: string,
-  role: 'student' | 'teacher' | 'admin'
+  role: 'student' | 'teacher' | 'admin',
+  activationUrl?: string
 ): Promise<void> {
   const resend = getResend();
   const roleLabel = role === 'student' ? 'Student' : role === 'teacher' ? 'Teacher' : 'Administrator';
@@ -77,11 +78,30 @@ export async function sendWelcomeEmail(
           <p style="margin:0 0 8px;color:#202923;font-size:14px">
             <strong>Email:</strong> ${to}
           </p>
+          ${tempPassword ? `
           <p style="margin:0;color:#202923;font-size:14px">
             <strong>Temporary password:</strong>
             <code style="background:#E7E9E3;padding:2px 6px;border-radius:4px">${tempPassword}</code>
           </p>
+          `.trim() : ''}
         </div>
+        ${
+          activationUrl
+            ? `
+        <p style="margin:0 0 24px">
+          <a href="${activationUrl}"
+             style="display:inline-block;background:#173D35;color:#fff;padding:12px 24px;
+                    border-radius:8px;text-decoration:none;font-weight:600">
+            Activate Your Account
+          </a>
+        </p>
+        <p style="color:#525D56;margin:0 0 24px">
+          Use the button above to activate your account and choose your own password.
+          The link expires in 7 days.
+        </p>
+        `
+            : ''
+        }
         <p style="color:#B42318;font-size:13px;font-weight:600">
           Please change your password immediately after your first login.
         </p>

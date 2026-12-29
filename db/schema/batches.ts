@@ -47,6 +47,8 @@ export const batches = pgTable(
     recitalSlotOptions: jsonb('recital_slot_options'),
     bannerImageUrl: text('banner_image_url'),
     registrationOpen: boolean('registration_open').notNull().default(false),
+    registrationOpensAt: date('registration_opens_at'),
+    registrationClosesAt: date('registration_closes_at'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
   },
