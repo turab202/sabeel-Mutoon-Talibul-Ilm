@@ -799,4 +799,5 @@ export function WeeklyResultsManagementWorkspace({
       </Modal>
     </div>
   );
+  /* eslint-enable react-hooks/rules-of-hooks */
 }

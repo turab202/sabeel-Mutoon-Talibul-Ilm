@@ -340,7 +340,6 @@ export function ResultsManagementWorkspace({ scope }: { scope: 'teacher' | 'admi
 }
 // ── Mock-mode workspace ───────────────────────────────────────────────────────
 function MockResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const {
     activeTeacher,
     batches,

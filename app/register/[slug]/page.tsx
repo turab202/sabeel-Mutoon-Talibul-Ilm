@@ -26,9 +26,9 @@ interface FormBatch {
   code: string;
   name: string;
   status: string;
-  level?: string;
-  timeZone?: string;
-  startDate?: string;
+  level?: string | null;
+  timeZone?: string | null;
+  startDate?: string | null;
   registrationDeadline?: string | null;
   audienceRestriction?: string | null;
   supervisors?: string | null;
@@ -45,13 +45,13 @@ interface PublicForm {
   description: string | null;
   instructions: string | null;
   formType: 'existing_student_onboarding' | 'new_admission';
-  status: 'published' | 'closed' | 'draft';
+  status: string;
   opensAt: string | null;
   closesAt: string | null;
   batches: FormBatch[];
 }
 
-// ── Constants ─────────────────────────────────────────────────────────────────
+// ── Constants (matching /register/page.tsx defaults) ─────────────────────────
 
 const DEFAULT_LEVEL_1_TEXTS = [
   '1. Nawaaqidhul Islam (Nullifiers of Islam)',
@@ -60,7 +60,7 @@ const DEFAULT_LEVEL_1_TEXTS = [
   '4. 40 Ahadith of Imam An-Nawawi',
 ];
 
-const DEFAULT_RECITAL_GROUP_OPTIONS = [
+const DEFAULT_RECITAL_OPTIONS = [
   { value: 'group_1', label: 'Group 1', schedule: '8:30 PM Pakistan Time (PKT) every Saturday' },
   { value: 'group_2', label: 'Group 2', schedule: '8:00 AM Pakistan Time (PKT) every Saturday' },
   { value: 'group_3', label: 'Group 3', schedule: '2:00 PM Pakistan Time (PKT) every Sunday' },
@@ -75,7 +75,7 @@ const TIME_ZONES = [
   'Asia/Kuala_Lumpur (UTC+8)',
 ];
 
-// ── Closed window UI (copied from /register) ──────────────────────────────────
+// ── Closed window (exact copy from /register/page.tsx design) ─────────────────
 
 function ClosedWindow() {
   return (
@@ -112,7 +112,7 @@ function ClosedWindow() {
   );
 }
 
-// ── Onboarding form (existing_student_onboarding) ─────────────────────────────
+// ── Existing-student onboarding form ─────────────────────────────────────────
 
 function OnboardingForm({ form }: { form: PublicForm }) {
   const [fullName, setFullName] = useState('');
@@ -125,7 +125,8 @@ function OnboardingForm({ form }: { form: PublicForm }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const selectedBatch = form.batches.find((b) => b.id === preferredBatchId) ?? form.batches[0];
+  const selectedBatch =
+    form.batches.find((b) => b.id === preferredBatchId) ?? form.batches[0];
 
   const bannerSrc =
     form.batches.find((b) => b.bannerImageUrl)?.bannerImageUrl ??
@@ -159,7 +160,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           phone: phone.trim(),
           preferredBatchId,
           timeZone,
-          // Sensible defaults for required DB fields not shown on this simplified form
+          // Sensible defaults for required DB fields not shown on the simplified onboarding form
           age: '18',
           gender: 'female',
           country: 'Not provided',
@@ -175,11 +176,9 @@ function OnboardingForm({ form }: { form: PublicForm }) {
       });
       setSubmittedRefCode(data.referenceCode);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setSubmitError(err.message);
-      } else {
-        setSubmitError('Something went wrong. Please try again.');
-      }
+      setSubmitError(
+        err instanceof ApiClientError ? err.message : 'Something went wrong. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -196,11 +195,10 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             </h2>
             <p className="text-sm text-[#525D56]">
               Your onboarding information has been recorded. The administrator will review your
-              details and set up your SABEEL account.
+              details and set up your SABEEL portal account.
             </p>
           </div>
         </div>
-
         <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
             <p className="text-xs text-[#737B75]">Application Reference Code</p>
@@ -215,20 +213,16 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             </p>
           </div>
         </div>
-
         <p className="text-sm text-[#525D56] bg-[#FDF8F0] border border-[#ECD5B4] rounded-lg px-4 py-3">
-          The administrator will review your information and set up your SABEEL portal account.
-          You will receive your login details via WhatsApp.
+          The administrator will review and set up your account. You will receive your login
+          details via WhatsApp.
         </p>
-
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href={`/status?ref=${encodeURIComponent(submittedRefCode)}`}
-            className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
-          >
-            Track Application Status
-          </Link>
-        </div>
+        <Link
+          href={`/status?ref=${encodeURIComponent(submittedRefCode)}`}
+          className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
+        >
+          Track Application Status
+        </Link>
       </div>
     );
   }
@@ -275,9 +269,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
         className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 sm:p-8 space-y-5"
       >
         <div className="border-b border-[#E7E9E3] pb-4">
-          <h2 className="font-display text-xl font-semibold text-[#173D35]">
-            Your Information
-          </h2>
+          <h2 className="font-display text-xl font-semibold text-[#173D35]">Your Information</h2>
           <p className="text-xs text-[#737B75] mt-1">Fields marked with * are required.</p>
         </div>
 
@@ -298,12 +290,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             />
           </FieldWrapper>
 
-          <FieldWrapper
-            label="Email Address"
-            htmlFor="ob-email"
-            required
-            error={errors.email}
-          >
+          <FieldWrapper label="Email Address" htmlFor="ob-email" required error={errors.email}>
             <Input
               id="ob-email"
               type="email"
@@ -372,7 +359,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
   );
 }
 
-// ── Full new-admission form (sourced from /register logic) ────────────────────
+// ── Full new-admission form (batch options sourced from form.batches) ─────────
 
 function NewAdmissionForm({ form }: { form: PublicForm }) {
   const batches = form.batches;
@@ -387,7 +374,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
   const [nationality, setNationality] = useState('');
   const [timeZone, setTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
   const [recitalGroupPreference, setRecitalGroupPreference] = useState(
-    DEFAULT_RECITAL_GROUP_OPTIONS[0].value,
+    DEFAULT_RECITAL_OPTIONS[0].value,
   );
   const [arabicReadingLevel, setArabicReadingLevel] = useState('fluent_with_harakaat');
   const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState('5–7 hours / week');
@@ -407,8 +394,8 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
 
   const activeAudience = activeBatch?.audienceRestriction ?? 'sisters_only';
   const recitalOptions =
-    (activeBatch?.recitalSlotOptions as typeof DEFAULT_RECITAL_GROUP_OPTIONS | null) ??
-    DEFAULT_RECITAL_GROUP_OPTIONS;
+    (activeBatch?.recitalSlotOptions as typeof DEFAULT_RECITAL_OPTIONS | null) ??
+    DEFAULT_RECITAL_OPTIONS;
   const textsCovered = activeBatch?.curriculumTexts ?? DEFAULT_LEVEL_1_TEXTS;
 
   const isGenderMismatch =
@@ -473,11 +460,9 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
       });
       setSubmittedRefCode(data.referenceCode);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setSubmitError(err.message);
-      } else {
-        setSubmitError('Something went wrong. Please try again.');
-      }
+      setSubmitError(
+        err instanceof ApiClientError ? err.message : 'Something went wrong. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -498,7 +483,6 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
             </p>
           </div>
         </div>
-
         <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
           <div>
             <p className="text-xs text-[#737B75]">Application Reference Code</p>
@@ -520,15 +504,12 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
             <p className="font-medium text-[#202923] mt-0.5">{activeBatch?.name}</p>
           </div>
         </div>
-
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href={`/status?ref=${encodeURIComponent(submittedRefCode)}`}
-            className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
-          >
-            Track Application Status
-          </Link>
-        </div>
+        <Link
+          href={`/status?ref=${encodeURIComponent(submittedRefCode)}`}
+          className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
+        >
+          Track Application Status
+        </Link>
       </div>
     );
   }
@@ -540,9 +521,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
         <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
           <div
             className={
-              activeBatch.bannerImageUrl
-                ? 'grid grid-cols-1 lg:grid-cols-12'
-                : 'block'
+              activeBatch.bannerImageUrl ? 'grid grid-cols-1 lg:grid-cols-12' : 'block'
             }
           >
             {activeBatch.bannerImageUrl && (
@@ -584,7 +563,6 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                   <p className="text-sm text-[#525D56] leading-relaxed">{activeBatch.summary}</p>
                 )}
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
                   <p className="font-semibold text-[#173D35]">Program Supervision</p>
@@ -605,7 +583,6 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                   </p>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-2">
                   <p className="font-semibold text-[#202923] inline-flex items-center gap-1.5">
@@ -668,97 +645,37 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
           </div>
         )}
 
-        {/* Section 1 — Personal Details */}
+        {/* §1 Personal Details */}
         <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
           <h3 className="text-sm font-semibold text-[#173D35]">1. Personal Details</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <FieldWrapper label="Email Address" htmlFor="na-email" required error={errors.email}>
-              <Input
-                id="na-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-              />
+              <Input id="na-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
             </FieldWrapper>
-
             <FieldWrapper label="Full Name" htmlFor="na-name" required error={errors.fullName}>
-              <Input
-                id="na-name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your full name"
-              />
+              <Input id="na-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name" />
             </FieldWrapper>
-
             <FieldWrapper label="Age" htmlFor="na-age" required error={errors.age}>
-              <Input
-                id="na-age"
-                type="number"
-                min={10}
-                max={99}
-                value={age}
-                onChange={(e) => setAge(e.target.value)}
-                placeholder="e.g. 23"
-              />
+              <Input id="na-age" type="number" min={10} max={99} value={age} onChange={(e) => setAge(e.target.value)} placeholder="e.g. 23" />
             </FieldWrapper>
-
-            <FieldWrapper
-              label="Phone Number (including country code)"
-              htmlFor="na-phone"
-              required
-              error={errors.phone}
-            >
-              <Input
-                id="na-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+92 300 1234567"
-              />
+            <FieldWrapper label="Phone Number (including country code)" htmlFor="na-phone" required error={errors.phone}>
+              <Input id="na-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+92 300 1234567" />
             </FieldWrapper>
-
-            <FieldWrapper
-              label="Country of Residence"
-              htmlFor="na-country"
-              required
-              error={errors.country}
-            >
-              <Input
-                id="na-country"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="e.g. Pakistan, United Kingdom"
-              />
+            <FieldWrapper label="Country of Residence" htmlFor="na-country" required error={errors.country}>
+              <Input id="na-country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Pakistan, United Kingdom" />
             </FieldWrapper>
-
             <FieldWrapper label="Nationality" htmlFor="na-nationality" required error={errors.nationality}>
-              <Input
-                id="na-nationality"
-                value={nationality}
-                onChange={(e) => setNationality(e.target.value)}
-                placeholder="e.g. Pakistani, British"
-              />
+              <Input id="na-nationality" value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder="e.g. Pakistani, British" />
             </FieldWrapper>
-
             <FieldWrapper
               label="Local Time Zone"
               htmlFor="na-tz"
               hint={activeBatch?.timeZone ? `Batch anchor time zone: ${activeBatch.timeZone}` : undefined}
             >
-              <Select
-                id="na-tz"
-                value={timeZone}
-                onChange={(e) => setTimeZone(e.target.value)}
-              >
-                {TIME_ZONES.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
-                  </option>
-                ))}
+              <Select id="na-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
               </Select>
             </FieldWrapper>
-
             <FieldWrapper label="Open Cohort(s) Accepting Registrations" htmlFor="na-batch">
               <Select
                 id="na-batch"
@@ -770,25 +687,22 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                   if (nextB?.audienceRestriction === 'brothers_only') setGender('male');
                   else if (nextB?.audienceRestriction === 'sisters_only') setGender('female');
                   const nextSlots =
-                    (nextB?.recitalSlotOptions as typeof DEFAULT_RECITAL_GROUP_OPTIONS | null) ??
-                    DEFAULT_RECITAL_GROUP_OPTIONS;
+                    (nextB?.recitalSlotOptions as typeof DEFAULT_RECITAL_OPTIONS | null) ??
+                    DEFAULT_RECITAL_OPTIONS;
                   setRecitalGroupPreference(nextSlots[0]?.value ?? 'group_1');
                 }}
               >
                 {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
+                  <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
                 ))}
               </Select>
             </FieldWrapper>
           </div>
         </section>
 
-        {/* Section 2 — Cohort & Recital Preference */}
+        {/* §2 Cohort & Recital */}
         <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
           <h3 className="text-sm font-semibold text-[#173D35]">2. Cohort &amp; Recital Preference</h3>
-
           <div className="space-y-2">
             <p className="text-sm font-medium text-[#202923]">
               Gender <span className="text-[#B42318]">*</span>
@@ -803,14 +717,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                       : 'border-[#D4D8CE] bg-[#FFFFFF] text-[#202923]'
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name="na-gender"
-                    value={g}
-                    checked={gender === g}
-                    onChange={() => setGender(g)}
-                    className="accent-[#173D35]"
-                  />
+                  <input type="radio" name="na-gender" value={g} checked={gender === g} onChange={() => setGender(g)} className="accent-[#173D35]" />
                   <span className="capitalize">{g}</span>
                 </label>
               ))}
@@ -822,7 +729,6 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
               </p>
             )}
           </div>
-
           <div className="space-y-2">
             <p className="text-sm font-medium text-[#202923]">
               Choose Your Group for the Weekly Live Recitals{' '}
@@ -839,14 +745,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="na-recital"
-                      value={grp.value}
-                      checked={recitalGroupPreference === grp.value}
-                      onChange={() => setRecitalGroupPreference(grp.value)}
-                      className="accent-[#173D35]"
-                    />
+                    <input type="radio" name="na-recital" value={grp.value} checked={recitalGroupPreference === grp.value} onChange={() => setRecitalGroupPreference(grp.value)} className="accent-[#173D35]" />
                     <span className="text-sm font-medium text-[#173D35]">{grp.label}</span>
                   </div>
                   <p className="text-xs text-[#737B75] pl-5">{grp.schedule}</p>
@@ -856,74 +755,37 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
           </div>
         </section>
 
-        {/* Section 3 — Background */}
+        {/* §3 Background */}
         <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
           <h3 className="text-sm font-semibold text-[#173D35]">3. Arabic Reading &amp; Background</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <FieldWrapper label="Arabic Reading Fluency" htmlFor="na-arabic" required>
-              <Select
-                id="na-arabic"
-                value={arabicReadingLevel}
-                onChange={(e) => setArabicReadingLevel(e.target.value)}
-              >
+              <Select id="na-arabic" value={arabicReadingLevel} onChange={(e) => setArabicReadingLevel(e.target.value)}>
                 <option value="fluent_with_harakaat">Fluent with Harakaat</option>
                 <option value="intermediate">Intermediate</option>
                 <option value="beginner">Beginner</option>
               </Select>
             </FieldWrapper>
-
             <FieldWrapper label="Weekly Study Availability" htmlFor="na-hours" required>
-              <Select
-                id="na-hours"
-                value={weeklyCommitmentHours}
-                onChange={(e) => setWeeklyCommitmentHours(e.target.value)}
-              >
+              <Select id="na-hours" value={weeklyCommitmentHours} onChange={(e) => setWeeklyCommitmentHours(e.target.value)}>
                 <option value="4–5 hours / week">4–5 hours / week</option>
                 <option value="5–7 hours / week">5–7 hours / week</option>
                 <option value="7+ hours / week">7+ hours / week</option>
               </Select>
             </FieldWrapper>
           </div>
-
-          <FieldWrapper
-            label="Why do you want to memorize?"
-            htmlFor="na-motivation"
-            required
-            error={errors.motivation}
-          >
-            <Textarea
-              id="na-motivation"
-              rows={3}
-              value={motivation}
-              onChange={(e) => setMotivation(e.target.value)}
-              placeholder="Share briefly what has motivated you to join this program..."
-            />
+          <FieldWrapper label="Why do you want to memorize?" htmlFor="na-motivation" required error={errors.motivation}>
+            <Textarea id="na-motivation" rows={3} value={motivation} onChange={(e) => setMotivation(e.target.value)} placeholder="Share briefly what has motivated you to join this program..." />
           </FieldWrapper>
-
-          <FieldWrapper
-            label="Prior Mutoon or Islamic Study Background (Optional)"
-            htmlFor="na-prior"
-          >
-            <Input
-              id="na-prior"
-              value={priorMutoonExperience}
-              onChange={(e) => setPriorMutoonExperience(e.target.value)}
-              placeholder="e.g. studied Al-Usool Ath-Thalaathah independently"
-            />
+          <FieldWrapper label="Prior Mutoon or Islamic Study Background (Optional)" htmlFor="na-prior">
+            <Input id="na-prior" value={priorMutoonExperience} onChange={(e) => setPriorMutoonExperience(e.target.value)} placeholder="e.g. studied Al-Usool Ath-Thalaathah independently" />
           </FieldWrapper>
         </section>
 
-        {/* Section 4 — Commitments */}
+        {/* §4 Commitments */}
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-[#173D35]">4. Program Commitments</h3>
-
-          <div
-            className={`border rounded-lg p-4 space-y-3 ${
-              errors.agreedExpectations
-                ? 'border-[#F0C7C3] bg-[#FDF3F2]'
-                : 'border-[#E7E9E3] bg-[#FAF8F2]'
-            }`}
-          >
+          <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedExpectations ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
             <div className="flex items-start gap-3">
               <ShieldCheck className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-xs font-semibold text-[#173D35]">Program Expectations</p>
@@ -937,12 +799,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
               <li>Notify the teacher in advance of any planned absence</li>
             </ul>
             <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={agreedExpectations}
-                onChange={(e) => setAgreedExpectations(e.target.checked)}
-                className="mt-0.5 accent-[#173D35]"
-              />
+              <input type="checkbox" checked={agreedExpectations} onChange={(e) => setAgreedExpectations(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
               <span className="text-xs text-[#202923]">
                 I have read and agree to these program expectations.{' '}
                 <span className="text-[#B42318]">*</span>
@@ -952,14 +809,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
               <p className="text-xs text-[#B42318]">{errors.agreedExpectations}</p>
             )}
           </div>
-
-          <div
-            className={`border rounded-lg p-4 space-y-3 ${
-              errors.agreedPrivacyCovenant
-                ? 'border-[#F0C7C3] bg-[#FDF3F2]'
-                : 'border-[#E7E9E3] bg-[#FAF8F2]'
-            }`}
-          >
+          <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedPrivacyCovenant ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
             <div className="flex items-start gap-3">
               <Bell className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-xs font-semibold text-[#173D35]">
@@ -972,12 +822,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
               without explicit written permission.
             </p>
             <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={agreedPrivacyCovenant}
-                onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)}
-                className="mt-0.5 accent-[#173D35]"
-              />
+              <input type="checkbox" checked={agreedPrivacyCovenant} onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
               <span className="text-xs text-[#202923]">
                 I agree to these recording privacy and amanah precautions.{' '}
                 <span className="text-[#B42318]">*</span>
@@ -990,11 +835,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
         </section>
 
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={isSubmitting || isGenderMismatch}
-          >
+          <Button type="submit" size="lg" disabled={isSubmitting || isGenderMismatch}>
             {isSubmitting ? 'Submitting…' : 'Submit Application'}
           </Button>
         </div>
@@ -1003,7 +844,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
   );
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────────
+// ── Root page component ───────────────────────────────────────────────────────
 
 export default function FormSlugPage() {
   const params = useParams<{ slug: string }>();
@@ -1014,6 +855,7 @@ export default function FormSlugPage() {
 
   useEffect(() => {
     if (!slug) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFetchStatus('closed');
       return;
     }
@@ -1023,17 +865,15 @@ export default function FormSlugPage() {
           setFetchStatus('closed');
           return;
         }
-        const data = await res.json();
+        const data = (await res.json()) as Record<string, unknown>;
         if (data?.error) {
           setFetchStatus('closed');
           return;
         }
-        setForm(data as PublicForm);
+        setForm(data as unknown as PublicForm);
         setFetchStatus('ready');
       })
-      .catch(() => {
-        setFetchStatus('closed');
-      });
+      .catch(() => setFetchStatus('closed'));
   }, [slug]);
 
   return (
@@ -1045,17 +885,13 @@ export default function FormSlugPage() {
             <div className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
           </div>
         )}
-
         {fetchStatus === 'closed' && <ClosedWindow />}
-
         {fetchStatus === 'ready' && form && (
-          <>
-            {form.formType === 'existing_student_onboarding' ? (
-              <OnboardingForm form={form} />
-            ) : (
-              <NewAdmissionForm form={form} />
-            )}
-          </>
+          form.formType === 'existing_student_onboarding' ? (
+            <OnboardingForm form={form} />
+          ) : (
+            <NewAdmissionForm form={form} />
+          )
         )}
       </main>
       <PublicFooter />

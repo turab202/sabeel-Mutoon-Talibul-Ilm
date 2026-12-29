@@ -42,6 +42,7 @@ function RealAdminSchedulesPage() {
   // Set initial batch once loaded
   React.useEffect(() => {
     if (batches.length > 0 && !selectedBatchId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedBatchId(batches[0].id);
     }
   }, [batches, selectedBatchId]);

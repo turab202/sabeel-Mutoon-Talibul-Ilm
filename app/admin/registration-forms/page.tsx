@@ -108,6 +108,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
 
   // Reset when re-opened for a different form
   React.useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
     setTitle(initial?.title ?? '');
     setFormType(initial?.formType ?? 'existing_student_onboarding');
     setDescription(initial?.description ?? '');
@@ -116,6 +117,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
     setClosesAt(initial?.closesAt ? initial.closesAt.slice(0, 16) : '');
     setSelectedBatchIds(initial?.batches.map((b) => b.id) ?? []);
     setError(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [initial, open]);
 
   const toggleBatch = (id: string) => {

@@ -24,6 +24,8 @@ import { useAdminStudents } from '@/hooks/admin/useAdminStudents';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ApiRecitalGroupRow, ApiRecitalSessionRow } from '@/types/api';
+import { useSabeel } from '@/features/authentication/SabeelProvider';
+import type { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -231,7 +233,7 @@ function RealAdminRecitalsPage() {
       {/* Group cards */}
       {groups.length === 0 ? (
         <Card>
-          <p className="py-6 text-center text-sm text-[#737B75]">No recital groups yet. Click "Create Group" to add one.</p>
+          <p className="py-6 text-center text-sm text-[#737B75]">No recital groups yet. Click &ldquo;Create Group&rdquo; to add one.</p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -472,9 +474,6 @@ function RealAdminRecitalsPage() {
 }
 
 // ── Mock page (preserved verbatim) ──────────────────────────────────────────
-
-import { useSabeel } from '@/features/authentication/SabeelProvider';
-import { RecitalParticipationStatus, RecitalSession } from '@/types/domain';
 
 function MockAdminRecitalsPage() {
   const {
