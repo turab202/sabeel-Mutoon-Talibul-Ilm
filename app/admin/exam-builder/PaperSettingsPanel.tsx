@@ -8,6 +8,7 @@ import { ExamPaper } from '@/types/exam';
 
 interface Props {
   paper: ExamPaper | null;
+  savedPaperId: string | null;
   examinations: any[];
   selectedExamId: string | null;
   computedTotalMarks: number;
@@ -20,6 +21,7 @@ interface Props {
 
 export function PaperSettingsPanel({
   paper,
+  savedPaperId,
   examinations,
   selectedExamId,
   computedTotalMarks,
@@ -148,7 +150,7 @@ export function PaperSettingsPanel({
         </Button>
         <Button
           onClick={() => setConfirmOpen(true)}
-          disabled={!paper || paper.status !== 'draft'}
+          disabled={!savedPaperId || paper?.status !== 'draft'}
         >
           Publish
         </Button>

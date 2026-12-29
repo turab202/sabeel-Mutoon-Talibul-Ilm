@@ -23,13 +23,13 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { batchId, name, dayOfWeek, timeUtc, displaySchedule, timeZone, zoomMeetingLink, teacherId } = body ?? {};
 
-    if (!batchId || !name || !dayOfWeek || !timeUtc || !displaySchedule || !timeZone || !zoomMeetingLink) {
+    if (!name || !dayOfWeek || !timeUtc || !displaySchedule || !timeZone || !zoomMeetingLink) {
       throw new ApiError(400, 'Missing required fields');
     }
 
     const [row] = await db
       .insert(schema.recitalGroups)
-      .values({ batchId, name, dayOfWeek, timeUtc, displaySchedule, timeZone, zoomMeetingLink, teacherId: teacherId ?? null })
+      .values({ batchId: batchId ?? null, name, dayOfWeek, timeUtc, displaySchedule, timeZone, zoomMeetingLink, teacherId: teacherId ?? null })
       .returning();
 
     return ok(row, 201);

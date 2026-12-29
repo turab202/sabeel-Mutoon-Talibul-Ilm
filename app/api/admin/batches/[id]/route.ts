@@ -36,7 +36,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { programId, code, name, arabicName, level, startDate, timeZone, status,
       leadTeacherId, currentMutoonId, weeklyThathbeetOverride, weeklyThathbeetNote,
       studyDays, summary, audienceRestriction, registrationDeadline,
-      supervisors, curriculumTexts, recitalSlotOptions, bannerImageUrl } = body ?? {};
+      supervisors, curriculumTexts, recitalSlotOptions, bannerImageUrl, registrationOpen } = body ?? {};
 
     // If the caller is explicitly clearing the banner (bannerImageUrl === null),
     // delete the existing storage object before zeroing the DB column so we
@@ -78,6 +78,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         ...(curriculumTexts !== undefined && { curriculumTexts }),
         ...(recitalSlotOptions !== undefined && { recitalSlotOptions }),
         ...(bannerImageUrl !== undefined && { bannerImageUrl }),
+        ...(registrationOpen !== undefined && { registrationOpen }),
         updatedAt: new Date(),
       })
       .where(eq(schema.batches.id, id))

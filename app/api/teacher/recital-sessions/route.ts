@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       .from(schema.recitalGroups)
       .where(eq(schema.recitalGroups.id, groupId))
       .limit(1);
-    if (!group || !ids.includes(group.batchId)) throw new ApiError(403, 'Group not in your batches');
+    if (!group || !group.batchId || !ids.includes(group.batchId)) throw new ApiError(403, 'Group not in your batches');
 
     const [row] = await db
       .insert(schema.recitalSessions)

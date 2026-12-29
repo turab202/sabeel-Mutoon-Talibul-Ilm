@@ -6,8 +6,7 @@ import { studentProfiles, teacherProfiles } from './profiles';
 export const recitalGroups = pgTable('recital_groups', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   batchId: uuid('batch_id')
-    .notNull()
-    .references((): AnyPgColumn => batches.id),
+    .references((): AnyPgColumn => batches.id),   // nullable — groups are platform-wide, not per-batch
   name: text('name').notNull(),
   teacherId: uuid('teacher_id').references((): AnyPgColumn => teacherProfiles.id),
   dayOfWeek: text('day_of_week').notNull(),

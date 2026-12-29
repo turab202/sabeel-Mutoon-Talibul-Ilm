@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -26,13 +26,15 @@ import { useStudentBatch } from '@/hooks/student/useStudentBatch';
 import { useStudentCourses } from '@/hooks/student/useStudentCourses';
 import { useStudentLessons } from '@/hooks/student/useStudentLessons';
 import { useStudentWeeklyPortions } from '@/hooks/student/useStudentWeeklyPortions';
+import { packMediaUrls, materialPublicUrl } from '@/lib/material-urls';
 import type { ApiLessonMaterialRow, ApiWeeklyPortionRow } from '@/types/api';
 import type { WeeklyPortionPack } from '@/types/domain';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
-/** Storage keys are not playable URLs — pass the display fields only. */
+/** Map a real API row to the domain shape, resolving storage keys to public URLs. */
 function toPortionPackView(row: ApiWeeklyPortionRow): WeeklyPortionPack {
+  const media = packMediaUrls(row);
   return {
     id: row.id,
     batchId: row.batchId,
@@ -46,11 +48,14 @@ function toPortionPackView(row: ApiWeeklyPortionRow): WeeklyPortionPack {
     arabicTextSlide: row.arabicTextSlide,
     englishBookHeading: row.englishBookHeading ?? undefined,
     audioTitle: row.audioTitle,
+    audioUrl: media.audioUrl,
     audioDurationSeconds: row.audioDurationSeconds,
     explanationAudioTitle: row.explanationAudioTitle ?? undefined,
+    explanationAudioUrl: media.explanationAudioUrl,
     explanationAudioDurationSeconds: row.explanationAudioDurationSeconds ?? undefined,
     explanationNotes: row.explanationNotes,
-    bookPageReference: row.bookPageReference ?? undefined,
+    photoUrl: media.photoUrl,
+    bookPageReference: media.pdfUrl ?? row.bookPageReference ?? undefined,
   };
 }
 
@@ -303,6 +308,7 @@ function RealMutoonLessonReader() {
                               title={mat.title}
                               subtitle={mat.description ?? undefined}
                               durationSeconds={mat.durationSeconds ?? 120}
+                              srcUrl={materialPublicUrl(mat.storageKey)}
                             />
                           </div>
                         );
@@ -344,14 +350,26 @@ function RealMutoonLessonReader() {
                               </p>
                             </div>
                           </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setPreviewMaterial(mat)}
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>Inspect {mat.type === 'book_photo' ? 'Photo' : 'PDF'}</span>
-                          </Button>
+                          {materialPublicUrl(mat.storageKey) ? (
+                            <a
+                              href={materialPublicUrl(mat.storageKey)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#173D35] hover:bg-[#F7F5ED] shrink-0"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>Open {mat.type === 'book_photo' ? 'Photo' : 'PDF'}</span>
+                            </a>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPreviewMaterial(mat)}
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>Inspect {mat.type === 'book_photo' ? 'Photo' : 'PDF'}</span>
+                            </Button>
+                          )}
                         </div>
                       );
                     })}

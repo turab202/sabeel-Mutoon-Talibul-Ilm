@@ -8,12 +8,77 @@ async function putQuestion(id: string, body: object) {
   return apiFetch(`/api/admin/exam-questions/${id}`, { method: 'PUT', body });
 }
 
+/** Local draft shape — mirrors ExamPaper but all fields optional before first save. */
+interface PaperDraft {
+  id?: string;
+  examinationId?: string | null;
+  title: string;
+  description: string;
+  instructions: string;
+  totalMarks: string;
+  passingPercentage: number;
+  durationMinutes: number;
+  allowedAttempts: number;
+  randomizeQuestions: boolean;
+  randomizeOptions: boolean;
+  showAnswersAfterRelease: boolean;
+  status: 'draft' | 'published' | 'archived';
+  publishedAt: Date | null;
+  createdBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function defaultDraft(examinationId: string | null): PaperDraft {
+  const now = new Date();
+  return {
+    examinationId,
+    title: '',
+    description: '',
+    instructions: '',
+    totalMarks: '0',
+    passingPercentage: 70,
+    durationMinutes: 60,
+    allowedAttempts: 1,
+    randomizeQuestions: false,
+    randomizeOptions: false,
+    showAnswersAfterRelease: true,
+    status: 'draft',
+    publishedAt: null,
+    createdBy: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function toDraft(paper: ExamPaper): PaperDraft {
+  return {
+    id: paper.id,
+    examinationId: paper.examinationId,
+    title: paper.title,
+    description: paper.description ?? '',
+    instructions: paper.instructions ?? '',
+    totalMarks: paper.totalMarks,
+    passingPercentage: paper.passingPercentage,
+    durationMinutes: paper.durationMinutes,
+    allowedAttempts: paper.allowedAttempts,
+    randomizeQuestions: paper.randomizeQuestions,
+    randomizeOptions: paper.randomizeOptions,
+    showAnswersAfterRelease: paper.showAnswersAfterRelease,
+    status: paper.status,
+    publishedAt: paper.publishedAt,
+    createdBy: paper.createdBy,
+    createdAt: paper.createdAt,
+    updatedAt: paper.updatedAt,
+  };
+}
+
 export function useExamBuilder(urlExamId: string | null) {
   const [selectedExamId, setSelectedExamId] = useState<string | null>(urlExamId);
-  const [paper, setPaper] = useState<ExamPaper | null>(null);
+  const [draft, setDraft] = useState<PaperDraft | null>(null);
   const [questions, setQuestions] = useState<AdminExamQuestionWithOptions[]>([]);
   const [examinations, setExaminations] = useState<any[]>([]);
-  const [papers, setPapers] = useState<ExamPaper[]>([]);
+  const [savedPapers, setSavedPapers] = useState<ExamPaper[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +90,7 @@ export function useExamBuilder(urlExamId: string | null) {
       apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
     ]).then(([exams, paps]) => {
       setExaminations(Array.isArray(exams) ? exams : []);
-      setPapers(Array.isArray(paps) ? paps : []);
+      setSavedPapers(Array.isArray(paps) ? paps : []);
       setLoading(false);
     }).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : 'Failed to load examinations.');
@@ -33,60 +98,84 @@ export function useExamBuilder(urlExamId: string | null) {
     });
   }, []);
 
-  // When selectedExamId changes, find the linked paper and load its questions
+  // When selectedExamId changes, load the linked paper (or create a local draft)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!selectedExamId) { setPaper(null); setQuestions([]); return; }
-    const found = papers.find((p) => p.examinationId === selectedExamId) ?? null;
-    setPaper(found);
+    if (!selectedExamId) {
+      setDraft(null);
+      setQuestions([]);
+      return;
+    }
+    const found = savedPapers.find((p) => p.examinationId === selectedExamId) ?? null;
     if (found) {
+      setDraft(toDraft(found));
       apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${found.id}/questions`)
         .then((d) => setQuestions(Array.isArray(d) ? d : []))
         .catch(() => setQuestions([]));
     } else {
+      // No saved paper yet — create a local draft so inputs are editable immediately
+      setDraft(defaultDraft(selectedExamId));
       setQuestions([]);
     }
-  }, [selectedExamId, papers]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedExamId, savedPapers]);
 
   const computedTotalMarks = useMemo(
     () => questions.reduce((s, q) => s + Number(q.marks), 0),
     [questions],
   );
 
+  // paper is the saved ExamPaper (has an id) or null if only a local draft exists
+  const paper: ExamPaper | null = draft?.id
+    ? (savedPapers.find((p) => p.id === draft.id) ?? null)
+    : null;
+
   const handleChange = (field: string, value: unknown) =>
-    setPaper((p) => (p ? { ...p, [field]: value } : null));
+    setDraft((d) => (d ? { ...d, [field]: value } : d));
 
   const handleSaveDraft = async () => {
+    if (!selectedExamId || !draft) return;
     setSaving(true);
     setError(null);
     try {
-      if (!paper && !selectedExamId) return;
-      if (!paper) {
-        const d = await apiFetch<ExamPaper>('/api/admin/exam-papers', {
+      if (!draft.id) {
+        // Create new paper
+        const created = await apiFetch<ExamPaper>('/api/admin/exam-papers', {
           method: 'POST',
           body: {
             examinationId: selectedExamId,
-            title: 'Untitled Paper',
-            description: null,
-            instructions: null,
+            title: draft.title.trim() || 'Untitled Paper',
+            description: draft.description.trim() || null,
+            instructions: draft.instructions.trim() || null,
             totalMarks: computedTotalMarks,
-            passingPercentage: 70,
-            durationMinutes: 60,
-            allowedAttempts: 1,
-            randomizeQuestions: false,
-            randomizeOptions: false,
-            showAnswersAfterRelease: true,
+            passingPercentage: draft.passingPercentage,
+            durationMinutes: draft.durationMinutes,
+            allowedAttempts: draft.allowedAttempts,
+            randomizeQuestions: draft.randomizeQuestions,
+            randomizeOptions: draft.randomizeOptions,
+            showAnswersAfterRelease: draft.showAnswersAfterRelease,
           },
         });
-        setPaper(d);
-        setPapers((prev) => [...prev, d]);
+        setSavedPapers((prev) => [...prev, created]);
+        setDraft(toDraft(created));
       } else {
-        const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}`, {
+        // Update existing paper
+        const updated = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${draft.id}`, {
           method: 'PUT',
-          body: { ...paper, totalMarks: computedTotalMarks },
+          body: {
+            title: draft.title.trim() || 'Untitled Paper',
+            description: draft.description.trim() || null,
+            instructions: draft.instructions.trim() || null,
+            totalMarks: computedTotalMarks,
+            passingPercentage: draft.passingPercentage,
+            durationMinutes: draft.durationMinutes,
+            allowedAttempts: draft.allowedAttempts,
+            randomizeQuestions: draft.randomizeQuestions,
+            randomizeOptions: draft.randomizeOptions,
+            showAnswersAfterRelease: draft.showAnswersAfterRelease,
+          },
         });
-        setPaper(d);
-        setPapers((prev) => prev.map((p) => (p.id === d.id ? d : p)));
+        setSavedPapers((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        setDraft(toDraft(updated));
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save exam paper.');
@@ -96,7 +185,10 @@ export function useExamBuilder(urlExamId: string | null) {
   };
 
   const handlePublish = async () => {
-    if (!paper) return;
+    if (!draft?.id) {
+      setError('Save the paper as a draft first before publishing.');
+      return;
+    }
     if (questions.length === 0) {
       setError('Add at least one question before publishing.');
       return;
@@ -104,11 +196,11 @@ export function useExamBuilder(urlExamId: string | null) {
     setSaving(true);
     setError(null);
     try {
-      const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}/publish`, {
+      const published = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${draft.id}/publish`, {
         method: 'POST',
       });
-      setPaper(d);
-      setPapers((prev) => prev.map((p) => (p.id === d.id ? d : p)));
+      setSavedPapers((prev) => prev.map((p) => (p.id === published.id ? published : p)));
+      setDraft(toDraft(published));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to publish exam paper.');
     } finally {
@@ -158,7 +250,10 @@ export function useExamBuilder(urlExamId: string | null) {
     examinations,
     selectedExamId,
     setSelectedExamId,
-    paper,
+    // Expose draft as the paper-like object for the UI (has all editable fields)
+    paper: draft as ExamPaper | null,
+    // savedPaper has the DB id — used to gate "Add Question" and "Publish"
+    savedPaperId: draft?.id ?? null,
     questions,
     computedTotalMarks,
     loading,

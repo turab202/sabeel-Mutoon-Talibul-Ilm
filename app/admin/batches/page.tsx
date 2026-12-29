@@ -74,7 +74,7 @@ function RealAdminBatchesPage() {
   const [bfName, setBfName] = useState('');
   const [bfArabicName, setBfArabicName] = useState('');
   const [bfLevel, setBfLevel] = useState<'Foundational' | 'Intermediate' | 'Advanced'>('Foundational');
-  const [bfStatus, setBfStatus] = useState<'enrolling' | 'active' | 'completed'>('enrolling');
+  const [bfStatus, setBfStatus] = useState<'enrolling' | 'active' | 'completed' | 'archived'>('enrolling');
   const [bfStartDate, setBfStartDate] = useState('');
   const [bfTimeZone, setBfTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
   const [bfLeadTeacherId, setBfLeadTeacherId] = useState('');
@@ -85,6 +85,8 @@ function RealAdminBatchesPage() {
   const [bfAudience, setBfAudience] = useState<'open' | 'sisters_only' | 'brothers_only'>('open');
   const [bfDeadline, setBfDeadline] = useState('');
   const [bfSupervisors, setBfSupervisors] = useState('');
+  const [bfRegistrationOpen, setBfRegistrationOpen] = useState(false);
+  const [bfCurriculumTexts, setBfCurriculumTexts] = useState<string[]>([]);
 
   if (batchesQ.isLoading || teachersQ.isLoading || mutoonQ.isLoading) {
     return <QuerySkeleton text="Loading batches…" />;
@@ -313,6 +315,8 @@ function RealAdminBatchesPage() {
     setBfStudyDays('Sunday, Monday, Tuesday, Wednesday, Thursday');
     setBfSummary(''); setBfAudience('open');
     setBfDeadline(''); setBfSupervisors('');
+    setBfRegistrationOpen(false);
+    setBfCurriculumTexts([]);
     setBatchFormError(null);
     setBatchFormOpen(true);
   };
@@ -321,7 +325,7 @@ function RealAdminBatchesPage() {
     setEditingBatch(b);
     setBfCode(b.code ?? ''); setBfName(b.name ?? ''); setBfArabicName(b.arabicName ?? '');
     setBfLevel((b.level as 'Foundational' | 'Intermediate' | 'Advanced') ?? 'Foundational');
-    setBfStatus((b.status as 'enrolling' | 'active' | 'completed') ?? 'active');
+    setBfStatus((b.status as 'enrolling' | 'active' | 'completed' | 'archived') ?? 'active');
     setBfStartDate(b.startDate ?? ''); setBfTimeZone(b.timeZone ?? '');
     setBfLeadTeacherId(b.leadTeacherId ?? '');
     setBfCurrentMutoonId(b.currentMutoonId ?? '');
@@ -329,6 +333,8 @@ function RealAdminBatchesPage() {
     setBfStudyDays(Array.isArray(b.studyDays) ? b.studyDays.join(', ') : '');
     setBfSummary(b.summary ?? ''); setBfAudience((b.audienceRestriction as 'open' | 'sisters_only' | 'brothers_only') ?? 'open');
     setBfDeadline(b.registrationDeadline ?? ''); setBfSupervisors(b.supervisors ?? '');
+    setBfRegistrationOpen((b as ApiBatch & { registrationOpen?: boolean }).registrationOpen ?? false);
+    setBfCurriculumTexts(Array.isArray(b.curriculumTexts) ? [...b.curriculumTexts] : []);
     setBatchFormError(null);
     setBatchFormOpen(true);
   };
@@ -357,6 +363,8 @@ function RealAdminBatchesPage() {
         audienceRestriction: bfAudience || null,
         registrationDeadline: bfDeadline.trim() || null,
         supervisors: bfSupervisors.trim() || null,
+        registrationOpen: bfRegistrationOpen,
+        curriculumTexts: bfCurriculumTexts.map((t) => t.trim()).filter(Boolean),
       };
       if (editingBatch) {
         await apiFetch(`/api/admin/batches/${editingBatch.id}`, { method: 'PUT', body: payload });
@@ -788,6 +796,7 @@ function RealAdminBatchesPage() {
                 <option value="enrolling">Enrolling</option>
                 <option value="active">Active</option>
                 <option value="completed">Completed</option>
+                <option value="archived">Archived</option>
               </Select>
             </FieldWrapper>
             <FieldWrapper label="Audience" htmlFor="bf-audience">
@@ -851,6 +860,58 @@ function RealAdminBatchesPage() {
           <FieldWrapper label="Batch Summary" htmlFor="bf-summary" required>
             <Textarea id="bf-summary" rows={2} value={bfSummary} onChange={(e) => setBfSummary(e.target.value)} placeholder="Brief description of this cohort's current stage and learning focus." />
           </FieldWrapper>
+
+          {/* Registration Open toggle */}
+          <div className="flex items-center gap-3 p-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg">
+            <input
+              id="bf-reg-open"
+              type="checkbox"
+              checked={bfRegistrationOpen}
+              onChange={(e) => setBfRegistrationOpen(e.target.checked)}
+              className="w-4 h-4 rounded border-[#D4D8CE] accent-[#173D35] cursor-pointer"
+            />
+            <label htmlFor="bf-reg-open" className="text-sm font-medium text-[#202923] cursor-pointer select-none">
+              Registration Open — allow new students to apply via the public registration page
+            </label>
+          </div>
+
+          {/* Curriculum Texts editor */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-[#202923]">Curriculum Texts</p>
+              <button
+                type="button"
+                onClick={() => setBfCurriculumTexts((prev) => [...prev, ''])}
+                className="text-xs font-medium text-[#173D35] hover:underline"
+              >
+                + Add Text
+              </button>
+            </div>
+            {bfCurriculumTexts.length === 0 && (
+              <p className="text-xs text-[#737B75] italic">No curriculum texts added yet.</p>
+            )}
+            {bfCurriculumTexts.map((text, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Input
+                  value={text}
+                  onChange={(e) => {
+                    const updated = [...bfCurriculumTexts];
+                    updated[idx] = e.target.value;
+                    setBfCurriculumTexts(updated);
+                  }}
+                  placeholder={`e.g. ${idx + 1}. Nawaaqid Al-Islam (Nullifiers of Islam)`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setBfCurriculumTexts((prev) => prev.filter((_, i) => i !== idx))}
+                  className="shrink-0 text-[#B00020] hover:text-[#8A0010] text-sm font-bold px-1"
+                  aria-label="Remove text"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button type="button" variant="outline" size="sm" onClick={() => setBatchFormOpen(false)} disabled={batchSaving}>Cancel</Button>

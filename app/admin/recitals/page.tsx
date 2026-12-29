@@ -129,8 +129,8 @@ function RealAdminRecitalsPage() {
   const handleGroupSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const { name, batchId, dayOfWeek, timeUtc, displaySchedule, timeZone, zoomMeetingLink } = groupForm;
-    if (!name.trim() || !batchId || !dayOfWeek || !timeUtc.trim() || !displaySchedule.trim() || !timeZone || !zoomMeetingLink.trim()) {
-      setGroupFormError('Name, batch, day, time (UTC), display schedule, timezone, and Zoom link are all required.');
+    if (!name.trim() || !dayOfWeek || !timeUtc.trim() || !displaySchedule.trim() || !timeZone || !zoomMeetingLink.trim()) {
+      setGroupFormError('Name, day, time (UTC), display schedule, timezone, and Zoom link are all required.');
       return;
     }
     setGroupSaving(true);
@@ -138,7 +138,6 @@ function RealAdminRecitalsPage() {
     try {
       const payload = {
         name: name.trim(),
-        batchId,
         teacherId: groupForm.teacherId || undefined,
         dayOfWeek,
         timeUtc: timeUtc.trim(),
@@ -244,7 +243,7 @@ function RealAdminRecitalsPage() {
               <Card key={group.id}>
                 <CardHeader
                   title={group.name}
-                  subtitle={`${batch?.code ?? 'No batch'} · ${group.displaySchedule}`}
+                  subtitle={`Platform-wide · ${group.displaySchedule}`}
                   action={
                     <a
                       href={group.zoomMeetingLink}
@@ -341,30 +340,10 @@ function RealAdminRecitalsPage() {
             </div>
           )}
 
-          {/* Row 1: name + batch */}
+          {/* Row 1: name + timezone */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Group Name" htmlFor="grp-name" required>
               <Input id="grp-name" value={groupForm.name} onChange={setField('name')} placeholder="e.g. Group 1" />
-            </FieldWrapper>
-            <FieldWrapper label="Batch" htmlFor="grp-batch" required>
-              <Select id="grp-batch" value={groupForm.batchId} onChange={setField('batchId')}>
-                <option value="">Select batch…</option>
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
-                ))}
-              </Select>
-            </FieldWrapper>
-          </div>
-
-          {/* Row 2: teacher + timezone */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldWrapper label="Teacher (optional)" htmlFor="grp-teacher">
-              <Select id="grp-teacher" value={groupForm.teacherId} onChange={setField('teacherId')}>
-                <option value="">No teacher assigned</option>
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.fullName}</option>
-                ))}
-              </Select>
             </FieldWrapper>
             <FieldWrapper label="Timezone" htmlFor="grp-tz" required>
               <Select id="grp-tz" value={groupForm.timeZone} onChange={setField('timeZone')}>
@@ -372,6 +351,16 @@ function RealAdminRecitalsPage() {
               </Select>
             </FieldWrapper>
           </div>
+
+          {/* Row 2: teacher only */}
+          <FieldWrapper label="Teacher / Ustadha (optional)" htmlFor="grp-teacher">
+            <Select id="grp-teacher" value={groupForm.teacherId} onChange={setField('teacherId')}>
+              <option value="">No teacher assigned yet</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>{t.fullName}</option>
+              ))}
+            </Select>
+          </FieldWrapper>
 
           {/* Row 3: day + time UTC */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

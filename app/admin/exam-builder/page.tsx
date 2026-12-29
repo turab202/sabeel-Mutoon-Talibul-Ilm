@@ -17,7 +17,7 @@ function ExamBuilderInner() {
 
   const {
     examinations, selectedExamId, setSelectedExamId,
-    paper, questions, computedTotalMarks, loading, saving, error,
+    paper, savedPaperId, questions, computedTotalMarks, loading, saving, error,
     handleChange, handleSaveDraft, handlePublish,
     handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown,
   } = useExamBuilder(urlExamId);
@@ -48,6 +48,7 @@ function ExamBuilderInner() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <PaperSettingsPanel
           paper={paper}
+          savedPaperId={savedPaperId}
           examinations={examinations}
           selectedExamId={selectedExamId}
           computedTotalMarks={computedTotalMarks}
@@ -61,7 +62,7 @@ function ExamBuilderInner() {
         <div className="space-y-4">
           <QuestionList
             questions={questions}
-            addDisabled={!paper}
+            addDisabled={!savedPaperId}
             onAdd={() => { setEditingQuestion(null); setQuestionModalOpen(true); }}
             onEdit={(q) => { setEditingQuestion(q); setQuestionModalOpen(true); }}
             onDelete={(id) => void handleDelete(id)}
@@ -83,7 +84,7 @@ function ExamBuilderInner() {
       <QuestionModal
         open={questionModalOpen}
         onClose={() => setQuestionModalOpen(false)}
-        paperId={paper?.id ?? ''}
+        paperId={savedPaperId ?? ''}
         question={editingQuestion}
         onSaved={handleSaveQuestion}
       />
