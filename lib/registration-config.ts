@@ -1,0 +1,176 @@
+import { ApiError } from '@/lib/api-helpers';
+
+export type RegistrationRecitalOption = {
+  value: string;
+  label: string;
+  schedule: string;
+};
+
+export type RegistrationFieldConfig = {
+  label: string;
+  placeholder?: string;
+  required: boolean;
+};
+
+export type RegistrationFormConfiguration = {
+  registrationLabel: string;
+  submitLabel: string;
+  supervisionLabel: string;
+  supervisionFallback: string;
+  lessonsLabel: string;
+  lessonsText: string;
+  textsLabel: string;
+  textsFallback: string[];
+  recitalLabel: string;
+  recitalOptions: RegistrationRecitalOption[];
+  commitmentsTitle: string;
+  commitments: string[];
+  commitmentsCheckbox: string;
+  privacyTitle: string;
+  privacyText: string;
+  privacyCheckbox: string;
+  fields: {
+    fullName: RegistrationFieldConfig;
+    email: RegistrationFieldConfig;
+    age: RegistrationFieldConfig;
+    phone: RegistrationFieldConfig;
+    country: RegistrationFieldConfig;
+    nationality: RegistrationFieldConfig;
+    timeZone: RegistrationFieldConfig;
+    batch: RegistrationFieldConfig;
+    gender: RegistrationFieldConfig;
+    recitalGroup: RegistrationFieldConfig;
+    arabicReadingLevel: RegistrationFieldConfig;
+    weeklyCommitment: RegistrationFieldConfig;
+    motivation: RegistrationFieldConfig;
+    priorMutoonExperience: RegistrationFieldConfig;
+  };
+};
+
+export const DEFAULT_REGISTRATION_CONFIGURATION: RegistrationFormConfiguration = {
+  registrationLabel: 'Registration Open',
+  submitLabel: 'Submit Application',
+  supervisionLabel: 'Program Supervision',
+  supervisionFallback: 'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah',
+  lessonsLabel: 'Explanations & Lessons',
+  lessonsText: "Recorded lectures of Shaykh Sa'eed Hassan. With question opportunities & written Sharh of Shaykh Salih Al-Fawzan",
+  textsLabel: "Texts You'll Cover",
+  textsFallback: [
+    'Nawaaqidhul Islam (Nullifiers of Islam)',
+    "Qawaid Al-Arba' (Four Fundamental Principles regarding Shirk)",
+    'Usool Ath-Thalatha (Three Fundamental Principles)',
+    '40 Ahadith of Imam An-Nawawi',
+  ],
+  recitalLabel: 'Weekly Live Recitals',
+  recitalOptions: [
+    { value: 'group_1', label: 'Group 1', schedule: '8:30 PM Pakistan Time (PKT) every Saturday' },
+    { value: 'group_2', label: 'Group 2', schedule: '8:00 AM Pakistan Time (PKT) every Saturday' },
+    { value: 'group_3', label: 'Group 3', schedule: '2:00 PM Pakistan Time (PKT) every Sunday' },
+  ],
+  commitmentsTitle: 'Program Commitments',
+  commitments: [
+    'Attend the weekly live recital sessions regularly',
+    'Complete daily Thathbeet (review) assignments',
+    'Submit weekly Thathbeet recordings on time',
+    'Participate in module examinations',
+    'Maintain respectful conduct in all program spaces',
+    'Notify the teacher in advance of any planned absence',
+  ],
+  commitmentsCheckbox: 'I have read and agree to these program expectations.',
+  privacyTitle: 'Recording Privacy & Amanah Precautions',
+  privacyText: 'All recitation recordings are shared only within this program for educational review. They are not to be distributed, published, or shared outside the program without explicit written permission.',
+  privacyCheckbox: 'I agree to these recording privacy and amanah precautions.',
+  fields: {
+    fullName: { label: 'Full Name', placeholder: 'Your full name', required: true },
+    email: { label: 'Email Address', placeholder: 'name@example.com', required: true },
+    age: { label: 'Age', placeholder: 'e.g. 24', required: true },
+    phone: { label: 'Phone Number (including country code)', placeholder: '+92 300 1234567', required: true },
+    country: { label: 'Country of Residence', placeholder: 'e.g. Pakistan, United Kingdom', required: true },
+    nationality: { label: 'Nationality', placeholder: 'e.g. Pakistani, British', required: true },
+    timeZone: { label: 'Local Time Zone', required: false },
+    batch: { label: 'Open Cohort(s) Accepting Registrations', required: true },
+    gender: { label: 'Gender', required: true },
+    recitalGroup: { label: 'Choose Your Group for the Weekly Live Recitals', required: true },
+    arabicReadingLevel: { label: 'Arabic Reading Fluency', required: true },
+    weeklyCommitment: { label: 'Weekly Study Availability', required: true },
+    motivation: { label: 'Why do you want to memorize?', placeholder: 'Share briefly what has motivated you to join this program...', required: true },
+    priorMutoonExperience: { label: 'Prior Mutoon or Islamic Study Background (Optional)', placeholder: 'e.g. studied Al-Usool Ath-Thalaathah independently', required: false },
+  },
+};
+
+function mergeField(defaultField: RegistrationFieldConfig, value: unknown): RegistrationFieldConfig {
+  if (!value || typeof value !== 'object') return defaultField;
+  const input = value as Record<string, unknown>;
+  return {
+    label: typeof input.label === 'string' && input.label.trim() ? input.label.trim() : defaultField.label,
+    placeholder: typeof input.placeholder === 'string' ? input.placeholder : defaultField.placeholder,
+    required: typeof input.required === 'boolean' ? input.required : defaultField.required,
+  };
+}
+
+export function mergeRegistrationConfiguration(value: unknown): RegistrationFormConfiguration {
+  const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const fields = input.fields && typeof input.fields === 'object'
+    ? input.fields as Record<string, unknown>
+    : {};
+  const recitalOptions = Array.isArray(input.recitalOptions)
+    ? input.recitalOptions.filter((option): option is RegistrationRecitalOption =>
+        !!option && typeof option === 'object'
+        && typeof (option as RegistrationRecitalOption).value === 'string'
+        && typeof (option as RegistrationRecitalOption).label === 'string'
+        && typeof (option as RegistrationRecitalOption).schedule === 'string')
+    : DEFAULT_REGISTRATION_CONFIGURATION.recitalOptions;
+  const textsFallback = Array.isArray(input.textsFallback)
+    ? input.textsFallback.filter((text): text is string => typeof text === 'string')
+    : DEFAULT_REGISTRATION_CONFIGURATION.textsFallback;
+  const commitments = Array.isArray(input.commitments)
+    ? input.commitments.filter((text): text is string => typeof text === 'string')
+    : DEFAULT_REGISTRATION_CONFIGURATION.commitments;
+
+  return {
+    registrationLabel: typeof input.registrationLabel === 'string' ? input.registrationLabel : DEFAULT_REGISTRATION_CONFIGURATION.registrationLabel,
+    submitLabel: typeof input.submitLabel === 'string' ? input.submitLabel : DEFAULT_REGISTRATION_CONFIGURATION.submitLabel,
+    supervisionLabel: typeof input.supervisionLabel === 'string' ? input.supervisionLabel : DEFAULT_REGISTRATION_CONFIGURATION.supervisionLabel,
+    supervisionFallback: typeof input.supervisionFallback === 'string' ? input.supervisionFallback : DEFAULT_REGISTRATION_CONFIGURATION.supervisionFallback,
+    lessonsLabel: typeof input.lessonsLabel === 'string' ? input.lessonsLabel : DEFAULT_REGISTRATION_CONFIGURATION.lessonsLabel,
+    lessonsText: typeof input.lessonsText === 'string' ? input.lessonsText : DEFAULT_REGISTRATION_CONFIGURATION.lessonsText,
+    textsLabel: typeof input.textsLabel === 'string' ? input.textsLabel : DEFAULT_REGISTRATION_CONFIGURATION.textsLabel,
+    textsFallback,
+    recitalLabel: typeof input.recitalLabel === 'string' ? input.recitalLabel : DEFAULT_REGISTRATION_CONFIGURATION.recitalLabel,
+    recitalOptions,
+    commitmentsTitle: typeof input.commitmentsTitle === 'string' ? input.commitmentsTitle : DEFAULT_REGISTRATION_CONFIGURATION.commitmentsTitle,
+    commitments,
+    commitmentsCheckbox: typeof input.commitmentsCheckbox === 'string' ? input.commitmentsCheckbox : DEFAULT_REGISTRATION_CONFIGURATION.commitmentsCheckbox,
+    privacyTitle: typeof input.privacyTitle === 'string' ? input.privacyTitle : DEFAULT_REGISTRATION_CONFIGURATION.privacyTitle,
+    privacyText: typeof input.privacyText === 'string' ? input.privacyText : DEFAULT_REGISTRATION_CONFIGURATION.privacyText,
+    privacyCheckbox: typeof input.privacyCheckbox === 'string' ? input.privacyCheckbox : DEFAULT_REGISTRATION_CONFIGURATION.privacyCheckbox,
+    fields: {
+      fullName: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.fullName, fields.fullName),
+      email: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.email, fields.email),
+      age: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.age, fields.age),
+      phone: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.phone, fields.phone),
+      country: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.country, fields.country),
+      nationality: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.nationality, fields.nationality),
+      timeZone: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.timeZone, fields.timeZone),
+      batch: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.batch, fields.batch),
+      gender: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.gender, fields.gender),
+      recitalGroup: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.recitalGroup, fields.recitalGroup),
+      arabicReadingLevel: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.arabicReadingLevel, fields.arabicReadingLevel),
+      weeklyCommitment: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.weeklyCommitment, fields.weeklyCommitment),
+      motivation: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.motivation, fields.motivation),
+      priorMutoonExperience: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.priorMutoonExperience, fields.priorMutoonExperience),
+    },
+  };
+}
+
+export function validateRegistrationConfiguration(value: unknown): RegistrationFormConfiguration {
+  if (value === undefined) return DEFAULT_REGISTRATION_CONFIGURATION;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ApiError(400, 'configuration must be an object');
+  }
+  const config = mergeRegistrationConfiguration(value);
+  if (config.recitalOptions.length === 0) {
+    throw new ApiError(400, 'At least one recital option is required');
+  }
+  return config;
+}

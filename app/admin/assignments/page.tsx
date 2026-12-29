@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { AssignmentCategory } from '@/types/domain';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -70,9 +71,9 @@ function RealAdminAssignmentsPage() {
         <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
         <span>
           To create or edit weekly assignment packages, go to{' '}
-          <a href="/admin/materials" className="font-medium underline underline-offset-2">
+          <Link href="/admin/materials" className="font-medium underline underline-offset-2">
             Materials &amp; Assignments
-          </a>
+          </Link>
           . Assignments are created atomically together with the weekly portion pack (photo, audio,
           and Sharh).
         </span>

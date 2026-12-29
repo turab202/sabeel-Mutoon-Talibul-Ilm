@@ -880,6 +880,7 @@ function RealWeeklyPacksPanel() {
       )}
 
       <PackModal
+        key={modalOpen ? (editPack?.id ?? 'new') : 'closed'}
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         editPack={editPack}
