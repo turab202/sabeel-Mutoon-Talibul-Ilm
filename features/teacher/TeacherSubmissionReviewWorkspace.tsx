@@ -16,20 +16,32 @@ import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TeacherSubmissionBreakdown } from '@/features/teacher/TeacherSubmissionBreakdown';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { useTeacherBatches } from '@/hooks/teacher/useTeacherBatches';
+import { useTeacherSubmissions } from '@/hooks/teacher/useTeacherSubmissions';
+import type { ApiTeacherSubmissionRow, ApiAssignmentCategory } from '@/types/api';
 
-export function TeacherSubmissionReviewWorkspace({
-  fixedCategory,
-  mode = 'all',
-  legacyReviewTools = false,
-  title,
-  subtitle,
-}: {
+const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+// ── Shared props ─────────────────────────────────────────────────────────────
+
+interface WorkspaceProps {
   fixedCategory?: AssignmentCategory;
   mode?: 'all' | 'feedback_followup';
   legacyReviewTools?: boolean;
   title: string;
   subtitle: string;
-}) {
+}
+
+// ── Mock branch (byte-for-byte identical to the original component) ───────────
+
+function MockSubmissionReviewWorkspace({
+  fixedCategory,
+  mode = 'all',
+  legacyReviewTools = false,
+  title,
+  subtitle,
+}: WorkspaceProps) {
   const {
     activeTeacher,
     batches,
@@ -384,4 +396,292 @@ export function TeacherSubmissionReviewWorkspace({
       )}
     </div>
   );
+}
+
+// ── Real branch (live API data) ───────────────────────────────────────────────
+
+function RealSubmissionReviewWorkspace({
+  fixedCategory,
+  mode = 'all',
+  legacyReviewTools = false,
+  title,
+  subtitle,
+}: WorkspaceProps) {
+  const batchesQuery = useTeacherBatches();
+
+  const [batchFilter, setBatchFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | AssignmentCategory>(
+    fixedCategory ?? 'all'
+  );
+  const [dateFilter, setDateFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'needs_review' | 'accepted' | 'submitted' | 'not_submitted'
+  >('all');
+
+  // Map UI status filter to API status filter
+  const apiStatus: 'all' | 'submitted' | 'not_submitted' | undefined =
+    statusFilter === 'needs_review' ? 'submitted' :
+    statusFilter === 'accepted'    ? 'submitted' :
+    statusFilter === 'submitted'   ? 'submitted' :
+    statusFilter === 'not_submitted' ? 'not_submitted' :
+    undefined;
+
+  const submissionsQuery = useTeacherSubmissions({
+    batchId:   batchFilter !== 'all' ? batchFilter : undefined,
+    category:  categoryFilter !== 'all' ? (categoryFilter as ApiAssignmentCategory) : undefined,
+    date:      dateFilter !== 'all' ? dateFilter : undefined,
+    status:    apiStatus,
+  });
+
+  const batches = batchesQuery.data ?? [];
+  const allRows: ApiTeacherSubmissionRow[] = submissionsQuery.data ?? [];
+
+  // Client-side filter: for 'needs_review' and 'accepted' the API returns all
+  // 'submitted' rows; refine further here.
+  const rows = useMemo(() => allRows.filter((row) => {
+    if (statusFilter === 'needs_review') {
+      return row.status === 'submitted' || row.status === 'pending_review';
+    }
+    if (statusFilter === 'accepted') {
+      return row.status === 'accepted';
+    }
+    return true;
+  }), [allRows, statusFilter]);
+
+  // Build available dates from the fetched rows for the date dropdown
+  const availableDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const row of allRows) {
+      const dt = row.submissionDate ?? (row.submittedAt ? row.submittedAt.slice(0, 10) : null) ?? row.assignedDate;
+      if (dt) set.add(dt);
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [allRows]);
+
+  // Group by submission/assigned date
+  const groupedByDate = useMemo(() => {
+    const groups: { date: string; items: ApiTeacherSubmissionRow[] }[] = [];
+    for (const row of rows) {
+      const dateKey =
+        row.submissionDate ??
+        (row.submittedAt ? row.submittedAt.slice(0, 10) : null) ??
+        row.assignedDate ??
+        'Undated';
+      const existing = groups.find((g) => g.date === dateKey);
+      if (existing) {
+        existing.items.push(row);
+      } else {
+        groups.push({ date: dateKey, items: [row] });
+      }
+    }
+    // Sort groups newest first
+    groups.sort((a, b) => {
+      if (a.date === 'Undated') return 1;
+      if (b.date === 'Undated') return -1;
+      return b.date.localeCompare(a.date);
+    });
+    return groups;
+  }, [rows]);
+
+  if (batchesQuery.isLoading || submissionsQuery.isLoading) {
+    return <QuerySkeleton text="Loading submission records…" />;
+  }
+  if (batchesQuery.error) {
+    return (
+      <QueryError
+        error={batchesQuery.error}
+        onRetry={() => batchesQuery.refetch()}
+      />
+    );
+  }
+  if (submissionsQuery.error) {
+    return (
+      <QueryError
+        error={submissionsQuery.error}
+        onRetry={() => submissionsQuery.refetch()}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs text-[#737B75]">
+              {legacyReviewTools ? 'Legacy Review Tools · Coordination Pending' : 'Submission Participation · Status Only'}
+              {' · '}{batches.length} Assigned Batches
+            </p>
+            <h1 className="font-display text-2xl font-semibold text-[#173D35]">{title}</h1>
+            <p className="text-sm text-[#525D56]">{subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter submissions by date"
+              className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs font-medium text-[#202923]"
+            >
+              <option value="all">All Submission Dates</option>
+              {availableDates.map((dt) => (
+                <option key={dt} value={dt}>
+                  {formatShortDateLabel(dt)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={batchFilter}
+              onChange={(e) => setBatchFilter(e.target.value)}
+              aria-label="Filter by assigned batch"
+              className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs text-[#202923]"
+            >
+              <option value="all">All Assigned Batches</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} · {b.level}
+                </option>
+              ))}
+            </select>
+
+            {!fixedCategory && (
+              <select
+                value={categoryFilter}
+                onChange={(e) =>
+                  setCategoryFilter(e.target.value as 'all' | AssignmentCategory)
+                }
+                aria-label="Filter by assignment category"
+                className="h-9 px-3 rounded-lg bg-[#FFFFFF] border border-[#D4D8CE] text-xs text-[#202923]"
+              >
+                <option value="all">All Categories</option>
+                <option value="daily_thathbeet">Daily Thathbeet</option>
+                <option value="new_memorization">New Memorization</option>
+                <option value="weekly_thathbeet">Weekly Thathbeet</option>
+              </select>
+            )}
+          </div>
+        </div>
+
+        {legacyReviewTools && (
+          <div role="note" className="border-l-4 border-[#C6A66B] bg-[#FAF8F2] px-4 py-3 text-xs text-[#525D56]">
+            Individual audio review is not part of the confirmed teaching workflow. Memorization is checked during weekly live recitals. The legacy controls below remain available only pending program coordination.
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EFECE0] rounded-lg border border-[#E7E9E3] w-fit">
+          {(legacyReviewTools
+            ? [
+                { id: 'all', label: 'All Records' },
+                { id: 'needs_review', label: 'Awaiting Review' },
+                { id: 'accepted', label: 'Accepted' },
+              ] as const
+            : [
+                { id: 'all', label: 'All' },
+                { id: 'submitted', label: 'Recorded' },
+                { id: 'not_submitted', label: 'Not Submitted' },
+              ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                statusFilter === tab.id
+                  ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]'
+                  : 'text-[#525D56] hover:text-[#202923]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {legacyReviewTools && (
+        // real mode: TeacherSubmissionBreakdown omitted — depends on mock store; coordination pending
+        null
+      )}
+
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No participation records match these filters"
+          description="Adjust the date, batch, category, or submission status filters."
+        />
+      ) : (
+        <div className="space-y-6">
+          {groupedByDate.map((group) => (
+            <section key={group.date} className="space-y-4">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#173D35]">
+                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {group.date === 'Undated'
+                      ? 'Unscheduled Records'
+                      : `${formatShortDateLabel(group.date)} · ${group.date}`}
+                  </span>
+                </div>
+                <span className="text-xs font-mono-tabular text-[#525D56]">
+                  {group.items.length} submission{group.items.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {group.items.map((row) => {
+                  const participationStatus =
+                    row.status === 'not_submitted'
+                      ? 'Not submitted'
+                      : row.status === 'draft'
+                      ? 'Draft saved'
+                      : 'Recorded';
+
+                  return (
+                    <React.Fragment key={row.id}>
+                      <div className="flex flex-col gap-2 border-b border-[#E7E9E3] py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#202923]">
+                            {row.studentFullName} · {row.portionLabel}
+                          </p>
+                          <p className="mt-1 text-xs text-[#737B75]">
+                            {row.batchCode} · {row.mutoonTitle} ·{' '}
+                            {row.category === 'daily_thathbeet'
+                              ? 'Daily Thathbeet'
+                              : row.category === 'new_memorization'
+                              ? 'New Memorization'
+                              : 'Weekly Thathbeet'}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                          <span className="text-xs text-[#525D56]">{participationStatus}</span>
+                          <span className="text-xs font-mono-tabular text-[#737B75]">
+                            {row.submittedAt ?? 'No submission'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {legacyReviewTools && (
+                        <div className="rounded-lg border border-[#ECD5B4] bg-[#FAF8F2] px-4 py-3">
+                          <p className="text-xs font-semibold text-[#8A5A18]">
+                            Legacy individual-audio review controls · coordination pending
+                          </p>
+                          {/* real mode: Accept/Mark-Pending-Review buttons omitted — workflow coordination pending */}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Public export — dispatches on isMock ──────────────────────────────────────
+
+export function TeacherSubmissionReviewWorkspace(props: WorkspaceProps) {
+  if (!isMock) return <RealSubmissionReviewWorkspace {...props} />;
+  return <MockSubmissionReviewWorkspace {...props} />;
 }
