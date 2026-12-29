@@ -27,6 +27,42 @@ import type { ApiRecitalGroupRow, ApiRecitalSessionRow } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const TIMEZONES = [
+  'Asia/Karachi',
+  'Asia/Riyadh',
+  'Asia/Dubai',
+  'Asia/Kuwait',
+  'Asia/Dhaka',
+  'Asia/Kolkata',
+  'Africa/Cairo',
+  'Europe/London',
+  'America/New_York',
+  'UTC',
+];
+
+type GroupFormState = {
+  name: string;
+  batchId: string;
+  teacherId: string;
+  dayOfWeek: string;
+  timeUtc: string;
+  displaySchedule: string;
+  timeZone: string;
+  zoomMeetingLink: string;
+};
+
+const EMPTY_GROUP: GroupFormState = {
+  name: '',
+  batchId: '',
+  teacherId: '',
+  dayOfWeek: 'Saturday',
+  timeUtc: '',
+  displaySchedule: '',
+  timeZone: 'Asia/Karachi',
+  zoomMeetingLink: '',
+};
+
 function RealAdminRecitalsPage() {
   const groupsQ = useAdminRecitalGroups();
   const sessionsQ = useAdminRecitalSessions();
@@ -36,12 +72,15 @@ function RealAdminRecitalsPage() {
   const queryClient = useQueryClient();
 
   const [notice, setNotice] = useState<string | null>(null);
-  const [editZoomGroup, setEditZoomGroup] = useState<ApiRecitalGroupRow | null>(null);
-  const [zoomLink, setZoomLink] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
-  // Attendance report modal state
+  // Group create/edit modal
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<ApiRecitalGroupRow | null>(null);
+  const [groupForm, setGroupForm] = useState<GroupFormState>(EMPTY_GROUP);
+  const [groupSaving, setGroupSaving] = useState(false);
+  const [groupFormError, setGroupFormError] = useState<string | null>(null);
+
+  // Attendance report modal
   const [attendSession, setAttendSession] = useState<ApiRecitalSessionRow | null>(null);
   const [attended, setAttended] = useState<Set<string>>(new Set());
   const [attendSubmitting, setAttendSubmitting] = useState(false);
@@ -62,10 +101,63 @@ function RealAdminRecitalsPage() {
   const teachers = teachersQ.data ?? [];
   const allStudents = studentsQ.data ?? [];
 
-  const openEditZoom = (group: ApiRecitalGroupRow) => {
-    setEditZoomGroup(group);
-    setZoomLink(group.zoomMeetingLink);
-    setFormError(null);
+  const openCreateGroup = () => {
+    setEditingGroup(null);
+    setGroupForm({ ...EMPTY_GROUP, batchId: batches[0]?.id ?? '' });
+    setGroupFormError(null);
+    setGroupModalOpen(true);
+  };
+
+  const openEditGroup = (group: ApiRecitalGroupRow) => {
+    setEditingGroup(group);
+    setGroupForm({
+      name: group.name,
+      batchId: group.batchId,
+      teacherId: group.teacherId ?? '',
+      dayOfWeek: group.dayOfWeek,
+      timeUtc: group.timeUtc,
+      displaySchedule: group.displaySchedule,
+      timeZone: group.timeZone,
+      zoomMeetingLink: group.zoomMeetingLink,
+    });
+    setGroupFormError(null);
+    setGroupModalOpen(true);
+  };
+
+  const handleGroupSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { name, batchId, dayOfWeek, timeUtc, displaySchedule, timeZone, zoomMeetingLink } = groupForm;
+    if (!name.trim() || !batchId || !dayOfWeek || !timeUtc.trim() || !displaySchedule.trim() || !timeZone || !zoomMeetingLink.trim()) {
+      setGroupFormError('Name, batch, day, time (UTC), display schedule, timezone, and Zoom link are all required.');
+      return;
+    }
+    setGroupSaving(true);
+    setGroupFormError(null);
+    try {
+      const payload = {
+        name: name.trim(),
+        batchId,
+        teacherId: groupForm.teacherId || undefined,
+        dayOfWeek,
+        timeUtc: timeUtc.trim(),
+        displaySchedule: displaySchedule.trim(),
+        timeZone,
+        zoomMeetingLink: zoomMeetingLink.trim(),
+      };
+      if (editingGroup) {
+        await apiFetch(`/api/admin/recital-groups/${editingGroup.id}`, { method: 'PUT', body: payload });
+        setNotice(`Updated recital group "${name.trim()}".`);
+      } else {
+        await apiFetch('/api/admin/recital-groups', { method: 'POST', body: payload });
+        setNotice(`Created recital group "${name.trim()}".`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-groups'] });
+      setGroupModalOpen(false);
+    } catch (err) {
+      setGroupFormError(err instanceof Error ? err.message : 'Failed to save group.');
+    } finally {
+      setGroupSaving(false);
+    }
   };
 
   const openAttendModal = (session: ApiRecitalSessionRow) => {
@@ -83,45 +175,20 @@ function RealAdminRecitalsPage() {
     });
   };
 
-  const handleSaveZoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editZoomGroup) return;
-    setSubmitting(true);
-    setFormError(null);
-    try {
-      await apiFetch(`/api/admin/recital-groups/${editZoomGroup.id}`, {
-        method: 'PUT',
-        body: { zoomMeetingLink: zoomLink.trim() },
-      });
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-groups'] });
-      setNotice(`Updated Zoom link for "${editZoomGroup.name}".`);
-      setEditZoomGroup(null);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to update Zoom link.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleSaveAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!attendSession) return;
     setAttendSubmitting(true);
     setAttendError(null);
-    const sessionStudents = allStudents.filter(
-      (s) => s.recitalGroupId === attendSession.groupId,
-    );
-    const entries = sessionStudents.map((s) => ({
-      studentId: s.id,
-      participated: attended.has(s.id),
-    }));
+    const sessionStudents = allStudents.filter((s) => s.recitalGroupId === attendSession.groupId);
+    const entries = sessionStudents.map((s) => ({ studentId: s.id, participated: attended.has(s.id) }));
     try {
       await apiFetch(`/api/admin/recital-sessions/${attendSession.id}/report`, {
         method: 'POST',
         body: { entries },
       });
       setAttendanceSavedSessionIds((prev) => new Set(prev).add(attendSession.id));
-      setNotice(`Attendance report recorded for session on ${attendSession.date}.`);
+      setNotice(`Attendance recorded for session on ${attendSession.date}.`);
       setAttendSession(null);
     } catch (err) {
       setAttendError(err instanceof Error ? err.message : 'Failed to save attendance.');
@@ -130,8 +197,12 @@ function RealAdminRecitalsPage() {
     }
   };
 
+  const setField = (field: keyof GroupFormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setGroupForm((prev) => ({ ...prev, [field]: e.target.value }));
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
@@ -141,9 +212,13 @@ function RealAdminRecitalsPage() {
             Recital Groups &amp; Live Zoom Schedule
           </h1>
           <p className="text-sm text-[#525D56]">
-            View batch recital circles, update Zoom meeting URLs, and browse session history.
+            Manage recital circles, Zoom links, schedules, and session attendance.
           </p>
         </div>
+        <Button size="sm" onClick={openCreateGroup}>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Create Group</span>
+        </Button>
       </div>
 
       {notice && (
@@ -153,39 +228,50 @@ function RealAdminRecitalsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {groups.map((group) => {
-          const batch = batches.find((b) => b.id === group.batchId);
-          const teacher = teachers.find((t) => t.id === group.teacherId);
-          return (
-            <Card key={group.id}>
-              <CardHeader
-                title={group.name}
-                subtitle={`${batch?.code ?? ''} · ${group.displaySchedule} · ${teacher?.fullName ?? ''}`}
-                action={
-                  <a
-                    href={group.zoomMeetingLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] transition-colors"
-                  >
-                    <Video className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Zoom Room</span>
-                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </a>
-                }
-              />
-              <div className="mt-4 flex items-center justify-between text-xs text-[#737B75]">
-                <span>Time Zone: {group.timeZone}</span>
-                <Button variant="outline" size="sm" onClick={() => openEditZoom(group)}>
-                  Edit Zoom Link
-                </Button>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+      {/* Group cards */}
+      {groups.length === 0 ? (
+        <Card>
+          <p className="py-6 text-center text-sm text-[#737B75]">No recital groups yet. Click "Create Group" to add one.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {groups.map((group) => {
+            const batch = batches.find((b) => b.id === group.batchId);
+            const teacher = teachers.find((t) => t.id === group.teacherId);
+            return (
+              <Card key={group.id}>
+                <CardHeader
+                  title={group.name}
+                  subtitle={`${batch?.code ?? 'No batch'} · ${group.displaySchedule}`}
+                  action={
+                    <a
+                      href={group.zoomMeetingLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-xs font-medium hover:bg-[#12312A] transition-colors"
+                    >
+                      <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Zoom Room</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  }
+                />
+                <div className="mt-3 space-y-1 text-xs text-[#737B75]">
+                  <p>Day: <span className="text-[#525D56]">{group.dayOfWeek}</span> · Time (UTC): <span className="text-[#525D56]">{group.timeUtc}</span></p>
+                  <p>Timezone: <span className="text-[#525D56]">{group.timeZone}</span>{teacher ? ` · Teacher: ${teacher.fullName}` : ''}</p>
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <Button variant="outline" size="sm" onClick={() => openEditGroup(group)}>
+                    Edit Group
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
+      {/* Sessions list */}
       <Card>
         <CardHeader
           title="All Scheduled & Completed Recital Sessions"
@@ -208,9 +294,7 @@ function RealAdminRecitalsPage() {
                   <p className="text-xs font-mono-tabular text-[#737B75]">
                     {session.date} · {session.timeLabel} · {batch?.code ?? ''}
                   </p>
-                  <p className="text-sm font-semibold text-[#202923]">
-                    {group?.name ?? 'Recital Circle'}
-                  </p>
+                  <p className="text-sm font-semibold text-[#202923]">{group?.name ?? 'Recital Circle'}</p>
                   <p className="text-sm text-[#525D56]">Scope: {session.revisionMaterial}</p>
                   {session.instructions && (
                     <p className="text-xs text-[#737B75]">Instructions: {session.instructions}</p>
@@ -237,32 +321,98 @@ function RealAdminRecitalsPage() {
         </div>
       </Card>
 
-      {/* Edit Zoom Link modal */}
+      {/* Create / Edit Group modal */}
       <Modal
-        open={Boolean(editZoomGroup)}
-        onClose={() => setEditZoomGroup(null)}
-        title={`Edit Zoom Link — ${editZoomGroup?.name ?? ''}`}
-        description="Update the permanent Zoom meeting URL for this recital circle."
+        open={groupModalOpen}
+        onClose={() => setGroupModalOpen(false)}
+        title={editingGroup ? `Edit Group — ${editingGroup.name}` : 'Create Recital Group'}
+        description={editingGroup
+          ? 'Update the group name, schedule, Zoom link, batch, teacher, and timezone.'
+          : 'Set up a new recital circle with its weekly Zoom schedule.'}
+        size="lg"
       >
-        <form onSubmit={(e) => void handleSaveZoom(e)} className="space-y-4">
-          {formError && (
+        <form onSubmit={(e) => void handleGroupSave(e)} className="space-y-4">
+          {groupFormError && (
             <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{formError}</span>
+              <span>{groupFormError}</span>
             </div>
           )}
-          <FieldWrapper label="Zoom Meeting URL" htmlFor="zoom-url" required>
+
+          {/* Row 1: name + batch */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Group Name" htmlFor="grp-name" required>
+              <Input id="grp-name" value={groupForm.name} onChange={setField('name')} placeholder="e.g. Group 1" />
+            </FieldWrapper>
+            <FieldWrapper label="Batch" htmlFor="grp-batch" required>
+              <Select id="grp-batch" value={groupForm.batchId} onChange={setField('batchId')}>
+                <option value="">Select batch…</option>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
+                ))}
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          {/* Row 2: teacher + timezone */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Teacher (optional)" htmlFor="grp-teacher">
+              <Select id="grp-teacher" value={groupForm.teacherId} onChange={setField('teacherId')}>
+                <option value="">No teacher assigned</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>{t.fullName}</option>
+                ))}
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Timezone" htmlFor="grp-tz" required>
+              <Select id="grp-tz" value={groupForm.timeZone} onChange={setField('timeZone')}>
+                {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+              </Select>
+            </FieldWrapper>
+          </div>
+
+          {/* Row 3: day + time UTC */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Day of Week" htmlFor="grp-day" required>
+              <Select id="grp-day" value={groupForm.dayOfWeek} onChange={setField('dayOfWeek')}>
+                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Time (UTC 24h, e.g. 15:30)" htmlFor="grp-time" required>
+              <Input id="grp-time" value={groupForm.timeUtc} onChange={setField('timeUtc')} placeholder="15:30" />
+            </FieldWrapper>
+          </div>
+
+          {/* Row 4: display schedule (full human label) */}
+          <FieldWrapper
+            label="Display Schedule (shown to students)"
+            htmlFor="grp-display"
+            required
+          >
             <Input
-              id="zoom-url"
-              type="url"
-              value={zoomLink}
-              onChange={(e) => setZoomLink(e.target.value)}
-              placeholder="https://zoom.us/j/..."
+              id="grp-display"
+              value={groupForm.displaySchedule}
+              onChange={setField('displaySchedule')}
+              placeholder="Saturday 8:30pm Pakistan time"
             />
           </FieldWrapper>
+
+          {/* Row 5: zoom link */}
+          <FieldWrapper label="Zoom Meeting URL" htmlFor="grp-zoom" required>
+            <Input
+              id="grp-zoom"
+              type="url"
+              value={groupForm.zoomMeetingLink}
+              onChange={setField('zoomMeetingLink')}
+              placeholder="https://us06web.zoom.us/j/..."
+            />
+          </FieldWrapper>
+
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
-            <Button variant="outline" size="sm" onClick={() => setEditZoomGroup(null)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={submitting}>Save Zoom Link</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setGroupModalOpen(false)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={groupSaving}>
+              {groupSaving ? 'Saving…' : editingGroup ? 'Save Changes' : 'Create Group'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -272,12 +422,10 @@ function RealAdminRecitalsPage() {
         open={Boolean(attendSession)}
         onClose={() => setAttendSession(null)}
         title={`Attendance Report — ${attendSession?.date ?? ''}`}
-        description={attendSession ? `${attendSession.revisionMaterial}` : undefined}
+        description={attendSession ? attendSession.revisionMaterial : undefined}
       >
         {attendSession && (() => {
-          const sessionStudents = allStudents.filter(
-            (s) => s.recitalGroupId === attendSession.groupId,
-          );
+          const sessionStudents = allStudents.filter((s) => s.recitalGroupId === attendSession.groupId);
           return (
             <form onSubmit={(e) => void handleSaveAttendance(e)} className="space-y-4">
               {attendError && (
@@ -297,25 +445,13 @@ function RealAdminRecitalsPage() {
                         <button
                           type="button"
                           onClick={() => { if (!attended.has(s.id)) toggleAttend(s.id); }}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                            attended.has(s.id)
-                              ? 'bg-[#1E6B4B] text-white'
-                              : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'
-                          }`}
-                        >
-                          Participated
-                        </button>
+                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${attended.has(s.id) ? 'bg-[#1E6B4B] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'}`}
+                        >Participated</button>
                         <button
                           type="button"
                           onClick={() => { if (attended.has(s.id)) toggleAttend(s.id); }}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                            !attended.has(s.id)
-                              ? 'bg-[#B42318] text-white'
-                              : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'
-                          }`}
-                        >
-                          Absent
-                        </button>
+                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${!attended.has(s.id) ? 'bg-[#B42318] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'}`}
+                        >Absent</button>
                       </div>
                     </div>
                   ))}

@@ -100,8 +100,7 @@ function RealAdminRegistrationsPage() {
     }
   };
 
-  const handleCreateStudent = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateStudent = async () => {
     if (!studentEmail.trim() || !studentFullName.trim() || !studentBatchId || !studentTimeZone.trim()) {
       setStudentCreateError('Email, full name, batch, and time zone are required.');
       return;
@@ -402,7 +401,9 @@ function RealAdminRegistrationsPage() {
                     <p className="text-xs text-[#737B75]">Share this temporary password with the student privately.</p>
                   </div>
                 ) : (
-                  <form onSubmit={(e) => void handleCreateStudent(e)} className="space-y-3">
+                  /* NOTE: no nested <form> — outer form already wraps this section.
+                     Button is type="button" to avoid submitting the outer Save Decision form. */
+                  <div className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <FieldWrapper label="Full Name" htmlFor="cs-name" required>
                         <Input id="cs-name" value={studentFullName} onChange={(e) => setStudentFullName(e.target.value)} placeholder="Student full name" />
@@ -421,13 +422,18 @@ function RealAdminRegistrationsPage() {
                         </Select>
                       </FieldWrapper>
                       <FieldWrapper label="Time Zone" htmlFor="cs-tz" required>
-                        <Input id="cs-tz" value={studentTimeZone} onChange={(e) => setStudentTimeZone(e.target.value)} placeholder="Asia/Karachi" />
+                        <Input id="cs-tz" value={studentTimeZone} onChange={(e) => setStudentTimeZone(e.target.value)} placeholder="Asia/Karachi (PKT UTC+5)" />
                       </FieldWrapper>
                     </div>
-                    <Button type="submit" size="sm" disabled={creatingStudent}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={creatingStudent}
+                      onClick={() => void handleCreateStudent()}
+                    >
                       {creatingStudent ? 'Creating…' : 'Create Student Account'}
                     </Button>
-                  </form>
+                  </div>
                 )}
               </section>
             )}
