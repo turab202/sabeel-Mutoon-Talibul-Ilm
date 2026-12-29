@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CalendarPlus, CheckCircle2, PenSquare } from 'lucide-react';
 import Link from 'next/link';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { ExamPaper } from '@/types/exam';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -13,35 +12,51 @@ import { CreateExaminationModal } from './CreateExaminationModal';
 import { ResultsPanel } from './ResultsPanel';
 import { EligibilityPanel } from './EligibilityPanel';
 import { apiFetch } from '@/lib/api-client';
+import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 
-const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+type AvailabilityStatus = 'upcoming' | 'open' | 'completed';
+
+interface ExamRow {
+  id: string;
+  batchId: string;
+  mutoonId: string;
+  title: string;
+  type: 'oral' | 'written';
+  scheduledDate: string;
+  timeSlot: string;
+  timeZone: string;
+  zoomLink: string | null;
+  googleFormUrl: string | null;
+  availabilityStatus: AvailabilityStatus;
+}
 
 export default function AdminExaminationsPage() {
-  const { batches, mutoon, examinations: mockExaminations } = useSabeel();
+  const batchesQ = useAdminBatches();
+  const mutoonQ = useAdminMutoon();
+  const queryClient = useQueryClient();
 
-  const [realExaminations, setRealExaminations] = useState<any[]>([]);
-  const [papers, setPapers] = useState<ExamPaper[]>([]);
-  const [loading, setLoading] = useState(!isMock);
+  const examsQ = useQuery({
+    queryKey: ['admin', 'examinations'],
+    queryFn: () => apiFetch<ExamRow[]>('/api/admin/examinations'),
+  });
+  const papersQ = useQuery({
+    queryKey: ['admin', 'exam-papers'],
+    queryFn: () => apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
+  });
+
   const [createOpen, setCreateOpen] = useState(false);
   const [resultsForPaperId, setResultsForPaperId] = useState<string | null>(null);
   const [eligibilityForPaperId, setEligibilityForPaperId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [statusChanging, setStatusChanging] = useState<string | null>(null);
 
-  const examinations = isMock ? mockExaminations : realExaminations;
-
-  useEffect(() => {
-    if (isMock) return;
-    Promise.all([
-      apiFetch<any[]>('/api/admin/examinations'),
-      apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
-    ])
-      .then(([exams, paps]) => {
-        setRealExaminations(Array.isArray(exams) ? exams : []);
-        setPapers(Array.isArray(paps) ? paps : []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+  const batches = batchesQ.data ?? [];
+  const mutoon = mutoonQ.data ?? [];
+  const examinations = examsQ.data ?? [];
+  const papers = papersQ.data ?? [];
 
   const paperByExamId = useMemo(() => {
     const map = new Map<string, ExamPaper>();
@@ -49,22 +64,71 @@ export default function AdminExaminationsPage() {
     return map;
   }, [papers]);
 
-  const handleCreated = (exam: any) => {
-    setRealExaminations((prev) => [exam, ...prev]);
+  const isLoading = batchesQ.isLoading || mutoonQ.isLoading || examsQ.isLoading || papersQ.isLoading;
+  const loadError = batchesQ.error ?? mutoonQ.error ?? examsQ.error ?? papersQ.error;
+
+  if (isLoading) return <QuerySkeleton text="Loading examinations…" />;
+  if (loadError) return <QueryError error={loadError} onRetry={() => { void examsQ.refetch(); void papersQ.refetch(); }} />;
+
+  const handleCreated = async (exam: ExamRow) => {
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'examinations'] });
     setNotice(`Scheduled examination "${exam.title}".`);
   };
 
-  if (loading) {
-    return <div className="p-8 text-sm text-[#737B75]">Loading…</div>;
-  }
+  const handleStatusChange = async (examId: string, status: AvailabilityStatus) => {
+    setStatusChanging(examId);
+    try {
+      await apiFetch(`/api/admin/examinations/${examId}`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'examinations'] });
+      setNotice(`Examination status updated to "${status}".`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to update status.');
+    } finally {
+      setStatusChanging(null);
+    }
+  };
+
+  const statusActions = (exam: ExamRow, paper: ExamPaper | null) => {
+    const busy = statusChanging === exam.id;
+    if (exam.availabilityStatus === 'upcoming') {
+      return (
+        <Button
+          size="sm"
+          disabled={busy || (exam.type === 'written' && (!paper || paper.status !== 'published'))}
+          onClick={() => void handleStatusChange(exam.id, 'open')}
+          title={exam.type === 'written' && (!paper || paper.status !== 'published') ? 'Publish the exam paper first' : undefined}
+        >
+          {busy ? 'Opening…' : 'Open to Students'}
+        </Button>
+      );
+    }
+    if (exam.availabilityStatus === 'open') {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void handleStatusChange(exam.id, 'completed')}
+        >
+          {busy ? 'Closing…' : 'Close Examination'}
+        </Button>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-[#737B75]">Program Examinations · Native Exam System</p>
+          <p className="text-xs text-[#737B75]">Program Examinations · Smart Exam System</p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">Examination Management</h1>
-          <p className="text-sm text-[#525D56]">Schedule, build, and manage examinations across all batches.</p>
+          <p className="text-sm text-[#525D56]">
+            Schedule examinations, build question papers, manage eligibility, and view results.
+          </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <CalendarPlus className="w-4 h-4" />
@@ -79,16 +143,10 @@ export default function AdminExaminationsPage() {
         </div>
       )}
 
-      {isMock && (
-        <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl px-5 py-3.5 text-xs text-[#525D56]">
-          <strong className="text-[#173D35]">Demo mode:</strong> Results and Eligibility panels are disabled. Build Questions links to the Exam Builder page.
-        </div>
-      )}
-
       {examinations.length === 0 ? (
         <EmptyState
           title="No examinations scheduled"
-          description="Schedule the first examination for a batch."
+          description="Schedule the first examination for a batch. Written exams need a question paper built in the Exam Builder."
           action={<Button onClick={() => setCreateOpen(true)}>Schedule Exam</Button>}
         />
       ) : (
@@ -102,25 +160,33 @@ export default function AdminExaminationsPage() {
               <Card key={exam.id}>
                 <CardHeader
                   title={exam.title}
-                  subtitle={`${batch?.code ?? exam.batchId ?? ''} · ${matn?.title ?? ''} · ${exam.type === 'oral' ? 'Oral' : 'Written'}`}
-                  action={<StatusBadge status={exam.availabilityStatus ?? 'scheduled'} />}
+                  subtitle={`${batch?.code ?? '—'} · ${matn?.title ?? '—'} · ${exam.type === 'oral' ? 'Oral' : 'Written'}`}
+                  action={<StatusBadge status={exam.availabilityStatus} />}
                 />
 
                 <div className="mt-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4">
                     <div>
                       <p className="text-xs text-[#737B75]">Date</p>
-                      <p className="font-mono-tabular font-medium text-[#202923]">{exam.scheduledDate ?? '—'}</p>
+                      <p className="font-mono-tabular font-medium text-[#202923]">{exam.scheduledDate}</p>
                     </div>
                     <div>
                       <p className="text-xs text-[#737B75]">Time Window</p>
-                      <p className="font-medium text-[#202923]">{exam.timeSlot ?? '—'} {exam.timeZone ? `(${exam.timeZone})` : ''}</p>
+                      <p className="font-medium text-[#202923]">{exam.timeSlot} {exam.timeZone ? `(${exam.timeZone})` : ''}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-[#737B75]">Type</p>
-                      <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${exam.type === 'written' ? 'bg-[#F2F6F8] text-[#3B5B6D] border border-[#CBD8DF]' : 'bg-[#EFF7F3] text-[#1E6B4B] border border-[#C2DFD2]'}`}>
-                        {exam.type === 'written' ? 'Written' : 'Oral'}
-                      </span>
+                      <p className="text-xs text-[#737B75]">Paper Status</p>
+                      {exam.type === 'written' ? (
+                        paper ? (
+                          <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${paper.status === 'published' ? 'bg-[#EFF7F3] text-[#1E6B4B] border border-[#C2DFD2]' : 'bg-[#FAF8F2] text-[#737B75] border border-[#E7E9E3]'}`}>
+                            {paper.status === 'published' ? 'Paper Published' : 'Draft Paper'}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[#B42318]">No paper yet</span>
+                        )
+                      ) : (
+                        <span className="text-xs text-[#737B75]">Oral — no paper needed</span>
+                      )}
                     </div>
                   </div>
 
@@ -129,11 +195,11 @@ export default function AdminExaminationsPage() {
                       <Link href={`/admin/exam-builder?examId=${exam.id}`}>
                         <Button size="sm" variant="outline">
                           <PenSquare className="w-3.5 h-3.5" />
-                          Build Questions
+                          {paper ? 'Edit Questions' : 'Build Questions'}
                         </Button>
                       </Link>
                     )}
-                    {!isMock && paper && (
+                    {paper && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => setResultsForPaperId(paper.id)}>
                           View Results
@@ -143,10 +209,14 @@ export default function AdminExaminationsPage() {
                         </Button>
                       </>
                     )}
-                    {isMock && paper === null && exam.type === 'written' && (
-                      <span className="text-xs text-[#737B75]">Results &amp; Eligibility available in live mode.</span>
-                    )}
+                    {statusActions(exam, paper)}
                   </div>
+
+                  {exam.type === 'written' && exam.availabilityStatus === 'upcoming' && (!paper || paper.status !== 'published') && (
+                    <p className="text-xs text-[#B4690E] bg-[#FDF8F0] border border-[#ECD5B4] rounded-lg px-3 py-2">
+                      Build and publish a question paper before opening this examination to students.
+                    </p>
+                  )}
                 </div>
               </Card>
             );
@@ -159,7 +229,7 @@ export default function AdminExaminationsPage() {
         onClose={() => setCreateOpen(false)}
         batches={batches}
         mutoon={mutoon}
-        onCreated={handleCreated}
+        onCreated={(exam) => void handleCreated(exam)}
       />
 
       {resultsForPaperId && (

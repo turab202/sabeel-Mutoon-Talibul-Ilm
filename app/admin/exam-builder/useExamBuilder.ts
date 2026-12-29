@@ -1,39 +1,30 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { AdminExamQuestionWithOptions, ExamPaper } from '@/types/exam';
 import { apiFetch } from '@/lib/api-client';
 
-const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
-
 async function putQuestion(id: string, body: object) {
-  return apiFetch(`/api/admin/exam-questions/${id}`, {
-    method: 'PUT',
-    body,
-  });
+  return apiFetch(`/api/admin/exam-questions/${id}`, { method: 'PUT', body });
 }
 
 export function useExamBuilder(urlExamId: string | null) {
-  const { examinations: mockExams } = useSabeel();
   const [selectedExamId, setSelectedExamId] = useState<string | null>(urlExamId);
   const [paper, setPaper] = useState<ExamPaper | null>(null);
   const [questions, setQuestions] = useState<AdminExamQuestionWithOptions[]>([]);
-  const [realExaminations, setRealExaminations] = useState<any[]>([]);
+  const [examinations, setExaminations] = useState<any[]>([]);
   const [papers, setPapers] = useState<ExamPaper[]>([]);
-  const [loading, setLoading] = useState(!isMock);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const examinations = isMock ? mockExams : realExaminations;
-
+  // Load examinations and papers on mount
   useEffect(() => {
-    if (isMock) return;
     Promise.all([
       apiFetch<any[]>('/api/admin/examinations'),
       apiFetch<ExamPaper[]>('/api/admin/exam-papers'),
     ]).then(([exams, paps]) => {
-      setRealExaminations(Array.isArray(exams) ? exams : []);
+      setExaminations(Array.isArray(exams) ? exams : []);
       setPapers(Array.isArray(paps) ? paps : []);
       setLoading(false);
     }).catch((err: unknown) => {
@@ -42,22 +33,28 @@ export function useExamBuilder(urlExamId: string | null) {
     });
   }, []);
 
+  // When selectedExamId changes, find the linked paper and load its questions
   useEffect(() => {
-    if (isMock || !selectedExamId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!selectedExamId) { setPaper(null); setQuestions([]); return; }
     const found = papers.find((p) => p.examinationId === selectedExamId) ?? null;
-    Promise.resolve().then(() => {
-      setPaper(found);
-      if (found) {
-        apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${found.id}/questions`)
-          .then((d) => setQuestions(Array.isArray(d) ? d : []))
-          .catch(() => setQuestions([]));
-      } else { setQuestions([]); }
-    });
+    setPaper(found);
+    if (found) {
+      apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${found.id}/questions`)
+        .then((d) => setQuestions(Array.isArray(d) ? d : []))
+        .catch(() => setQuestions([]));
+    } else {
+      setQuestions([]);
+    }
   }, [selectedExamId, papers]);
 
-  const computedTotalMarks = useMemo(() => questions.reduce((s, q) => s + Number(q.marks), 0), [questions]);
+  const computedTotalMarks = useMemo(
+    () => questions.reduce((s, q) => s + Number(q.marks), 0),
+    [questions],
+  );
 
-  const handleChange = (field: string, value: unknown) => setPaper((p) => (p ? { ...p, [field]: value } : null));
+  const handleChange = (field: string, value: unknown) =>
+    setPaper((p) => (p ? { ...p, [field]: value } : null));
 
   const handleSaveDraft = async () => {
     setSaving(true);
@@ -73,7 +70,7 @@ export function useExamBuilder(urlExamId: string | null) {
             description: null,
             instructions: null,
             totalMarks: computedTotalMarks,
-            passingPercentage: 60,
+            passingPercentage: 70,
             durationMinutes: 60,
             allowedAttempts: 1,
             randomizeQuestions: false,
@@ -89,10 +86,13 @@ export function useExamBuilder(urlExamId: string | null) {
           body: { ...paper, totalMarks: computedTotalMarks },
         });
         setPaper(d);
+        setPapers((prev) => prev.map((p) => (p.id === d.id ? d : p)));
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save exam paper.');
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handlePublish = async () => {
@@ -104,16 +104,23 @@ export function useExamBuilder(urlExamId: string | null) {
     setSaving(true);
     setError(null);
     try {
-      const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}/publish`, { method: 'POST' });
+      const d = await apiFetch<ExamPaper>(`/api/admin/exam-papers/${paper.id}/publish`, {
+        method: 'POST',
+      });
       setPaper(d);
+      setPapers((prev) => prev.map((p) => (p.id === d.id ? d : p)));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to publish exam paper.');
+    } finally {
+      setSaving(false);
     }
-    finally { setSaving(false); }
   };
 
   const handleSaveQuestion = useCallback((saved: AdminExamQuestionWithOptions) => {
-    setQuestions((prev) => { const i = prev.findIndex((q) => q.id === saved.id); return i >= 0 ? prev.map((q) => (q.id === saved.id ? saved : q)) : [...prev, saved]; });
+    setQuestions((prev) => {
+      const i = prev.findIndex((q) => q.id === saved.id);
+      return i >= 0 ? prev.map((q) => (q.id === saved.id ? saved : q)) : [...prev, saved];
+    });
   }, []);
 
   const handleDelete = async (id: string) => {
@@ -122,13 +129,47 @@ export function useExamBuilder(urlExamId: string | null) {
   };
 
   const swapQuestions = async (idxA: number, idxB: number) => {
-    const a = questions[idxA]; const b = questions[idxB];
-    await Promise.all([putQuestion(a.id, { orderIndex: b.orderIndex }), putQuestion(b.id, { orderIndex: a.orderIndex })]);
-    setQuestions((prev) => { const arr = [...prev]; [arr[idxA], arr[idxB]] = [{ ...arr[idxA], orderIndex: arr[idxB].orderIndex }, { ...arr[idxB], orderIndex: arr[idxA].orderIndex }]; return arr; });
+    const a = questions[idxA];
+    const b = questions[idxB];
+    await Promise.all([
+      putQuestion(a.id, { orderIndex: b.orderIndex }),
+      putQuestion(b.id, { orderIndex: a.orderIndex }),
+    ]);
+    setQuestions((prev) => {
+      const arr = [...prev];
+      [arr[idxA], arr[idxB]] = [
+        { ...arr[idxA], orderIndex: arr[idxB].orderIndex },
+        { ...arr[idxB], orderIndex: arr[idxA].orderIndex },
+      ];
+      return arr;
+    });
   };
 
-  const handleMoveUp = (id: string) => { const i = questions.findIndex((q) => q.id === id); if (i > 0) swapQuestions(i, i - 1); };
-  const handleMoveDown = (id: string) => { const i = questions.findIndex((q) => q.id === id); if (i >= 0 && i < questions.length - 1) swapQuestions(i, i + 1); };
+  const handleMoveUp = (id: string) => {
+    const i = questions.findIndex((q) => q.id === id);
+    if (i > 0) void swapQuestions(i, i - 1);
+  };
+  const handleMoveDown = (id: string) => {
+    const i = questions.findIndex((q) => q.id === id);
+    if (i >= 0 && i < questions.length - 1) void swapQuestions(i, i + 1);
+  };
 
-  return { examinations, selectedExamId, setSelectedExamId, paper, questions, computedTotalMarks, loading, saving, error, handleChange, handleSaveDraft, handlePublish, handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown };
+  return {
+    examinations,
+    selectedExamId,
+    setSelectedExamId,
+    paper,
+    questions,
+    computedTotalMarks,
+    loading,
+    saving,
+    error,
+    handleChange,
+    handleSaveDraft,
+    handlePublish,
+    handleSaveQuestion,
+    handleDelete,
+    handleMoveUp,
+    handleMoveDown,
+  };
 }

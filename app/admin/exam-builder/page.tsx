@@ -11,16 +11,13 @@ import { ExamPreviewModal } from './ExamPreviewModal';
 import { useExamBuilder } from './useExamBuilder';
 import { AdminExamQuestionWithOptions } from '@/types/exam';
 
-const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
-
 function ExamBuilderInner() {
   const searchParams = useSearchParams();
   const urlExamId = searchParams.get('examId');
 
   const {
     examinations, selectedExamId, setSelectedExamId,
-    paper, questions, computedTotalMarks, loading, saving,
-    error,
+    paper, questions, computedTotalMarks, loading, saving, error,
     handleChange, handleSaveDraft, handlePublish,
     handleSaveQuestion, handleDelete, handleMoveUp, handleMoveDown,
   } = useExamBuilder(urlExamId);
@@ -29,20 +26,19 @@ function ExamBuilderInner() {
   const [editingQuestion, setEditingQuestion] = useState<AdminExamQuestionWithOptions | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  if (loading) return <div className="p-8 text-sm text-[#737B75]">Loading…</div>;
+  if (loading) {
+    return <div className="p-8 text-sm text-[#737B75]">Loading examinations…</div>;
+  }
 
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6">
         <h1 className="font-display text-2xl font-semibold text-[#173D35]">Exam Builder</h1>
-        <p className="text-sm text-[#525D56] mt-1">Build and manage question papers for written examinations.</p>
+        <p className="text-sm text-[#525D56] mt-1">
+          Build and manage question papers for written examinations. Select an examination, configure the paper settings, then add questions.
+        </p>
       </div>
 
-      {isMock && (
-        <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl px-5 py-3.5 text-xs text-[#525D56]">
-          <strong className="text-[#173D35]">Demo mode:</strong> Exam builder displays mock data. API calls are disabled.
-        </div>
-      )}
       {error && (
         <div role="alert" className="bg-[#FDF3F2] border border-[#F0C7C3] rounded-xl px-5 py-3.5 text-xs text-[#B42318]">
           {error}
@@ -58,8 +54,8 @@ function ExamBuilderInner() {
           saving={saving}
           onExamSelect={setSelectedExamId}
           onChange={handleChange}
-          onSaveDraft={handleSaveDraft}
-          onPublish={handlePublish}
+          onSaveDraft={() => void handleSaveDraft()}
+          onPublish={() => void handlePublish()}
         />
 
         <div className="space-y-4">
@@ -68,7 +64,7 @@ function ExamBuilderInner() {
             addDisabled={!paper}
             onAdd={() => { setEditingQuestion(null); setQuestionModalOpen(true); }}
             onEdit={(q) => { setEditingQuestion(q); setQuestionModalOpen(true); }}
-            onDelete={handleDelete}
+            onDelete={(id) => void handleDelete(id)}
             onMoveUp={handleMoveUp}
             onMoveDown={handleMoveDown}
           />

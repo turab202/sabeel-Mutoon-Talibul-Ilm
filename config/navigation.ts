@@ -67,7 +67,6 @@ export const WORKSPACE_NAVIGATION: Record<UserRole, NavItem[]> = {
     { label: 'Students', href: '/admin/students', iconName: 'Users', section: 'Admissions & People' },
     { label: 'Teachers', href: '/admin/teachers', iconName: 'GraduationCap', section: 'Admissions & People' },
     { label: 'Batches', href: '/admin/batches', iconName: 'Layers', section: 'Batches & Curriculum' },
-    { label: 'Courses', href: '/admin/courses', iconName: 'BookOpen', section: 'Batches & Curriculum' },
     { label: 'Mutoon', href: '/admin/mutoon', iconName: 'Library', section: 'Batches & Curriculum' },
     { label: 'Materials & Assignments', href: '/admin/materials', iconName: 'FileText', section: 'Batches & Curriculum' },
     { label: 'Schedules', href: '/admin/schedules', iconName: 'CalendarRange', section: 'Batches & Curriculum' },

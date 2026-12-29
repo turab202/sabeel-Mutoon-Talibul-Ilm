@@ -101,6 +101,7 @@ function RealAdminTeachersPage() {
               .split(',')
               .map((d) => d.trim())
               .filter(Boolean),
+            batchIds: selectedBatchIds,
           },
         },
       );

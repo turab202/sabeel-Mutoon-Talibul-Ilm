@@ -14,7 +14,7 @@ import { num } from '@/types/api';
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 export default function TeacherBatchesPage() {
-  const { activeTeacher, batches, mutoon, courses } = useSabeel();
+  const { activeTeacher, batches, mutoon } = useSabeel();
 
   const batchesQuery = useTeacherBatches();
   const progressQuery = useTeacherProgress();
@@ -148,7 +148,6 @@ export default function TeacherBatchesPage() {
           const completedBooks = mutoon.filter((m) =>
             batch.completedMutoonIds.includes(m.id)
           );
-          const batchCourses = courses.filter((c) => c.batchId === batch.id);
 
           return (
             <Card key={batch.id}>
@@ -179,12 +178,6 @@ export default function TeacherBatchesPage() {
                     <span className="text-[#737B75]">Weekly Thathbeet</span>
                     <span className="font-medium text-[#202923]">
                       {batch.weeklyThathbeetEnabled ? 'Active' : 'Paused (no completed Mutoon)'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#737B75]">Active Courses</span>
-                    <span className="font-mono-tabular text-[#202923]">
-                      {batchCourses.length}
                     </span>
                   </div>
                 </div>

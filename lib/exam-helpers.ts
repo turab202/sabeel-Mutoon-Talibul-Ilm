@@ -69,9 +69,11 @@ export async function autoGradeSession(
     .limit(1);
   if (!session) throw new Error('Session not found: ' + sessionId);
 
-  const paper = await d.query.examPapers.findFirst({
-    where: eq(schema.examPapers.id, session.paperId),
-  });
+  const [paper] = await d
+    .select()
+    .from(schema.examPapers)
+    .where(eq(schema.examPapers.id, session.paperId))
+    .limit(1);
   if (!paper) throw new Error('Paper not found: ' + session.paperId);
 
   // Fetch all answers for session, joined with the option's isCorrect and question marks

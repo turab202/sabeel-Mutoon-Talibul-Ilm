@@ -50,7 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       action: 'session_graded', resourceType: 'exam_session', resourceId: session.id,
     });
 
-    return ok({ sessionId: session.id, score: result.score, percentage: result.percentage, passed: result.passed });
+    return ok({ sessionId: session.id, score: result.score, percentage: result.percentage, passed: result.passed, autoSubmitted: autoSubmit });
   } catch (error) {
     return err(error);
   }

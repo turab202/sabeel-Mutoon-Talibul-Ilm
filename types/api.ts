@@ -263,6 +263,8 @@ export interface ApiExaminationRow {
   batchId: string;
   mutoonId: string;
   title: string;
+  description?: string | null;
+  instructions?: string | null;
   type: 'oral' | 'written';
   scheduledDate: string;
   timeSlot: string;
@@ -276,6 +278,8 @@ export interface ApiExaminationRow {
 
 /** GET /api/student/examinations — exam row + eligibility/paper/session picks. */
 export type ApiStudentExaminationRow = ApiExaminationRow & {
+  description?: string | null;
+  instructions?: string | null;
   eligibility: {
     isEligible: boolean;
     eligibilitySource: string;
