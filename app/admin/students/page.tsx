@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Edit3, KeyRound, UserPlus, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Edit3, KeyRound, Trash2, UserPlus, X } from 'lucide-react';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { Button } from '@/components/ui/Button';
 import { DataColumn, DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select } from '@/components/ui/Input';
 import { useAdminStudents } from '@/hooks/admin/useAdminStudents';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
@@ -25,6 +25,7 @@ function RealAdminStudentsPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<ApiAdminStudentRow | null>(null);
+  const [deleteStudent, setDeleteStudent] = useState<ApiAdminStudentRow | null>(null);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -133,6 +134,22 @@ function RealAdminStudentsPage() {
 
   const availableGroupsForBatch = recitalGroups.filter((g) => g.batchId === batchId);
 
+  const handleDeleteStudent = async () => {
+    if (!deleteStudent) return;
+    setSubmitting(true);
+    try {
+      await apiFetch(`/api/admin/students/${deleteStudent.id}`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+      setNotice(`Permanently removed ${deleteStudent.fullName} from the system.`);
+      setDeleteStudent(null);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Student deletion was prevented.');
+      setDeleteStudent(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const columns: DataColumn<ApiAdminStudentRow>[] = [
     {
       key: 'name',
@@ -184,10 +201,16 @@ function RealAdminStudentsPage() {
       header: 'Manage',
       align: 'right',
       render: (row) => (
-        <Button variant="outline" size="sm" onClick={() => openEditModal(row)}>
-          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Edit</span>
-        </Button>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => openEditModal(row)}>
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Edit</span>
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => setDeleteStudent(row)}>
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Delete</span>
+          </Button>
+        </div>
       ),
     },
   ];
@@ -363,6 +386,16 @@ function RealAdminStudentsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteStudent)}
+        onClose={() => setDeleteStudent(null)}
+        onConfirm={() => void handleDeleteStudent()}
+        title={`Delete ${deleteStudent?.fullName ?? 'student'}?`}
+        message="This will permanently remove the student account and all associated data. This action cannot be undone."
+        confirmLabel="Delete Student"
+        variant="danger"
+      />
     </div>
   );
 }
@@ -373,11 +406,12 @@ import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { StudentProfile } from '@/types/domain';
 
 function MockAdminStudentsPage() {
-  const { students, batches, recitalGroups, createStudentMock, updateStudentMock } = useSabeel();
+  const { students, batches, recitalGroups, createStudentMock, updateStudentMock, deleteStudentMock } = useSabeel();
 
   const [notice, setNotice] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<StudentProfile | null>(null);
+  const [deleteStudent, setDeleteStudent] = useState<StudentProfile | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -454,6 +488,13 @@ function MockAdminStudentsPage() {
     setModalOpen(false);
   };
 
+  const handleDeleteStudent = () => {
+    if (!deleteStudent) return;
+    deleteStudentMock(deleteStudent.id);
+    setNotice(`Permanently removed ${deleteStudent.fullName} from the system.`);
+    setDeleteStudent(null);
+  };
+
   const columns: DataColumn<StudentProfile>[] = [
     {
       key: 'name',
@@ -505,10 +546,16 @@ function MockAdminStudentsPage() {
       header: 'Manage',
       align: 'right',
       render: (row) => (
-        <Button variant="outline" size="sm" onClick={() => openEditModal(row)}>
-          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Edit</span>
-        </Button>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => openEditModal(row)}>
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Edit</span>
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => setDeleteStudent(row)}>
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Delete</span>
+          </Button>
+        </div>
       ),
     },
   ];
@@ -662,6 +709,16 @@ function MockAdminStudentsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteStudent)}
+        onClose={() => setDeleteStudent(null)}
+        onConfirm={handleDeleteStudent}
+        title={`Delete ${deleteStudent?.fullName ?? 'student'}?`}
+        message="This will permanently remove the student account and all associated data. This action cannot be undone."
+        confirmLabel="Delete Student"
+        variant="danger"
+      />
     </div>
   );
 }

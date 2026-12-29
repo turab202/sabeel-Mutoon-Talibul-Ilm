@@ -243,6 +243,7 @@ interface SabeelContextValue {
     status: StudentProfile['status'];
     timeZone: string;
   }) => void;
+  deleteStudentMock: (studentId: string) => void;
   createTeacherMock: (params: {
     fullName: string;
     title: string;
@@ -1170,6 +1171,10 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const deleteStudentMock = (studentId: string) => {
+    setStudents((prev) => prev.filter((s) => s.id !== studentId));
+  };
+
   const createTeacherMock = (params: {
     fullName: string;
     title: string;
@@ -1641,6 +1646,7 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
         setBatchStatusMock,
         createStudentMock,
         updateStudentMock,
+        deleteStudentMock,
         createTeacherMock,
         updateTeacherBatchesMock,
         createMutoonMock,

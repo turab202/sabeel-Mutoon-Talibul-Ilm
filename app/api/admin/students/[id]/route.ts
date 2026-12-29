@@ -63,3 +63,27 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return err(error);
   }
 }
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    if (!(await hasPermission(user.sub, 'manage_users'))) throw new ApiError(403, 'Forbidden');
+    const { id } = await params;
+
+    const [student] = await db
+      .select({ id: schema.studentProfiles.id })
+      .from(schema.studentProfiles)
+      .where(eq(schema.studentProfiles.id, id))
+      .limit(1);
+
+    if (!student) throw new ApiError(404, 'Student not found');
+
+    await db.delete(schema.studentProfiles).where(eq(schema.studentProfiles.id, id));
+    await db.delete(schema.users).where(eq(schema.users.id, id));
+
+    return ok({ deleted: true });
+  } catch (error) {
+    return err(error);
+  }
+}

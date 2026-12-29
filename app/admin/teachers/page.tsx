@@ -259,32 +259,35 @@ function RealAdminTeachersPage() {
           const assigned = batches.filter((b) => (teacher.batchIds ?? []).includes(b.id));
           return (
             <Card key={teacher.id}>
-              <CardHeader
-                title={teacher.fullName}
-                subtitle={`${teacher.title} · ${teacher.timeZone}`}
-                action={
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Button variant="outline" size="sm" onClick={() => openEditTeacher(teacher)}>
-                      <Edit3 className="w-3.5 h-3.5" /> <span>Edit</span>
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => openAssignModal(teacher)}>
-                      <GraduationCap className="w-3.5 h-3.5" /> <span>Assign</span>
-                    </Button>
-                    {teacher.isActive ? (
-                      <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, false)}>
-                        <UserX className="w-3.5 h-3.5" /> <span>Deactivate</span>
-                      </Button>
-                    ) : (
-                      <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, true)}>
-                        <UserCheck className="w-3.5 h-3.5" /> <span>Reactivate</span>
-                      </Button>
-                    )}
-                    <Button variant="danger" size="sm" onClick={() => setDeleteTeacher(teacher)}>
-                      <Trash2 className="w-3.5 h-3.5" /> <span>Delete</span>
-                    </Button>
-                  </div>
-                }
-              />
+              {/* Header: name + subtitle */}
+              <div className="pb-4 border-b border-[#E7E9E3] space-y-1">
+                <h2 className="text-lg font-semibold text-[#202923]">{teacher.fullName}</h2>
+                <p className="text-sm text-[#737B75]">{teacher.title} · {teacher.timeZone}</p>
+              </div>
+
+              {/* Action buttons — wrappable row, never clips */}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => openEditTeacher(teacher)}>
+                  <Edit3 className="w-3.5 h-3.5" /> <span>Edit</span>
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => openAssignModal(teacher)}>
+                  <GraduationCap className="w-3.5 h-3.5" /> <span>Assign</span>
+                </Button>
+                {teacher.isActive ? (
+                  <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, false)}>
+                    <UserX className="w-3.5 h-3.5" /> <span>Deactivate</span>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => void setTeacherActive(teacher, true)}>
+                    <UserCheck className="w-3.5 h-3.5" /> <span>Reactivate</span>
+                  </Button>
+                )}
+                <Button variant="danger" size="sm" onClick={() => setDeleteTeacher(teacher)}>
+                  <Trash2 className="w-3.5 h-3.5" /> <span>Delete</span>
+                </Button>
+              </div>
+
+              {/* Card body */}
               <div className="mt-4 space-y-3 text-sm">
                 <p className="text-xs text-[#737B75]">
                   Email: <span className="text-[#202923]">{teacher.email}</span> · Focus:{' '}
