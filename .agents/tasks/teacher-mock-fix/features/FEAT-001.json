@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Create the teacher submissions API route and React Query hook. No /api/teacher/submissions route exists today. TeacherSubmissionReviewWorkspace reads mock `submissions` from useSabeel() in production. This feature builds the data layer: a new API route that queries audio_submissions scoped to user.teacherBatchIds, an ApiTeacherSubmissionRow type, and a useTeacherSubmissions hook that wraps it.",
+  "status": "completed",
+  "steps": [
+    "Add `ApiTeacherSubmissionRow` interface to types/api.ts, below the existing `ApiSubmission` interface (~line 190). Fields: id: string; studentId: string; studentFullName: string; batchId: string; batchCode: string; assignmentId: string | null; category: ApiAssignmentCategory; mutoonTitle: string; portionLabel: string; status: 'not_submitted' | 'draft' | 'submitted' | 'pending_review' | 'accepted'; assignedDate: string | null; submissionDate: string | null; submittedAt: string | null; durationSeconds: number; attemptNumber: number;",
+    "Create app/api/teacher/submissions/route.ts. Pattern: import getAuthUser, requireRole, ok, err, ApiError from lib/api-helpers; import db, schema from lib/db; import eq, inArray, and, desc from drizzle-orm. GET handler: (1) getAuthUser → requireRole teacher → const ids = user.teacherBatchIds ?? []; if empty return ok([]). (2) Read optional query params: batchId, category, date, status. (3) Validate category is one of daily_thathbeet|new_memorization|weekly_thathbeet if provided; validate status is all|submitted|not_submitted if provided. If batchId provided but not in ids throw ApiError(403). (4) Build filter list: inArray(schema.audioSubmissions.batchId, batchIds), plus optional eq(schema.audioSubmissions.category, category), eq(schema.audioSubmissions.submissionDate, date) OR eq(schema.audioSubmissions.assignedDate, date) for date filter (use `or` from drizzle-orm), status filter maps not_submitted→eq(status,'not_submitted'), submitted→not eq 'not_submitted' and not eq 'draft'. (5) Join audioSubmissions with users (studentFullName) and batches (batchCode). Select all ApiTeacherSubmissionRow fields. Order by desc(submittedAt). (6) return ok(rows).",
+    "Create hooks/teacher/useTeacherSubmissions.ts. Export interface TeacherSubmissionsFilters { batchId?: string; category?: ApiAssignmentCategory; date?: string; status?: 'all' | 'submitted' | 'not_submitted'; }. Export function useTeacherSubmissions(filters?: TeacherSubmissionsFilters). Follow exact pattern of hooks/teacher/useTeacherBatches.ts: use useSessionGate, useQuery with queryKey ['teacher','submissions', batchId??null, category??null, date??null, status??null], queryFn builds URLSearchParams and calls apiFetch<ApiTeacherSubmissionRow[]>('/api/teacher/submissions?...')."
+  ],
+  "acceptance_criteria": [
+    "GET /api/teacher/submissions returns HTTP 200 with an array when called with a valid teacher JWT",
+    "GET /api/teacher/submissions?batchId=X returns 403 if batchId is not in the teacher's assigned batches",
+    "GET /api/teacher/submissions?category=daily_thathbeet returns only daily_thathbeet rows",
+    "useTeacherSubmissions hook compiles without TypeScript errors",
+    "npm run build completes with zero errors after this FEAT"
+  ],
+  "verification": [
+    "npm run build — must complete with zero TypeScript errors"
+  ],
+  "blocked_reason": null,
+  "findings": "ApiTeacherSubmissionRow added to types/api.ts. The DB audio_submissions table only has status values 'not_submitted' and 'submitted' (enforced by check constraint); the type interface uses a wider union matching the spec ('not_submitted'|'draft'|'submitted'|'pending_review'|'accepted') for forward compatibility. The route joins audioSubmissions→users (for studentFullName) and audioSubmissions→batches (for batchCode). The 'submitted' status filter maps to eq(status,'submitted') since the DB has no 'draft'/'pending_review'/'accepted' values today. Next step (FEAT-002) can consume useTeacherSubmissions in TeacherSubmissionReviewWorkspace to replace mock data."
+}

@@ -187,6 +187,25 @@ export interface ApiSubmission {
   updatedAt: string;
 }
 
+/** GET /api/teacher/submissions — submission rows enriched with student name and batch code. */
+export interface ApiTeacherSubmissionRow {
+  id: string;
+  studentId: string;
+  studentFullName: string;
+  batchId: string;
+  batchCode: string;
+  assignmentId: string | null;
+  category: ApiAssignmentCategory;
+  mutoonTitle: string;
+  portionLabel: string;
+  status: 'not_submitted' | 'draft' | 'submitted' | 'pending_review' | 'accepted';
+  assignedDate: string | null;
+  submissionDate: string | null;
+  submittedAt: string | null;
+  durationSeconds: number;
+  attemptNumber: number;
+}
+
 /** GET /api/admin/submissions — count-only aggregate per batch. */
 export interface ApiSubmissionCountRow {
   batchId: string;
