@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { AnyPgColumn, check, date, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { AnyPgColumn, boolean, check, date, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { batches } from './batches';
 import { studentProfiles, teacherProfiles } from './profiles';
 
@@ -48,6 +48,8 @@ export const recitalAttendance = pgTable(
       .notNull()
       .references((): AnyPgColumn => studentProfiles.id),
     participationStatus: text('participation_status').notNull().default('absent'),
+    recitedFullMatn: boolean('recited_full_matn').notNull().default(false),
+    oralExamMark: numeric('oral_exam_mark', { precision: 5, scale: 2 }),
     marksAwarded: numeric('marks_awarded', { precision: 5, scale: 2 }),
     teacherNotes: text('teacher_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),

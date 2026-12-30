@@ -68,8 +68,29 @@
     {
       "idx": 9,
       "version": "7",
+      "when": 1798505241990,
+      "tag": "0009_batch_curriculum_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798566000000,
+      "tag": "0010_registration_form_configuration",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
       "when": 1798503679682,
       "tag": "0009_batch_curriculum_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798569890561,
+      "tag": "0010_spicy_killer_shrike",
       "breakpoints": true
     }
   ]

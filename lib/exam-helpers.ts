@@ -143,7 +143,10 @@ export async function computeEligibility(
 
   if (!latestSession) return;
 
-  // Students who actually recited (participated) in that session
+  // Students who recited the complete Matn in that session.
+  // recited_full_matn=true is the trigger for BOTH written and oral exam eligibility.
+  // Simply participating (attended) is NOT sufficient — the student must have
+  // recited the full current Matn in the last session before the exam.
   const attended = await d
     .select({ studentId: schema.recitalAttendance.studentId })
     .from(schema.recitalAttendance)
@@ -151,6 +154,7 @@ export async function computeEligibility(
       and(
         eq(schema.recitalAttendance.sessionId, latestSession.id),
         eq(schema.recitalAttendance.participationStatus, 'participated'),
+        eq(schema.recitalAttendance.recitedFullMatn, true),
       ),
     );
 

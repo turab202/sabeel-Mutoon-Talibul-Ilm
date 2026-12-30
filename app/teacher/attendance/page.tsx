@@ -286,6 +286,14 @@ function RealSessionCard({ session, group, students }: RealSessionCardProps) {
     students.forEach((s) => { init[s.id] = 'absent'; });
     return init;
   });
+  // recitedFullMatn[studentId] — did the student recite the complete current Matn?
+  // Required for BOTH written and oral exam eligibility.
+  const [recitedFullMatn, setRecitedFullMatn] = useState<Record<string, boolean>>({});
+  // isOralExamSession — teacher marks this session as an oral exam session
+  // Only then do the oralExamMark fields appear.
+  const [isOralExamSession, setIsOralExamSession] = useState(false);
+  // oralExamMark[studentId] — only filled when isOralExamSession=true
+  const [oralExamMarks, setOralExamMarks] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -294,11 +302,21 @@ function RealSessionCard({ session, group, students }: RealSessionCardProps) {
   const handleSave = () => {
     setSaving(true);
     setSaveError(null);
-    const participations = students.map((s) => ({
-      studentId: s.id,
-      participated: attendance[s.id] === 'participated',
-      teacherNotes: notes[s.id]?.trim() || undefined,
-    }));
+    const participations = students.map((s) => {
+      const participated = attendance[s.id] === 'participated';
+      const rawMark = oralExamMarks[s.id]?.trim();
+      const oralExamMark =
+        isOralExamSession && participated && rawMark !== '' && rawMark !== undefined
+          ? parseFloat(rawMark)
+          : null;
+      return {
+        studentId: s.id,
+        participated,
+        recitedFullMatn: participated ? (recitedFullMatn[s.id] ?? false) : false,
+        oralExamMark: isNaN(oralExamMark as number) ? null : oralExamMark,
+        teacherNotes: notes[s.id]?.trim() || undefined,
+      };
+    });
     apiFetch(`/api/teacher/recital-sessions/${session.id}/attendance`, {
       method: 'POST',
       body: { participations },
@@ -324,47 +342,123 @@ function RealSessionCard({ session, group, students }: RealSessionCardProps) {
         subtitle={`${session.timeLabel} · Material: ${session.revisionMaterial}`}
       />
       <div className="mt-4 space-y-4">
+
+        {/* Oral exam session toggle */}
+        <div className="flex items-center gap-3 p-3 bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg">
+          <input
+            id={`oral-exam-toggle-${session.id}`}
+            type="checkbox"
+            checked={isOralExamSession}
+            onChange={(e) => setIsOralExamSession(e.target.checked)}
+            className="w-4 h-4 rounded border-[#D4D8CE] accent-[#173D35] cursor-pointer"
+          />
+          <label htmlFor={`oral-exam-toggle-${session.id}`} className="text-sm font-medium text-[#202923] cursor-pointer select-none">
+            This session includes an oral exam — enable marks entry
+          </label>
+        </div>
+
         <div className="space-y-2">
           {students.length === 0 ? (
             <p className="text-sm text-[#737B75]">No students found for this session&apos;s batch.</p>
           ) : (
             <div className="divide-y divide-[#E7E9E3]">
-              {students.map((student) => (
-                <div key={student.id} className="py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                  <div className="md:col-span-3 font-medium text-sm text-[#202923]">
-                    {student.fullName}
+              {students.map((student) => {
+                const participated = attendance[student.id] === 'participated';
+                return (
+                  <div key={student.id} className="py-3 space-y-2">
+                    {/* Row 1: name + participated/absent buttons */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                      <div className="md:col-span-3 font-medium text-sm text-[#202923]">
+                        {student.fullName}
+                      </div>
+                      <div className="md:col-span-3 flex gap-2">
+                        <Button
+                          size="sm"
+                          variant={participated ? 'primary' : 'outline'}
+                          onClick={() =>
+                            setAttendance((prev) => ({ ...prev, [student.id]: 'participated' }))
+                          }
+                        >
+                          Participated
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={!participated ? 'primary' : 'outline'}
+                          onClick={() => {
+                            setAttendance((prev) => ({ ...prev, [student.id]: 'absent' }));
+                            // Clear matn + mark when marked absent
+                            setRecitedFullMatn((prev) => ({ ...prev, [student.id]: false }));
+                            setOralExamMarks((prev) => ({ ...prev, [student.id]: '' }));
+                          }}
+                        >
+                          Absent
+                        </Button>
+                      </div>
+                      <div className="md:col-span-6">
+                        <Input
+                          value={notes[student.id] ?? ''}
+                          onChange={(e) =>
+                            setNotes((prev) => ({ ...prev, [student.id]: e.target.value }))
+                          }
+                          placeholder="Teacher notes (optional)"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Row 2: recitedFullMatn + oralExamMark — only when participated */}
+                    {participated && (
+                      <div className="ml-0 md:ml-[25%] flex flex-wrap items-center gap-4 pl-1">
+                        {/* Recited full Matn checkbox — required for exam eligibility */}
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={recitedFullMatn[student.id] ?? false}
+                            onChange={(e) =>
+                              setRecitedFullMatn((prev) => ({
+                                ...prev,
+                                [student.id]: e.target.checked,
+                              }))
+                            }
+                            className="w-4 h-4 rounded border-[#D4D8CE] accent-[#173D35]"
+                          />
+                          <span className="text-xs font-medium text-[#202923]">
+                            Recited complete Matn
+                            <span className="ml-1 text-[#1E6B4B] font-semibold">(exam eligibility)</span>
+                          </span>
+                        </label>
+
+                        {/* Oral exam mark — only shown when session is oral exam */}
+                        {isOralExamSession && (
+                          <div className="flex items-center gap-2">
+                            <label
+                              htmlFor={`oral-mark-${student.id}`}
+                              className="text-xs font-medium text-[#202923] whitespace-nowrap"
+                            >
+                              Oral exam mark:
+                            </label>
+                            <input
+                              id={`oral-mark-${student.id}`}
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.5"
+                              value={oralExamMarks[student.id] ?? ''}
+                              onChange={(e) =>
+                                setOralExamMarks((prev) => ({
+                                  ...prev,
+                                  [student.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="0–100"
+                              className="w-24 h-8 px-2 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-sm text-[#202923] text-center focus:outline-none focus:ring-1 focus:ring-[#173D35]"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <div className="md:col-span-3 flex gap-2">
-                    <Button
-                      size="sm"
-                      variant={attendance[student.id] === 'participated' ? 'primary' : 'outline'}
-                      onClick={() =>
-                        setAttendance((prev) => ({ ...prev, [student.id]: 'participated' }))
-                      }
-                    >
-                      Participated
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={attendance[student.id] === 'absent' ? 'primary' : 'outline'}
-                      onClick={() =>
-                        setAttendance((prev) => ({ ...prev, [student.id]: 'absent' }))
-                      }
-                    >
-                      Absent
-                    </Button>
-                  </div>
-                  <div className="md:col-span-6">
-                    <Input
-                      value={notes[student.id] ?? ''}
-                      onChange={(e) =>
-                        setNotes((prev) => ({ ...prev, [student.id]: e.target.value }))
-                      }
-                      placeholder="Teacher notes (optional)"
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

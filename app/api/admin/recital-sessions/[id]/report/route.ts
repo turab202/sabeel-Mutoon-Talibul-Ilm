@@ -27,19 +27,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     let recorded = 0;
     for (const p of participations) {
-      const { studentId, participated } = p;
+      const { studentId, participated, recitedFullMatn, oralExamMark, teacherNotes } = p as {
+        studentId?: string;
+        participated?: boolean;
+        recitedFullMatn?: boolean;
+        oralExamMark?: number | null;
+        teacherNotes?: string;
+      };
       if (!studentId) continue;
+
+      const resolvedOralMark =
+        participated && oralExamMark != null ? String(oralExamMark) : null;
+
       await db
         .insert(schema.recitalAttendance)
         .values({
           sessionId: id,
           studentId,
           participationStatus: participated ? 'participated' : 'absent',
+          recitedFullMatn: participated ? (recitedFullMatn ?? false) : false,
+          oralExamMark: resolvedOralMark,
+          teacherNotes: teacherNotes ?? null,
         })
         .onConflictDoUpdate({
           target: [schema.recitalAttendance.sessionId, schema.recitalAttendance.studentId],
           set: {
             participationStatus: participated ? 'participated' : 'absent',
+            recitedFullMatn: participated ? (recitedFullMatn ?? false) : false,
+            oralExamMark: resolvedOralMark,
+            teacherNotes: teacherNotes ?? null,
             updatedAt: new Date(),
           },
         });
