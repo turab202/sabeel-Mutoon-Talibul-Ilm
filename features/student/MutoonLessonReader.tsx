@@ -45,7 +45,7 @@ function toPortionPackView(row: ApiWeeklyPortionRow): WeeklyPortionPack {
     portionLabel: row.portionLabel,
     publishedAt: row.publishedAt,
     teacherName: row.teacherName,
-    arabicTextSlide: row.arabicTextSlide,
+    arabicTextSlide: row.arabicTextSlide || row.portionLabel,
     englishBookHeading: row.englishBookHeading ?? undefined,
     audioTitle: row.audioTitle,
     audioUrl: media.audioUrl,

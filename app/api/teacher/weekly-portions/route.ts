@@ -13,11 +13,29 @@ export async function GET(request: Request) {
     const ids = user.teacherBatchIds ?? [];
     if (ids.length === 0) return ok([]);
 
-    const rows = await db
+    const packs = await db
       .select()
       .from(schema.weeklyPortionPacks)
       .where(inArray(schema.weeklyPortionPacks.batchId, ids))
       .orderBy(desc(schema.weeklyPortionPacks.weekNumber));
+
+    // Embed the linked assignment row on each pack (category/due-date edit prefill).
+    const packIds = packs.map((p) => p.id);
+    const assignmentsByPackId: Record<string, typeof schema.assignments.$inferSelect> = {};
+    if (packIds.length > 0) {
+      const allAssignments = await db
+        .select()
+        .from(schema.assignments)
+        .where(inArray(schema.assignments.weeklyPortionId, packIds));
+      for (const a of allAssignments) {
+        if (a.weeklyPortionId) assignmentsByPackId[a.weeklyPortionId] = a;
+      }
+    }
+
+    const rows = packs.map((p) => ({
+      ...p,
+      assignment: assignmentsByPackId[p.id] ?? null,
+    }));
 
     return ok(rows);
   } catch (error) {
@@ -41,9 +59,9 @@ export async function POST(request: Request) {
     } = body ?? {};
 
     if (!ids.includes(batchId)) throw new ApiError(403, 'Batch not in your assignments');
-    if (!mutoonId || !weekNumber || !title || !portionLabel || !publishedAt ||
-        !teacherName || !arabicTextSlide || !audioTitle ||
-        audioDurationSeconds === undefined || !explanationNotes) {
+    // arabicTextSlide / audioTitle / explanationNotes / audioDurationSeconds are
+    // optional-with-defaults: the rich form falls back to the portion label server-side.
+    if (!weekNumber || !title || !portionLabel || !publishedAt || !teacherName) {
       throw new ApiError(400, 'Missing required fields');
     }
 
@@ -54,10 +72,20 @@ export async function POST(request: Request) {
       ? (category as Category)
       : 'new_memorization';
 
+    const [batch] = await db
+      .select({
+        id: schema.batches.id,
+        currentMutoonId: schema.batches.currentMutoonId,
+        weeklyThathbeetOverride: schema.batches.weeklyThathbeetOverride,
+      })
+      .from(schema.batches)
+      .where(eq(schema.batches.id, batchId))
+      .limit(1);
+    if (!batch) throw new ApiError(400, 'Batch not found');
+
     if (resolvedCategory === 'weekly_thathbeet') {
-      const [batch] = await db.select().from(schema.batches).where(eq(schema.batches.id, batchId)).limit(1);
       const [settings] = await db.select().from(schema.platformSettings).where(eq(schema.platformSettings.id, 1)).limit(1);
-      if (!batch || !settings) throw new ApiError(500, 'Configuration not found');
+      if (!settings) throw new ApiError(500, 'Configuration not found');
       const active = isWeeklyThathbeetActive(
         batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
         settings.weeklyThathbeetDefaultEnabled,
@@ -65,14 +93,37 @@ export async function POST(request: Request) {
       if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
     }
 
-    // Resolve courseId server-side when client omits it (or sent batchId as workaround).
-    // The courses table has a unique constraint on (batchId, mutoonId).
-    let courseId = clientCourseId;
-    if (!courseId || courseId === batchId) {
+    const parsedWeek = parseInt(weekNumber);
+
+    // Duplicate-week guard — the teacher form surfaces this as a friendly message.
+    const [duplicate] = await db
+      .select({ id: schema.weeklyPortionPacks.id })
+      .from(schema.weeklyPortionPacks)
+      .where(
+        and(
+          eq(schema.weeklyPortionPacks.batchId, batchId),
+          eq(schema.weeklyPortionPacks.weekNumber, parsedWeek),
+        ),
+      )
+      .limit(1);
+    if (duplicate) {
+      throw new ApiError(409, 'A weekly portion already exists for this batch and week');
+    }
+
+    // Resolve courseId/mutoonId server-side when the client omits them (or sent the
+    // batch id as a legacy courseId workaround). The courses table has a unique
+    // constraint on (batchId, mutoonId).
+    const resolvedMutoonId = mutoonId ?? batch.currentMutoonId ?? undefined;
+    if (!resolvedMutoonId) {
+      throw new ApiError(400, 'Mutoon could not be resolved — select a Mutoon first');
+    }
+
+    let courseId = clientCourseId && clientCourseId !== batchId ? clientCourseId : undefined;
+    if (!courseId) {
       const [course] = await db
         .select({ id: schema.courses.id })
         .from(schema.courses)
-        .where(and(eq(schema.courses.batchId, batchId), eq(schema.courses.mutoonId, mutoonId)))
+        .where(and(eq(schema.courses.batchId, batchId), eq(schema.courses.mutoonId, resolvedMutoonId)))
         .limit(1);
       if (!course) {
         throw new ApiError(400, 'No course found for this batch and mutoon — please ask an admin to create the course first');
@@ -80,20 +131,38 @@ export async function POST(request: Request) {
       courseId = course.id;
     }
 
+    const slideText =
+      typeof arabicTextSlide === 'string' && arabicTextSlide.trim()
+        ? arabicTextSlide.trim()
+        : portionLabel;
+    const resolvedAudioTitle =
+      typeof audioTitle === 'string' && audioTitle.trim() ? audioTitle.trim() : portionLabel;
+    const resolvedNotes =
+      typeof explanationNotes === 'string' && explanationNotes.trim()
+        ? explanationNotes.trim()
+        : '';
+    const durationValue = Number(audioDurationSeconds);
+    const resolvedDuration = Number.isFinite(durationValue) && durationValue > 0
+      ? Math.round(durationValue)
+      : 0;
+    const publishedDate = String(publishedAt).slice(0, 10);
+
     const result = await db.transaction(async (tx) => {
       const [pack] = await tx
         .insert(schema.weeklyPortionPacks)
         .values({
-          batchId, courseId, mutoonId, weekNumber: parseInt(weekNumber),
-          title, portionLabel, publishedAt, teacherName, arabicTextSlide,
+          batchId, courseId, mutoonId: resolvedMutoonId,
+          weekNumber: parsedWeek,
+          title, portionLabel, publishedAt: publishedDate, teacherName,
+          arabicTextSlide: slideText,
           englishBookHeading: englishBookHeading ?? null,
-          audioTitle, audioStorageKey: audioStorageKey ?? null,
-          audioDurationSeconds: parseInt(audioDurationSeconds),
+          audioTitle: resolvedAudioTitle, audioStorageKey: audioStorageKey ?? null,
+          audioDurationSeconds: resolvedDuration,
           explanationAudioTitle: explanationAudioTitle ?? null,
           explanationAudioStorageKey: explanationAudioStorageKey ?? null,
           explanationAudioUrl: explanationAudioUrl ?? null,
           explanationAudioDurationSeconds: explanationAudioDurationSeconds ?? null,
-          explanationNotes,
+          explanationNotes: resolvedNotes,
           bookPageReference: bookPageReference ?? null,
           bookPdfStorageKey: bookPdfStorageKey ?? null,
           photoStorageKey: photoStorageKey ?? null,
@@ -103,13 +172,13 @@ export async function POST(request: Request) {
       const [assignment] = await tx
         .insert(schema.assignments)
         .values({
-          batchId, courseId, mutoonId,
+          batchId, courseId, mutoonId: resolvedMutoonId,
           category: resolvedCategory, source: 'weekly_portion',
           cadence: 'weekly_once', title, portionLabel,
-          arabicExcerpt: arabicTextSlide.slice(0, 500),
-          assignedDate: publishedAt,
-          dueDate: dueDate ? new Date(dueDate) : new Date(publishedAt),
-          weekNumber: parseInt(weekNumber),
+          arabicExcerpt: slideText.slice(0, 500),
+          assignedDate: publishedDate,
+          dueDate: dueDate ? new Date(dueDate) : new Date(publishedDate),
+          weekNumber: parsedWeek,
           weeklyPortionId: pack.id,
           createdBy: user.sub,
         })
