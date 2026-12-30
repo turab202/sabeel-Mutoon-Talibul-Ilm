@@ -88,7 +88,13 @@ interface FormModalProps {
   open: boolean;
   onClose: () => void;
   initial?: ApiRegistrationForm | null;
-  activeBatches: { id: string; code: string; name: string; status: string }[];
+  activeBatches: {
+    id: string;
+    code: string;
+    name: string;
+    status: string;
+    registrationOpen?: boolean;
+  }[];
   onSave: (payload: CreateFormPayload | UpdateFormPayload) => Promise<void>;
 }
 
@@ -141,6 +147,10 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
       setError('Title is required.');
       return;
     }
+    if (selectedBatchIds.length === 0) {
+      setError('Select at least one batch that is accepting registrations.');
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -164,15 +174,46 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
     }
   };
 
-  const eligibleBatches = activeBatches.filter((b) => b.status !== 'completed');
+  const eligibleBatches = activeBatches.filter(
+    (batch) =>
+      batch.status === 'enrolling' ||
+      batch.registrationOpen === true ||
+      selectedBatchIds.includes(batch.id),
+  );
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={initial ? 'Edit Registration Form' : 'Create Registration Form'}
+      size="lg"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <div className="sticky top-0 z-10 -mx-4 -mt-5 flex flex-wrap items-center gap-2 border-b border-[#E7E9E3] bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+          <span className="mr-auto text-xs text-[#525D56]">
+            Configure the public application below before publishing.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              document.getElementById('rf-public-content')?.scrollIntoView({ behavior: 'smooth' })
+            }
+          >
+            Edit Public Content
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              document.getElementById('rf-eligible-batches')?.scrollIntoView({ behavior: 'smooth' })
+            }
+          >
+            Choose Batches
+          </Button>
+        </div>
         {error && (
           <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -222,8 +263,12 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
           />
         </FieldWrapper>
 
-        <section className="space-y-3 border-y border-[#E7E9E3] py-4">
+        <section id="rf-public-content" className="scroll-mt-16 space-y-3 border-y border-[#E7E9E3] py-4">
           <h3 className="text-sm font-semibold text-[#202923]">Public Registration Content</h3>
+          <p className="text-xs text-[#737B75]">
+            These values are shown on the public new-admission page. They start with the current
+            default copy and are saved with this form.
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Registration Status Label" htmlFor="rf-registration-label">
               <Input
@@ -237,6 +282,27 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
                 id="rf-submit-label"
                 value={configuration.submitLabel}
                 onChange={(e) => setConfiguration((prev) => ({ ...prev, submitLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Personal Details Section Title" htmlFor="rf-personal-title">
+              <Input
+                id="rf-personal-title"
+                value={configuration.personalDetailsTitle}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, personalDetailsTitle: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Cohort & Recital Section Title" htmlFor="rf-cohort-title">
+              <Input
+                id="rf-cohort-title"
+                value={configuration.cohortRecitalTitle}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, cohortRecitalTitle: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Study Readiness Section Title" htmlFor="rf-study-title">
+              <Input
+                id="rf-study-title"
+                value={configuration.studyReadinessTitle}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, studyReadinessTitle: e.target.value }))}
               />
             </FieldWrapper>
             <FieldWrapper label="Supervision Section Title" htmlFor="rf-supervision-label">
@@ -393,6 +459,13 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
                 ] as const
               ).map(([fieldKey, defaultLabel]) => {
                 const field = configuration.fields[fieldKey];
+                const requiredForAdmission =
+                  fieldKey === 'fullName' ||
+                  fieldKey === 'email' ||
+                  fieldKey === 'phone' ||
+                  fieldKey === 'batch' ||
+                  fieldKey === 'gender' ||
+                  fieldKey === 'recitalGroup';
                 return (
                   <div key={fieldKey} className="grid grid-cols-1 gap-2 rounded-lg bg-[#FAF8F2] p-3">
                     <FieldWrapper label={`${defaultLabel} label`} htmlFor={`rf-field-${fieldKey}-label`}>
@@ -408,10 +481,25 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
                         }))}
                       />
                     </FieldWrapper>
+                    <FieldWrapper label={`${defaultLabel} placeholder`} htmlFor={`rf-field-${fieldKey}-placeholder`}>
+                      <Input
+                        id={`rf-field-${fieldKey}-placeholder`}
+                        value={field.placeholder ?? ''}
+                        onChange={(e) => setConfiguration((prev) => ({
+                          ...prev,
+                          fields: {
+                            ...prev.fields,
+                            [fieldKey]: { ...prev.fields[fieldKey], placeholder: e.target.value },
+                          },
+                        }))}
+                        placeholder="No placeholder"
+                      />
+                    </FieldWrapper>
                     <label className="flex items-center gap-2 text-xs text-[#525D56]">
                       <input
                         type="checkbox"
-                        checked={field.required}
+                        checked={requiredForAdmission || field.required}
+                        disabled={requiredForAdmission}
                         onChange={(e) => setConfiguration((prev) => ({
                           ...prev,
                           fields: {
@@ -421,7 +509,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
                         }))}
                         className="accent-[#173D35]"
                       />
-                      Required
+                      {requiredForAdmission ? 'Always required for admission' : 'Required'}
                     </label>
                   </div>
                 );
@@ -430,9 +518,12 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
           </section>
         </section>
 
-        <div>
+        <div id="rf-eligible-batches" className="scroll-mt-16">
           <p className="text-xs font-medium text-[#202923] mb-2">
-            Eligible Batches <span className="text-[#737B75]">(select all that apply)</span>
+            Eligible Batches{' '}
+            <span className="text-[#737B75]">
+              (choose at least one batch that is accepting registrations)
+            </span>
           </p>
           {eligibleBatches.length === 0 ? (
             <p className="text-xs text-[#737B75]">No active batches found.</p>
@@ -636,7 +727,7 @@ function RealAdminRegistrationFormsPage() {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <Button variant="outline" size="sm" onClick={() => setEditForm(form)}>
                     <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                    Edit
+                    Edit Form &amp; Content
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void handlePreview(form)}>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

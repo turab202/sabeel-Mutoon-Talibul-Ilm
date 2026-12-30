@@ -77,6 +77,32 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     const isOnboarding = applicationType === 'existing_student_onboarding';
 
+    if (!isOnboarding && !preferredBatchId) {
+      return NextResponse.json({ error: 'Please select an available batch' }, { status: 400 });
+    }
+    if (!isOnboarding && formId && !eligibleBatchIds.includes(preferredBatchId)) {
+      return NextResponse.json(
+        { error: 'The selected batch is not available on this registration form' },
+        { status: 400 },
+      );
+    }
+    if (!isOnboarding && preferredBatchId) {
+      const [batch] = await db
+        .select({
+          status: schema.batches.status,
+          registrationOpen: schema.batches.registrationOpen,
+        })
+        .from(schema.batches)
+        .where(eq(schema.batches.id, preferredBatchId))
+        .limit(1);
+      if (!batch || (batch.status !== 'enrolling' && !batch.registrationOpen)) {
+        return NextResponse.json(
+          { error: 'Registration is not open for the selected batch' },
+          { status: 400 },
+        );
+      }
+    }
+
     if (isOnboarding) {
       if (!fullName || !email || !email.includes('@') || !phone || !preferredBatchId) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -90,7 +116,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     } else {
       const requiredFields = registrationConfiguration.fields;
       if (
-        (requiredFields.fullName.required && !fullName)
+        !fullName
+        || !email
+        || !email.includes('@')
+        || !phone
+        || phone.trim().length < 6
+        || (requiredFields.fullName.required && !fullName)
         || (requiredFields.email.required && (!email || !email.includes('@')))
         || (requiredFields.phone.required && !phone)
         || (requiredFields.country.required && !country)
@@ -101,6 +132,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         || (requiredFields.age.required && !age)
         || (requiredFields.nationality.required && !nationality)
         || (requiredFields.gender.required && !gender)
+        || (requiredFields.recitalGroup.required && !recitalGroupPreference)
         || (requiredFields.motivation.required && !motivation)
       ) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -108,16 +140,6 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (!agreedExpectations || !agreedPrivacyCovenant) {
         return NextResponse.json(
           { error: 'Expectations and privacy covenant must be acknowledged' },
-          { status: 400 },
-        );
-      }
-      if (
-        preferredBatchId &&
-        eligibleBatchIds.length > 0 &&
-        !eligibleBatchIds.includes(preferredBatchId)
-      ) {
-        return NextResponse.json(
-          { error: 'The selected batch is not available on this registration form' },
           { status: 400 },
         );
       }

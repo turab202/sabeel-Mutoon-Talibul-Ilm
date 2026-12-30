@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
@@ -61,17 +61,47 @@ export async function PUT(
       if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
     }
 
-    // Build pack update — only override fields supplied in the request.
+    const parsedWeek = weekNumber !== undefined ? parseInt(weekNumber) : existingPack.weekNumber;
+
+    // Duplicate-week guard when the edit moves the pack to another week.
+    if (parsedWeek !== existingPack.weekNumber) {
+      const [duplicate] = await db
+        .select({ id: schema.weeklyPortionPacks.id })
+        .from(schema.weeklyPortionPacks)
+        .where(
+          and(
+            eq(schema.weeklyPortionPacks.batchId, existingPack.batchId),
+            eq(schema.weeklyPortionPacks.weekNumber, parsedWeek),
+            ne(schema.weeklyPortionPacks.id, id),
+          ),
+        )
+        .limit(1);
+      if (duplicate) {
+        throw new ApiError(409, 'A weekly portion already exists for this batch and week');
+      }
+    }
+
+    // Build pack update — only override fields supplied in the request. Explicit
+    // null values detach the asset (clear the storage key) so replaced uploads do
+    // not linger as stale student-facing assets.
     const packUpdate: Partial<typeof schema.weeklyPortionPacks.$inferInsert> = {};
     if (title !== undefined) packUpdate.title = title;
     if (portionLabel !== undefined) packUpdate.portionLabel = portionLabel;
-    if (arabicTextSlide !== undefined) packUpdate.arabicTextSlide = arabicTextSlide;
     if (englishBookHeading !== undefined) packUpdate.englishBookHeading = englishBookHeading;
-    if (weekNumber !== undefined) packUpdate.weekNumber = parseInt(weekNumber);
+    if (weekNumber !== undefined) packUpdate.weekNumber = parsedWeek;
     if (photoStorageKey !== undefined) packUpdate.photoStorageKey = photoStorageKey;
-    if (audioTitle !== undefined) packUpdate.audioTitle = audioTitle;
+    if (audioTitle !== undefined) {
+      packUpdate.audioTitle =
+        typeof audioTitle === 'string' && audioTitle.trim()
+          ? audioTitle.trim()
+          : (portionLabel ?? existingPack.portionLabel);
+    }
     if (audioStorageKey !== undefined) packUpdate.audioStorageKey = audioStorageKey;
-    if (audioDurationSeconds !== undefined) packUpdate.audioDurationSeconds = parseInt(audioDurationSeconds);
+    if (audioDurationSeconds !== undefined) {
+      const durationValue = Number(audioDurationSeconds);
+      packUpdate.audioDurationSeconds =
+        Number.isFinite(durationValue) && durationValue > 0 ? Math.round(durationValue) : 0;
+    }
     if (explanationAudioTitle !== undefined) packUpdate.explanationAudioTitle = explanationAudioTitle;
     if (explanationAudioStorageKey !== undefined) packUpdate.explanationAudioStorageKey = explanationAudioStorageKey;
     if (explanationAudioUrl !== undefined) packUpdate.explanationAudioUrl = explanationAudioUrl;
@@ -81,14 +111,26 @@ export async function PUT(
     if (bookPdfStorageKey !== undefined) packUpdate.bookPdfStorageKey = bookPdfStorageKey;
     if (courseId !== undefined) packUpdate.courseId = courseId;
     if (mutoonId !== undefined) packUpdate.mutoonId = mutoonId;
+    // arabicTextSlide is optional: fall back to the portion label when cleared.
+    if (arabicTextSlide !== undefined || portionLabel !== undefined) {
+      packUpdate.arabicTextSlide =
+        typeof arabicTextSlide === 'string' && arabicTextSlide.trim()
+          ? arabicTextSlide.trim()
+          : (portionLabel ?? existingPack.portionLabel);
+    }
 
-    // Build assignment update.
+    // Build assignment update — mirrors pack changes and keeps the linked row's
+    // course/mutoon pointers in sync with the pack.
     const resolvedTitle = title ?? existingAssignment?.title;
     const resolvedPortionLabel = portionLabel ?? existingAssignment?.portionLabel;
-    const resolvedArabicExcerpt = arabicTextSlide
-      ? arabicTextSlide.slice(0, 500)
-      : existingAssignment?.arabicExcerpt;
-    const resolvedWeekNumber = weekNumber ? parseInt(weekNumber) : existingAssignment?.weekNumber;
+    const resolvedSlide =
+      typeof arabicTextSlide === 'string' && arabicTextSlide.trim()
+        ? arabicTextSlide.trim()
+        : (portionLabel ?? existingPack.portionLabel);
+    const resolvedArabicExcerpt = existingAssignment
+      ? resolvedSlide.slice(0, 500)
+      : undefined;
+    const resolvedWeekNumber = weekNumber !== undefined ? parsedWeek : existingAssignment?.weekNumber;
     const resolvedDueDate = dueDate
       ? new Date(dueDate)
       : existingAssignment?.dueDate
@@ -111,6 +153,8 @@ export async function PUT(
         if (resolvedCategory !== undefined) assignmentUpdate.category = resolvedCategory;
         if (resolvedDueDate !== undefined) assignmentUpdate.dueDate = resolvedDueDate;
         if (resolvedWeekNumber !== undefined) assignmentUpdate.weekNumber = resolvedWeekNumber;
+        if (courseId !== undefined) assignmentUpdate.courseId = courseId;
+        if (mutoonId !== undefined) assignmentUpdate.mutoonId = mutoonId;
 
         const [a] = await tx
           .update(schema.assignments)
@@ -123,19 +167,25 @@ export async function PUT(
       return { pack: updatedPack, assignment: updatedAssignment };
     });
 
-    // After commit, clean up replaced storage objects.
+    // After commit, clean up replaced or detached storage objects. A field set to
+    // explicit null (detach) or to a new key (replace) retires the old object.
     const cleanupPromises: Promise<void>[] = [];
+    const detachOrReplace = (
+      incoming: unknown,
+      oldKey: string | null,
+    ): oldKey is string =>
+      Boolean(oldKey) && incoming !== undefined && incoming !== oldKey;
 
-    if (photoStorageKey && photoStorageKey !== existingPack.photoStorageKey && existingPack.photoStorageKey) {
+    if (detachOrReplace(photoStorageKey, existingPack.photoStorageKey)) {
       cleanupPromises.push(deleteFile('learning-materials', existingPack.photoStorageKey));
     }
-    if (audioStorageKey && audioStorageKey !== existingPack.audioStorageKey && existingPack.audioStorageKey) {
+    if (detachOrReplace(audioStorageKey, existingPack.audioStorageKey)) {
       cleanupPromises.push(deleteFile('learning-materials', existingPack.audioStorageKey));
     }
-    if (explanationAudioStorageKey && explanationAudioStorageKey !== existingPack.explanationAudioStorageKey && existingPack.explanationAudioStorageKey) {
+    if (detachOrReplace(explanationAudioStorageKey, existingPack.explanationAudioStorageKey)) {
       cleanupPromises.push(deleteFile('learning-materials', existingPack.explanationAudioStorageKey));
     }
-    if (bookPdfStorageKey && bookPdfStorageKey !== existingPack.bookPdfStorageKey && existingPack.bookPdfStorageKey) {
+    if (detachOrReplace(bookPdfStorageKey, existingPack.bookPdfStorageKey)) {
       cleanupPromises.push(deleteFile('learning-materials', existingPack.bookPdfStorageKey));
     }
 

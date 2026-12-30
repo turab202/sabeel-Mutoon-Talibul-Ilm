@@ -13,6 +13,9 @@ export type RegistrationFieldConfig = {
 export type RegistrationFormConfiguration = {
   registrationLabel: string;
   submitLabel: string;
+  personalDetailsTitle: string;
+  cohortRecitalTitle: string;
+  studyReadinessTitle: string;
   supervisionLabel: string;
   supervisionFallback: string;
   lessonsLabel: string;
@@ -48,6 +51,9 @@ export type RegistrationFormConfiguration = {
 export const DEFAULT_REGISTRATION_CONFIGURATION: RegistrationFormConfiguration = {
   registrationLabel: 'Registration Open',
   submitLabel: 'Submit Application',
+  personalDetailsTitle: 'Personal Details',
+  cohortRecitalTitle: 'Cohort & Recital Preference',
+  studyReadinessTitle: 'Study Readiness',
   supervisionLabel: 'Program Supervision',
   supervisionFallback: 'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah',
   lessonsLabel: 'Explanations & Lessons',
@@ -128,6 +134,9 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
   return {
     registrationLabel: typeof input.registrationLabel === 'string' ? input.registrationLabel : DEFAULT_REGISTRATION_CONFIGURATION.registrationLabel,
     submitLabel: typeof input.submitLabel === 'string' ? input.submitLabel : DEFAULT_REGISTRATION_CONFIGURATION.submitLabel,
+    personalDetailsTitle: typeof input.personalDetailsTitle === 'string' ? input.personalDetailsTitle : DEFAULT_REGISTRATION_CONFIGURATION.personalDetailsTitle,
+    cohortRecitalTitle: typeof input.cohortRecitalTitle === 'string' ? input.cohortRecitalTitle : DEFAULT_REGISTRATION_CONFIGURATION.cohortRecitalTitle,
+    studyReadinessTitle: typeof input.studyReadinessTitle === 'string' ? input.studyReadinessTitle : DEFAULT_REGISTRATION_CONFIGURATION.studyReadinessTitle,
     supervisionLabel: typeof input.supervisionLabel === 'string' ? input.supervisionLabel : DEFAULT_REGISTRATION_CONFIGURATION.supervisionLabel,
     supervisionFallback: typeof input.supervisionFallback === 'string' ? input.supervisionFallback : DEFAULT_REGISTRATION_CONFIGURATION.supervisionFallback,
     lessonsLabel: typeof input.lessonsLabel === 'string' ? input.lessonsLabel : DEFAULT_REGISTRATION_CONFIGURATION.lessonsLabel,
@@ -143,16 +152,16 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
     privacyText: typeof input.privacyText === 'string' ? input.privacyText : DEFAULT_REGISTRATION_CONFIGURATION.privacyText,
     privacyCheckbox: typeof input.privacyCheckbox === 'string' ? input.privacyCheckbox : DEFAULT_REGISTRATION_CONFIGURATION.privacyCheckbox,
     fields: {
-      fullName: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.fullName, fields.fullName),
-      email: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.email, fields.email),
+      fullName: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.fullName, fields.fullName), required: true },
+      email: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.email, fields.email), required: true },
       age: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.age, fields.age),
-      phone: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.phone, fields.phone),
+      phone: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.phone, fields.phone), required: true },
       country: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.country, fields.country),
       nationality: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.nationality, fields.nationality),
       timeZone: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.timeZone, fields.timeZone),
-      batch: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.batch, fields.batch),
-      gender: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.gender, fields.gender),
-      recitalGroup: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.recitalGroup, fields.recitalGroup),
+      batch: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.batch, fields.batch), required: true },
+      gender: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.gender, fields.gender), required: true },
+      recitalGroup: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.recitalGroup, fields.recitalGroup), required: true },
       arabicReadingLevel: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.arabicReadingLevel, fields.arabicReadingLevel),
       weeklyCommitment: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.weeklyCommitment, fields.weeklyCommitment),
       motivation: mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.motivation, fields.motivation),

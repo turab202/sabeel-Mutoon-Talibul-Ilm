@@ -29,6 +29,7 @@ export interface ApiBatch {
   startDate: string;
   timeZone: string;
   status: 'active' | 'enrolling' | 'completed' | 'archived';
+  registrationOpen?: boolean;
   leadTeacherId: string | null;
   currentMutoonId: string | null;
   weeklyThathbeetOverride: 'inherit' | 'enabled' | 'disabled';
@@ -687,6 +688,15 @@ export interface ApiCertificateDesign {
   showQrCode?: boolean;
   primaryColor?: string;
   accentColor?: string;
+  /** Set when template was created from a built-in; used for reset-to-original. */
+  builtinId?: string;
+  fontFamily?: string;
+  borderWidth?: number;
+  patternStyle?: 'none' | 'geometric' | 'floral' | 'lines';
+  headerStyle?: 'centered' | 'split' | 'minimal';
+  showWatermark?: boolean;
+  watermarkText?: string;
+  accentBand?: boolean;
 }
 
 export interface ApiEligibilityConfig {

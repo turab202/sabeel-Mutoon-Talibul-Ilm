@@ -26,8 +26,8 @@ export async function POST(request: Request) {
         titleAr: builtin.titleAr,
         programName: builtin.programName,
         orientation: builtin.orientation,
-        design: builtin.design as Record<string, unknown>,
-        eligibilityConfig: builtin.eligibilityConfig as Record<string, unknown>,
+        design: { ...builtin.design, builtinId: builtin.builtinId } as unknown as Record<string, unknown>,
+        eligibilityConfig: builtin.eligibilityConfig as unknown as Record<string, unknown>,
         updatedAt: sql`now()`,
       })
       .where(eq(schema.certificateTemplates.id, templateId as string))

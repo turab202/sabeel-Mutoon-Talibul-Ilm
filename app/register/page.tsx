@@ -29,6 +29,9 @@ const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 type PublicRegistrationForm = {
   slug: string;
+  title: string;
+  description: string | null;
+  instructions: string | null;
   configuration: RegistrationFormConfiguration;
   batches: Pick<Batch, 'id'>[];
 };
@@ -42,30 +45,43 @@ export default function RegisterPage() {
   } = useSabeel();
 
   const [registrationForm, setRegistrationForm] = useState<PublicRegistrationForm | null>(null);
+  const [availableForms, setAvailableForms] = useState<PublicRegistrationForm[]>([]);
   const [formLoading, setFormLoading] = useState(true);
   const [formLoadError, setFormLoadError] = useState<string | null>(null);
   useEffect(() => {
     const formSlug = new URLSearchParams(window.location.search).get('form');
-    if (!formSlug) {
-      // Deferred so the loading flip is not a synchronous setState inside the effect body.
-      void Promise.resolve().then(() => setFormLoading(false));
-      return;
-    }
-
-    fetch(`/api/public/registration-forms/${encodeURIComponent(formSlug)}`)
+    const url = formSlug
+      ? `/api/public/registration-forms/${encodeURIComponent(formSlug)}`
+      : '/api/public/registration-forms';
+    fetch(url)
       .then(async (response) => {
         const data = (await response.json()) as Record<string, unknown>;
         if (!response.ok || data.error) {
           throw new Error(typeof data.error === 'string' ? data.error : 'This registration form is unavailable.');
         }
-        if (data.formType !== 'new_admission' || !Array.isArray(data.batches)) {
-          throw new Error('This form is not a new-admission form.');
+        const toPublicForm = (form: Record<string, unknown>): PublicRegistrationForm => {
+          if (form.formType !== 'new_admission' || !Array.isArray(form.batches)) {
+            throw new Error('This form is not a new-admission form.');
+          }
+          return {
+            slug: String(form.slug),
+            title: typeof form.title === 'string' ? form.title : 'Student Registration',
+            description: typeof form.description === 'string' ? form.description : null,
+            instructions: typeof form.instructions === 'string' ? form.instructions : null,
+            configuration: mergeRegistrationConfiguration(form.configuration),
+            batches: form.batches as Pick<Batch, 'id'>[],
+          };
+        };
+        if (formSlug) {
+          setRegistrationForm(toPublicForm(data));
+          return;
         }
-        setRegistrationForm({
-          slug: String(data.slug),
-          configuration: mergeRegistrationConfiguration(data.configuration),
-          batches: data.batches as Pick<Batch, 'id'>[],
-        });
+        if (!Array.isArray(data)) {
+          throw new Error('Unable to load available admission forms.');
+        }
+        const forms = data.map((form) => toPublicForm(form as Record<string, unknown>));
+        if (forms.length === 1) setRegistrationForm(forms[0]);
+        else setAvailableForms(forms);
       })
       .catch((error: unknown) => {
         setFormLoadError(error instanceof Error ? error.message : 'Unable to load this registration form.');
@@ -167,16 +183,21 @@ export default function RegisterPage() {
 
   const validate = () => {
     const nextErrors: Record<string, string> = {};
+    const fields = configuration.fields;
     if (!activeBatch) {
       nextErrors.batch = 'No cohort is currently open for registration.';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (fields.email.required && !email.trim()) {
+      nextErrors.email = 'Please enter your email address.';
+    } else if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (fullName.trim().length < 2) {
+    if (fields.fullName.required && fullName.trim().length < 2) {
       nextErrors.fullName = 'Please enter your full name.';
     }
-    if (!age.trim() || Number.isNaN(Number(age.trim())) || Number(age.trim()) < 10) {
+    if (fields.age.required && !age.trim()) {
+      nextErrors.age = 'Please enter a valid age.';
+    } else if (age.trim() && (Number.isNaN(Number(age.trim())) || Number(age.trim()) < 10)) {
       nextErrors.age = 'Please enter a valid age.';
     }
     if (activeAudience === 'sisters_only' && gender !== 'female') {
@@ -184,16 +205,22 @@ export default function RegisterPage() {
     } else if (activeAudience === 'brothers_only' && gender !== 'male') {
       nextErrors.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Brothers-Only cohort.`;
     }
-    if (phone.trim().length < 6) {
+    if (fields.phone.required && phone.trim().length < 6) {
       nextErrors.phone = 'Please enter your phone number including country code.';
     }
-    if (country.trim().length < 2) {
+    if (fields.country.required && country.trim().length < 2) {
       nextErrors.country = 'Please enter your country of residence.';
     }
-    if (nationality.trim().length < 2) {
+    if (fields.nationality.required && nationality.trim().length < 2) {
       nextErrors.nationality = 'Please enter your nationality.';
     }
-    if (motivation.trim().length < 8) {
+    if (fields.timeZone.required && !timeZone) {
+      nextErrors.timeZone = 'Please select your time zone.';
+    }
+    if (fields.recitalGroup.required && !recitalGroupPreference) {
+      nextErrors.recitalGroup = 'Please select a recital group.';
+    }
+    if (fields.motivation.required && motivation.trim().length < 8) {
       nextErrors.motivation = 'Please share briefly why you want to memorize Mutoon.';
     }
     if (!agreedExpectations) {
@@ -361,6 +388,58 @@ export default function RegisterPage() {
     );
   }
 
+  if (!registrationForm && availableForms.length > 1) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
+        <PublicHeader />
+        <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#1E6B4B]">Admissions Open</p>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35]">
+              Choose a Registration Form
+            </h1>
+            <p className="text-sm text-[#525D56]">
+              Select an intake to apply for. Each form lists the batches currently accepting
+              applications.
+            </p>
+          </div>
+          <div className="grid gap-4">
+            {availableForms.map((form) => (
+              <section
+                key={form.slug}
+                className="bg-white border border-[#E7E9E3] rounded-xl p-5 space-y-3"
+              >
+                <div>
+                  <h2 className="text-lg font-semibold text-[#173D35]">{form.title}</h2>
+                  {form.description && (
+                    <p className="mt-1 text-sm text-[#525D56]">{form.description}</p>
+                  )}
+                  <p className="mt-2 text-xs text-[#737B75]">
+                    Available batches:{' '}
+                    {form.batches
+                      .map(
+                        (batch) =>
+                          allEnrollingBatches.find((item) => item.id === batch.id)?.code ??
+                          'Open intake',
+                      )
+                      .join(', ')}
+                  </p>
+                </div>
+                <Link
+                  href={`/register?form=${encodeURIComponent(form.slug)}`}
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[#173D35] text-white text-xs font-medium hover:bg-[#12312A]"
+                >
+                  Open Application
+                </Link>
+              </section>
+            ))}
+          </div>
+        </main>
+        <PublicFooter />
+      </div>
+    );
+  }
+
   const activeCohorts = batches.filter((b) => b.status === 'active');
 
   return (
@@ -368,6 +447,22 @@ export default function RegisterPage() {
       <PublicHeader />
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        {registrationForm && (
+          <section className="bg-white border border-[#E7E9E3] rounded-xl p-6 space-y-2">
+            <p className="text-xs font-medium text-[#1E6B4B]">New Student Admissions</p>
+            <h1 className="font-display text-2xl font-semibold text-[#173D35]">
+              {registrationForm.title}
+            </h1>
+            {registrationForm.description && (
+              <p className="text-sm text-[#525D56]">{registrationForm.description}</p>
+            )}
+            {registrationForm.instructions && (
+              <p className="text-sm text-[#525D56] whitespace-pre-line">
+                {registrationForm.instructions}
+              </p>
+            )}
+          </section>
+        )}
         {!activeBatch ? (
           /* STATE B: ALL ADMISSIONS CLOSED — NEXT COHORT WAITLIST */
           <>
@@ -751,12 +846,14 @@ export default function RegisterPage() {
                 </div>
 
                 <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
-                  <h3 className="text-sm font-semibold text-[#173D35]">1. Personal Details</h3>
+                  <h3 className="text-sm font-semibold text-[#173D35]">
+                    1. {configuration.personalDetailsTitle}
+                  </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldWrapper
                     label={configuration.fields.email.label}
                     htmlFor="reg-email"
-                    required
+                    required={configuration.fields.email.required}
                     error={errors.email}
                   >
                     <Input
@@ -771,7 +868,7 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.fullName.label}
                     htmlFor="reg-name"
-                    required
+                    required={configuration.fields.fullName.required}
                     error={errors.fullName}
                   >
                     <Input
@@ -782,7 +879,7 @@ export default function RegisterPage() {
                     />
                   </FieldWrapper>
 
-                  <FieldWrapper label={configuration.fields.age.label} htmlFor="reg-age" required error={errors.age}>
+                  <FieldWrapper label={configuration.fields.age.label} htmlFor="reg-age" required={configuration.fields.age.required} error={errors.age}>
                     <Input
                       id="reg-age"
                       type="number"
@@ -797,7 +894,7 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.phone.label}
                     htmlFor="reg-phone"
-                    required
+                    required={configuration.fields.phone.required}
                     error={errors.phone}
                   >
                     <Input
@@ -812,7 +909,7 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.country.label}
                     htmlFor="reg-country"
-                    required
+                    required={configuration.fields.country.required}
                     error={errors.country}
                   >
                     <Input
@@ -826,7 +923,7 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.nationality.label}
                     htmlFor="reg-nationality"
-                    required
+                    required={configuration.fields.nationality.required}
                     error={errors.nationality}
                   >
                     <Input
@@ -840,6 +937,8 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.timeZone.label}
                     htmlFor="reg-tz"
+                    required={configuration.fields.timeZone.required}
+                    error={errors.timeZone}
                     hint={`Batch anchor time zone: ${activeBatch.timeZone}`}
                   >
                     <Select
@@ -859,6 +958,7 @@ export default function RegisterPage() {
                   <FieldWrapper
                     label={configuration.fields.batch.label}
                     htmlFor="reg-batch"
+                    required={configuration.fields.batch.required}
                   >
                     <Select
                       id="reg-batch"
@@ -891,10 +991,15 @@ export default function RegisterPage() {
 
                 {/* Gender */}
                 <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
-                  <h3 className="text-sm font-semibold text-[#173D35]">2. Cohort & Recital Preference</h3>
+                  <h3 className="text-sm font-semibold text-[#173D35]">
+                    2. {configuration.cohortRecitalTitle}
+                  </h3>
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[#202923]">
-                    {configuration.fields.gender.label} <span className="text-[#B42318]">*</span>
+                    {configuration.fields.gender.label}{' '}
+                    {configuration.fields.gender.required && (
+                      <span className="text-[#B42318]">*</span>
+                    )}
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     {(['female', 'male'] as const).map((g) => (
@@ -938,7 +1043,9 @@ export default function RegisterPage() {
                   <div>
                     <p className="text-sm font-medium text-[#202923]">
                       {configuration.fields.recitalGroup.label}{' '}
-                      <span className="text-[#B42318]">*</span>
+                      {configuration.fields.recitalGroup.required && (
+                        <span className="text-[#B42318]">*</span>
+                      )}
                     </p>
                     <p className="text-xs text-[#737B75] mt-0.5">
                       Please remember and take note of the group number you select, In sha&apos;
@@ -970,13 +1077,22 @@ export default function RegisterPage() {
                       </label>
                     ))}
                   </div>
+                  {errors.recitalGroup && (
+                    <p className="text-xs text-[#B42318]">{errors.recitalGroup}</p>
+                  )}
                 </div>
                 </section>
 
                 <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
-                  <h3 className="text-sm font-semibold text-[#173D35]">3. Study Readiness</h3>
+                  <h3 className="text-sm font-semibold text-[#173D35]">
+                    3. {configuration.studyReadinessTitle}
+                  </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <FieldWrapper label={configuration.fields.arabicReadingLevel.label} htmlFor="reg-arabic">
+                  <FieldWrapper
+                    label={configuration.fields.arabicReadingLevel.label}
+                    htmlFor="reg-arabic"
+                    required={configuration.fields.arabicReadingLevel.required}
+                  >
                     <Select
                       id="reg-arabic"
                       value={arabicReadingLevel}
@@ -994,7 +1110,11 @@ export default function RegisterPage() {
                     </Select>
                   </FieldWrapper>
 
-                  <FieldWrapper label={configuration.fields.weeklyCommitment.label} htmlFor="reg-hours">
+                  <FieldWrapper
+                    label={configuration.fields.weeklyCommitment.label}
+                    htmlFor="reg-hours"
+                    required={configuration.fields.weeklyCommitment.required}
+                  >
                     <Select
                       id="reg-hours"
                       value={weeklyCommitmentHours}
@@ -1010,7 +1130,7 @@ export default function RegisterPage() {
                 <FieldWrapper
                   label={configuration.fields.motivation.label}
                   htmlFor="reg-motivation"
-                  required
+                  required={configuration.fields.motivation.required}
                   error={errors.motivation}
                 >
                   <Textarea
@@ -1025,6 +1145,7 @@ export default function RegisterPage() {
                 <FieldWrapper
                   label={configuration.fields.priorMutoonExperience.label}
                   htmlFor="reg-prior"
+                  required={configuration.fields.priorMutoonExperience.required}
                 >
                   <Input
                     id="reg-prior"

@@ -11,6 +11,7 @@ export const FORM_BATCH_COLUMNS = {
   name: schema.batches.name,
   level: schema.batches.level,
   status: schema.batches.status,
+  registrationOpen: schema.batches.registrationOpen,
   timeZone: schema.batches.timeZone,
   audienceRestriction: schema.batches.audienceRestriction,
   registrationDeadline: schema.batches.registrationDeadline,

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { useStudentCertificates } from '@/hooks/student/useStudentCertificates';
 import { downloadCertificatePdf } from '@/lib/certificatePdf';
+import { CertificatePreview } from '@/features/certificates/CertificatePreview';
 import type { ApiIssuedCertificateRow } from '@/types/api';
 
 export default function StudentCertificatesPage() {
@@ -72,15 +73,18 @@ export default function StudentCertificatesPage() {
       <Modal open={!!preview} onClose={() => setPreview(null)} title={preview?.templateName ?? 'Certificate preview'} size="lg">
         {preview && (
           <div className="space-y-5">
-            <div className="aspect-[1.414/1] rounded-lg border-8 border-double border-[#C6A66B] bg-[#FDFBF5] p-8 text-center">
-              <p className="text-sm font-semibold tracking-[0.2em] text-[#173D35]">SABEELUN NAJAAH</p>
-              <p dir="rtl" className="mt-8 text-2xl text-[#C6A66B]">{preview.templateTitleAr}</p>
-              <p className="mt-3 text-xl font-semibold text-[#173D35]">{preview.templateTitleEn}</p>
-              <p className="mt-8 text-xs text-[#737B75]">This is to certify that</p>
-              <p className="mt-3 text-2xl font-semibold text-[#173D35]">{preview.studentNameSnapshot}</p>
-              <p className="mt-5 text-sm text-[#525D56]">has successfully completed the requirements of</p>
-              <p className="mt-2 font-semibold text-[#173D35]">{preview.programNameSnapshot}</p>
-              <p className="mt-6 text-xs text-[#737B75]">{preview.certificateNumber} · {preview.issueDate}</p>
+            <div
+              className="w-full rounded-lg border border-[#E7E9E3] overflow-hidden"
+              style={{ aspectRatio: (preview.templateOrientation ?? 'landscape') === 'portrait' ? '0.707' : '1.414' }}
+            >
+              <CertificatePreview
+                titleEn={preview.templateTitleEn ?? ''}
+                titleAr={preview.templateTitleAr ?? ''}
+                programName={preview.programNameSnapshot}
+                bodyText={(preview.templateDesign as { bodyText?: string })?.bodyText ?? 'has successfully completed the requirements of'}
+                design={preview.templateDesign ?? {}}
+                orientation={(preview.templateOrientation ?? 'landscape') as 'landscape' | 'portrait'}
+              />
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <a href={`/verify/${preview.certificateNumber}`} target="_blank" rel="noreferrer">

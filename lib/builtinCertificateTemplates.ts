@@ -7,17 +7,7 @@ export interface BuiltinTemplate {
   titleAr: string;
   programName: string;
   orientation: 'landscape' | 'portrait';
-  design: ApiCertificateDesign & {
-    bodyText: string;
-    bodyTextAr: string;
-    fontFamily?: string;
-    borderWidth?: number;
-    patternStyle?: 'none' | 'geometric' | 'floral' | 'lines';
-    headerStyle?: 'centered' | 'split' | 'minimal';
-    showWatermark?: boolean;
-    watermarkText?: string;
-    accentBand?: boolean;
-  };
+  design: ApiCertificateDesign;
   eligibilityConfig: ApiEligibilityConfig;
   /** Inline SVG string for the gallery thumbnail */
   thumbnail: string;

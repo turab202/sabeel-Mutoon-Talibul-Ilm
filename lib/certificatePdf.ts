@@ -6,20 +6,8 @@ import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import type { ApiIssuedCertificateRow, ApiCertificateDesign } from '@/types/api';
 
-type ExtendedDesign = ApiCertificateDesign & {
-  bodyText?: string;
-  bodyTextAr?: string;
-  fontFamily?: string;
-  borderWidth?: number;
-  patternStyle?: string;
-  headerStyle?: string;
-  showWatermark?: boolean;
-  watermarkText?: string;
-  accentBand?: boolean;
-};
-
 export async function downloadCertificatePdf(cert: ApiIssuedCertificateRow): Promise<void> {
-  const design = (cert.templateDesign ?? {}) as ExtendedDesign;
+  const design = (cert.templateDesign ?? {}) as ApiCertificateDesign;
   const landscape = (cert.templateOrientation ?? 'landscape') === 'landscape';
   const verifyUrl = `${window.location.origin}/verify/${encodeURIComponent(cert.certificateNumber)}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 160, margin: 1, errorCorrectionLevel: 'M' });
@@ -56,7 +44,7 @@ export async function downloadCertificatePdf(cert: ApiIssuedCertificateRow): Pro
 
 function buildCertificateHtml(
   cert: ApiIssuedCertificateRow,
-  design: ExtendedDesign,
+  design: ApiCertificateDesign,
   landscape: boolean,
   qrDataUrl: string,
   verifyUrl: string,
@@ -85,7 +73,7 @@ function fmtDate(d: string): string {
   return isNaN(dt.getTime()) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function signatoryRow(design: ExtendedDesign, primary: string): string {
+function signatoryRow(design: ApiCertificateDesign, primary: string): string {
   const sigs = design.signatories ?? [];
   if (!sigs.length) return '';
   const items = sigs.map((s) => `
@@ -97,7 +85,7 @@ function signatoryRow(design: ExtendedDesign, primary: string): string {
   return `<div style="display:flex;gap:40px;justify-content:center;flex-wrap:wrap;">${items}</div>`;
 }
 
-function footerBar(cert: ApiIssuedCertificateRow, design: ExtendedDesign, qrDataUrl: string, verifyUrl: string, left: string, bottom: string): string {
+function footerBar(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, qrDataUrl: string, verifyUrl: string, left: string, bottom: string): string {
   return `<div style="position:absolute;left:${left};right:${left};bottom:${bottom};display:flex;align-items:flex-end;justify-content:space-between;">
     <div style="font-size:12px;color:#525D56;text-align:left;">
       <div><strong>Issue date:</strong> ${e(fmtDate(cert.issueDate))}</div>
@@ -111,7 +99,7 @@ function footerBar(cert: ApiIssuedCertificateRow, design: ExtendedDesign, qrData
 
 // ── 1. Classic Academic ───────────────────────────────────────────────────────
 
-function classicHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
+function classicHtml(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
   const bg = design.backgroundColor ?? '#FDFBF5';
   const primary = design.primaryColor ?? '#173D35';
   const accent = design.accentColor ?? '#C6A66B';
@@ -146,7 +134,7 @@ function classicHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, land
 
 // ── 2. Islamic Learning ───────────────────────────────────────────────────────
 
-function islamicHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
+function islamicHtml(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
   const bg = design.backgroundColor ?? '#FEFCF5';
   const primary = design.primaryColor ?? '#1A3D2E';
   const accent = design.accentColor ?? '#B8963E';
@@ -205,7 +193,7 @@ function islamicHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, land
 
 // ── 3. Modern Minimal ─────────────────────────────────────────────────────────
 
-function modernMinimalHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
+function modernMinimalHtml(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
   const bg = design.backgroundColor ?? '#FFFFFF';
   const primary = design.primaryColor ?? '#111827';
   const accent = design.accentColor ?? '#173D35';
@@ -242,7 +230,7 @@ function modernMinimalHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign
 
 // ── 4. Premium Achievement ────────────────────────────────────────────────────
 
-function premiumHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
+function premiumHtml(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
   const bg = design.backgroundColor ?? '#FDFAF0';
   const primary = design.primaryColor ?? '#1C2B1A';
   const accent = design.accentColor ?? '#C6A66B';
@@ -282,7 +270,7 @@ function premiumHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, land
 
 // ── 5. Custom Blank ───────────────────────────────────────────────────────────
 
-function blankHtml(cert: ApiIssuedCertificateRow, design: ExtendedDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
+function blankHtml(cert: ApiIssuedCertificateRow, design: ApiCertificateDesign, landscape: boolean, qrDataUrl: string, verifyUrl: string): string {
   const bg = design.backgroundColor ?? '#FFFFFF';
   const primary = design.primaryColor ?? '#202923';
   const accent = design.accentColor ?? '#C6A66B';

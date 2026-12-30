@@ -130,6 +130,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
   const [submittedRefCode, setSubmittedRefCode] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bannerError, setBannerError] = useState(false);
 
   const selectedBatch =
     form.batches.find((b) => b.id === preferredBatchId) ?? form.batches[0];
@@ -229,10 +230,11 @@ function OnboardingForm({ form }: { form: PublicForm }) {
     <div className="space-y-6">
       <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
         <div className="flex flex-col sm:flex-row gap-0">
-          {bannerSrc && (
+          {bannerSrc && !bannerError && (
             <div className="sm:w-40 shrink-0 bg-[#FAF8F2] border-b sm:border-b-0 sm:border-r border-[#E7E9E3] p-4 flex items-start justify-center">
               <div className="relative w-28 h-36 rounded-lg overflow-hidden border border-[#E7E9E3] bg-[#FFFFFF]">
-                <Image src={bannerSrc} alt="Sabeelun Najaah registration banner" fill priority className="object-contain" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={bannerSrc} alt="Sabeelun Najaah registration banner" onError={() => setBannerError(true)} className="w-full h-full object-contain" />
               </div>
             </div>
           )}
