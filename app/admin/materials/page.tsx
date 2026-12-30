@@ -189,15 +189,6 @@ function PackModal({
   const explInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
 
-  // Re-init form when modal opens
-  React.useEffect(() => {
-    if (open) {
-      setForm(isEdit ? prefillForm(editPack!) : emptyForm(batches));
-      setFormError(null);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
   const set = (key: keyof PackFormState, val: string) =>
     setForm((prev) => ({ ...prev, [key]: val }));
 

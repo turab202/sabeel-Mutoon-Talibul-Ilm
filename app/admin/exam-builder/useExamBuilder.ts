@@ -98,26 +98,36 @@ export function useExamBuilder(urlExamId: string | null) {
     });
   }, []);
 
-  // When selectedExamId changes, load the linked paper (or create a local draft)
+  // Reset the draft whenever the exam selection or the saved-paper list changes.
+  // This uses React's "reset state when a prop changes" pattern (setState during render)
+  // instead of a synchronous setState inside an effect, which the lint rules reject.
+  const linkageKey = `${selectedExamId ?? 'none'}|${savedPapers.map((p) => p.id).join(',')}`;
+  const [prevLinkageKey, setPrevLinkageKey] = useState<string | null>(null);
+  if (linkageKey !== prevLinkageKey) {
+    setPrevLinkageKey(linkageKey);
+    const found = selectedExamId
+      ? savedPapers.find((p) => p.examinationId === selectedExamId) ?? null
+      : null;
+    setDraft(found ? toDraft(found) : selectedExamId ? defaultDraft(selectedExamId) : null);
+    setQuestions([]);
+  }
+
+  // Load the saved questions for whichever saved paper the draft points at.
   useEffect(() => {
-    if (!selectedExamId) {
-      setDraft(null);
-      setQuestions([]);
-      return;
-    }
-    const found = savedPapers.find((p) => p.examinationId === selectedExamId) ?? null;
-    if (found) {
-      setDraft(toDraft(found));
-      apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${found.id}/questions`)
-        .then((d) => setQuestions(Array.isArray(d) ? d : []))
-        .catch(() => setQuestions([]));
-    } else {
-      // No saved paper yet — create a local draft so inputs are editable immediately
-      setDraft(defaultDraft(selectedExamId));
-      setQuestions([]);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedExamId, savedPapers]);
+    const paperId = draft?.id ?? null;
+    if (!paperId) return;
+    let active = true;
+    apiFetch<AdminExamQuestionWithOptions[]>(`/api/admin/exam-papers/${paperId}/questions`)
+      .then((d) => {
+        if (active) setQuestions(Array.isArray(d) ? d : []);
+      })
+      .catch(() => {
+        if (active) setQuestions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [draft?.id]);
 
   const computedTotalMarks = useMemo(
     () => questions.reduce((s, q) => s + Number(q.marks), 0),
