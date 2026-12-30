@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
@@ -24,6 +24,11 @@ import {
   type UpdateFormPayload,
 } from '@/hooks/admin/useAdminRegistrationForms';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import {
+  DEFAULT_REGISTRATION_CONFIGURATION,
+  mergeRegistrationConfiguration,
+  type RegistrationFormConfiguration,
+} from '@/lib/registration-config';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -103,6 +108,9 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>(
     initial?.batches.map((b) => b.id) ?? [],
   );
+  const [configuration, setConfiguration] = useState<RegistrationFormConfiguration>(
+    DEFAULT_REGISTRATION_CONFIGURATION,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,6 +124,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
     setOpensAt(initial?.opensAt ? initial.opensAt.slice(0, 16) : '');
     setClosesAt(initial?.closesAt ? initial.closesAt.slice(0, 16) : '');
     setSelectedBatchIds(initial?.batches.map((b) => b.id) ?? []);
+    setConfiguration(mergeRegistrationConfiguration(initial?.configuration));
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [initial, open]);
@@ -144,6 +153,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
         batchIds: selectedBatchIds,
         opensAt: opensAt || undefined,
         closesAt: closesAt || undefined,
+        configuration,
       };
       await onSave(payload as CreateFormPayload | UpdateFormPayload);
       onClose();
@@ -211,6 +221,214 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
             placeholder="Instructions displayed above the form fields"
           />
         </FieldWrapper>
+
+        <section className="space-y-3 border-y border-[#E7E9E3] py-4">
+          <h3 className="text-sm font-semibold text-[#202923]">Public Registration Content</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Registration Status Label" htmlFor="rf-registration-label">
+              <Input
+                id="rf-registration-label"
+                value={configuration.registrationLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, registrationLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Submit Button Text" htmlFor="rf-submit-label">
+              <Input
+                id="rf-submit-label"
+                value={configuration.submitLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, submitLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Supervision Section Title" htmlFor="rf-supervision-label">
+              <Input
+                id="rf-supervision-label"
+                value={configuration.supervisionLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, supervisionLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Default Supervisor Text" htmlFor="rf-supervision-fallback">
+              <Input
+                id="rf-supervision-fallback"
+                value={configuration.supervisionFallback}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, supervisionFallback: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Lessons Section Title" htmlFor="rf-lessons-label">
+              <Input
+                id="rf-lessons-label"
+                value={configuration.lessonsLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, lessonsLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Lessons Text" htmlFor="rf-lessons-text">
+              <Input
+                id="rf-lessons-text"
+                value={configuration.lessonsText}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, lessonsText: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Mutoon Section Title" htmlFor="rf-texts-label">
+              <Input
+                id="rf-texts-label"
+                value={configuration.textsLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, textsLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Recital Section Title" htmlFor="rf-recital-label">
+              <Input
+                id="rf-recital-label"
+                value={configuration.recitalLabel}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, recitalLabel: e.target.value }))}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Default Mutoon Texts (one per line)" htmlFor="rf-texts">
+              <Textarea
+                id="rf-texts"
+                rows={5}
+                value={configuration.textsFallback.join('\n')}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  textsFallback: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean),
+                }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Program Commitments (one per line)" htmlFor="rf-commitments">
+              <Textarea
+                id="rf-commitments"
+                rows={5}
+                value={configuration.commitments.join('\n')}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  commitments: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean),
+                }))}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Recital Groups (value | label | schedule — one per line)" htmlFor="rf-recital-options">
+              <Textarea
+                id="rf-recital-options"
+                rows={5}
+                value={configuration.recitalOptions.map((option) => `${option.value} | ${option.label} | ${option.schedule}`).join('\n')}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  recitalOptions: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean).map((line, index) => {
+                    const [value, label, ...scheduleParts] = line.split('|').map((part) => part.trim());
+                    return {
+                      value: value || `group_${index + 1}`,
+                      label: label || `Group ${index + 1}`,
+                      schedule: scheduleParts.join('|'),
+                    };
+                  }),
+                }))}
+              />
+            </FieldWrapper>
+            <div className="space-y-4">
+              <FieldWrapper label="Commitments Title" htmlFor="rf-commitments-title">
+                <Input
+                  id="rf-commitments-title"
+                  value={configuration.commitmentsTitle}
+                  onChange={(e) => setConfiguration((prev) => ({ ...prev, commitmentsTitle: e.target.value }))}
+                />
+              </FieldWrapper>
+              <FieldWrapper label="Commitments Checkbox Text" htmlFor="rf-commitments-checkbox">
+                <Textarea
+                  id="rf-commitments-checkbox"
+                  rows={2}
+                  value={configuration.commitmentsCheckbox}
+                  onChange={(e) => setConfiguration((prev) => ({ ...prev, commitmentsCheckbox: e.target.value }))}
+                />
+              </FieldWrapper>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Privacy Section Title" htmlFor="rf-privacy-title">
+              <Input
+                id="rf-privacy-title"
+                value={configuration.privacyTitle}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, privacyTitle: e.target.value }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Privacy Checkbox Text" htmlFor="rf-privacy-checkbox">
+              <Input
+                id="rf-privacy-checkbox"
+                value={configuration.privacyCheckbox}
+                onChange={(e) => setConfiguration((prev) => ({ ...prev, privacyCheckbox: e.target.value }))}
+              />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Privacy and Recording Text" htmlFor="rf-privacy-text">
+            <Textarea
+              id="rf-privacy-text"
+              rows={4}
+              value={configuration.privacyText}
+              onChange={(e) => setConfiguration((prev) => ({ ...prev, privacyText: e.target.value }))}
+            />
+          </FieldWrapper>
+
+          <section className="space-y-3 rounded-lg border border-[#E7E9E3] p-4">
+            <h4 className="text-xs font-semibold text-[#202923]">Application Field Labels</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {(
+                [
+                  ['fullName', 'Full name'],
+                  ['email', 'Email address'],
+                  ['age', 'Age'],
+                  ['phone', 'Phone number'],
+                  ['country', 'Country'],
+                  ['nationality', 'Nationality'],
+                  ['timeZone', 'Time zone'],
+                  ['batch', 'Batch selection'],
+                  ['gender', 'Gender'],
+                  ['recitalGroup', 'Recital group'],
+                  ['arabicReadingLevel', 'Arabic reading level'],
+                  ['weeklyCommitment', 'Weekly commitment'],
+                  ['motivation', 'Motivation'],
+                  ['priorMutoonExperience', 'Prior experience'],
+                ] as const
+              ).map(([fieldKey, defaultLabel]) => {
+                const field = configuration.fields[fieldKey];
+                return (
+                  <div key={fieldKey} className="grid grid-cols-1 gap-2 rounded-lg bg-[#FAF8F2] p-3">
+                    <FieldWrapper label={`${defaultLabel} label`} htmlFor={`rf-field-${fieldKey}-label`}>
+                      <Input
+                        id={`rf-field-${fieldKey}-label`}
+                        value={field.label}
+                        onChange={(e) => setConfiguration((prev) => ({
+                          ...prev,
+                          fields: {
+                            ...prev.fields,
+                            [fieldKey]: { ...prev.fields[fieldKey], label: e.target.value },
+                          },
+                        }))}
+                      />
+                    </FieldWrapper>
+                    <label className="flex items-center gap-2 text-xs text-[#525D56]">
+                      <input
+                        type="checkbox"
+                        checked={field.required}
+                        onChange={(e) => setConfiguration((prev) => ({
+                          ...prev,
+                          fields: {
+                            ...prev.fields,
+                            [fieldKey]: { ...prev.fields[fieldKey], required: e.target.checked },
+                          },
+                        }))}
+                        className="accent-[#173D35]"
+                      />
+                      Required
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </section>
 
         <div>
           <p className="text-xs font-medium text-[#202923] mb-2">
@@ -285,6 +503,8 @@ function RealAdminRegistrationFormsPage() {
   const [editForm, setEditForm] = useState<ApiRegistrationForm | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [publishTarget, setPublishTarget] = useState<ApiRegistrationForm | null>(null);
+  const [closeTarget, setCloseTarget] = useState<ApiRegistrationForm | null>(null);
 
   if (formsQ.isLoading || batchesQ.isLoading) {
     return <QuerySkeleton text="Loading registration forms…" />;
@@ -307,12 +527,6 @@ function RealAdminRegistrationFormsPage() {
   };
 
   const handlePublish = async (form: ApiRegistrationForm) => {
-    if (
-      !window.confirm(
-        `Publish "${form.title}"? This will make the form publicly accessible at /register/${form.slug}.`,
-      )
-    )
-      return;
     try {
       await publish.mutateAsync(form.id);
       setNotice(`"${form.title}" is now published.`);
@@ -322,8 +536,6 @@ function RealAdminRegistrationFormsPage() {
   };
 
   const handleClose = async (form: ApiRegistrationForm) => {
-    if (!window.confirm(`Close registration for "${form.title}"? Submissions will stop being accepted.`))
-      return;
     try {
       await close.mutateAsync(form.id);
       setNotice(`"${form.title}" registration closed.`);
@@ -431,11 +643,11 @@ function RealAdminRegistrationFormsPage() {
                     Preview
                   </Button>
                   {form.status === 'draft' || form.status === 'closed' ? (
-                    <Button size="sm" onClick={() => void handlePublish(form)}>
+                    <Button size="sm" onClick={() => setPublishTarget(form)}>
                       Publish
                     </Button>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={() => void handleClose(form)}>
+                    <Button variant="outline" size="sm" onClick={() => setCloseTarget(form)}>
                       Close Registration
                     </Button>
                   )}
@@ -507,6 +719,37 @@ function RealAdminRegistrationFormsPage() {
         initial={editForm}
         activeBatches={batches}
         onSave={handleSaveEdit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(publishTarget)}
+        onClose={() => setPublishTarget(null)}
+        onConfirm={() => {
+          if (publishTarget) void handlePublish(publishTarget);
+        }}
+        title="Publish registration form?"
+        message={
+          publishTarget
+            ? `Publish "${publishTarget.title}"? This will make the form publicly accessible at /register/${publishTarget.slug}.`
+            : ''
+        }
+        confirmLabel="Publish Form"
+      />
+
+      <ConfirmDialog
+        open={Boolean(closeTarget)}
+        onClose={() => setCloseTarget(null)}
+        onConfirm={() => {
+          if (closeTarget) void handleClose(closeTarget);
+        }}
+        title="Close registration?"
+        message={
+          closeTarget
+            ? `Close registration for "${closeTarget.title}"? Submissions will stop being accepted.`
+            : ''
+        }
+        confirmLabel="Close Registration"
+        variant="danger"
       />
     </div>
   );

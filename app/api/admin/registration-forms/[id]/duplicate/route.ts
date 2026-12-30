@@ -31,6 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           status: 'draft',
           opensAt: source.opensAt,
           closesAt: source.closesAt,
+          configuration: source.configuration,
           createdBy: user.sub,
         })
         .returning();

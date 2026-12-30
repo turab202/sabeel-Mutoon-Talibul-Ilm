@@ -24,6 +24,7 @@ export interface ApiRegistrationForm {
   status: 'draft' | 'published' | 'closed';
   opensAt: string | null;
   closesAt: string | null;
+  configuration: unknown;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -39,6 +40,7 @@ export interface CreateFormPayload {
   batchIds?: string[];
   opensAt?: string;
   closesAt?: string;
+  configuration?: unknown;
 }
 
 export interface UpdateFormPayload {
@@ -50,6 +52,7 @@ export interface UpdateFormPayload {
   batchIds?: string[];
   opensAt?: string;
   closesAt?: string;
+  configuration?: unknown;
 }
 
 const QUERY_KEY = ['admin', 'registration-forms'] as const;

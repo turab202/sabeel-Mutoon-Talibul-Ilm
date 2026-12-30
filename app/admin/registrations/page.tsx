@@ -49,7 +49,7 @@ function RealAdminRegistrationsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<string | null>(null);
-  const [approveResult, setApproveResult] = useState<{ activationLink: string; emailSent: boolean; isNewAccount: boolean } | null>(null);
+  const [approveResult, setApproveResult] = useState<{ activationLink: string; emailSent: boolean; isNewAccount: boolean; emailError?: string | null } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
   if (registrationsQ.isLoading || batchesQ.isLoading) return <QuerySkeleton text="Loading registrations..." />;
@@ -85,11 +85,11 @@ function RealAdminRegistrationsPage() {
     setApproving(true);
     setApproveError(null);
     try {
-      const result = await apiFetch<{ userId: string; isNewAccount: boolean; activationLink: string; emailSent: boolean }>(
+      const result = await apiFetch<{ userId: string; isNewAccount: boolean; activationLink: string; emailSent: boolean; emailError?: string | null }>(
         `/api/admin/registrations/${reviewApp.id}`,
         { method: 'PATCH', body: { action: 'approve' } },
       );
-      setApproveResult({ activationLink: result.activationLink, emailSent: result.emailSent, isNewAccount: result.isNewAccount });
+      setApproveResult({ activationLink: result.activationLink, emailSent: result.emailSent, isNewAccount: result.isNewAccount, emailError: result.emailError });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'registrations'] });
       setNotice(`Approved ${reviewApp.fullName}. ${result.isNewAccount ? 'New account created.' : 'Linked to existing account.'}`);
     } catch (err) {

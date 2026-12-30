@@ -29,6 +29,7 @@ import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Batch } from '@/types/domain';
 import { Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { DEFAULT_REGISTRATION_CONFIGURATION } from '@/lib/registration-config';
 import type { ApiBatch, ApiScoringConfig } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
@@ -316,7 +317,7 @@ function RealAdminBatchesPage() {
     setBfSummary(''); setBfAudience('open');
     setBfDeadline(''); setBfSupervisors('');
     setBfRegistrationOpen(false);
-    setBfCurriculumTexts([]);
+    setBfCurriculumTexts([...DEFAULT_REGISTRATION_CONFIGURATION.textsFallback]);
     setBatchFormError(null);
     setBatchFormOpen(true);
   };
@@ -334,7 +335,11 @@ function RealAdminBatchesPage() {
     setBfSummary(b.summary ?? ''); setBfAudience((b.audienceRestriction as 'open' | 'sisters_only' | 'brothers_only') ?? 'open');
     setBfDeadline(b.registrationDeadline ?? ''); setBfSupervisors(b.supervisors ?? '');
     setBfRegistrationOpen((b as ApiBatch & { registrationOpen?: boolean }).registrationOpen ?? false);
-    setBfCurriculumTexts(Array.isArray(b.curriculumTexts) ? [...b.curriculumTexts] : []);
+    setBfCurriculumTexts(
+      Array.isArray(b.curriculumTexts) && b.curriculumTexts.length > 0
+        ? [...b.curriculumTexts]
+        : [...DEFAULT_REGISTRATION_CONFIGURATION.textsFallback],
+    );
     setBatchFormError(null);
     setBatchFormOpen(true);
   };

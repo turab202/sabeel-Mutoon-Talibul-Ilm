@@ -1,5 +1,3 @@
-import { ApiError } from '@/lib/api-helpers';
-
 export type RegistrationRecitalOption = {
   value: string;
   label: string;
@@ -56,10 +54,10 @@ export const DEFAULT_REGISTRATION_CONFIGURATION: RegistrationFormConfiguration =
   lessonsText: "Recorded lectures of Shaykh Sa'eed Hassan. With question opportunities & written Sharh of Shaykh Salih Al-Fawzan",
   textsLabel: "Texts You'll Cover",
   textsFallback: [
-    'Nawaaqidhul Islam (Nullifiers of Islam)',
-    "Qawaid Al-Arba' (Four Fundamental Principles regarding Shirk)",
-    'Usool Ath-Thalatha (Three Fundamental Principles)',
-    '40 Ahadith of Imam An-Nawawi',
+    'Nawaaqid Al-Islam — Nullifiers of Islam',
+    "Al-Qawaa'id Al-Arba' — Four Fundamental Principles",
+    'Al-Usool Ath-Thalaathah — Three Fundamental Principles',
+    "Al-Arba'een An-Nawawiyyah — 40 Ahadith of Imam An-Nawawi",
   ],
   recitalLabel: 'Weekly Live Recitals',
   recitalOptions: [
@@ -166,11 +164,11 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
 export function validateRegistrationConfiguration(value: unknown): RegistrationFormConfiguration {
   if (value === undefined) return DEFAULT_REGISTRATION_CONFIGURATION;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new ApiError(400, 'configuration must be an object');
+    throw new Error('configuration must be an object');
   }
   const config = mergeRegistrationConfiguration(value);
   if (config.recitalOptions.length === 0) {
-    throw new ApiError(400, 'At least one recital option is required');
+    throw new Error('At least one recital option is required');
   }
   return config;
 }

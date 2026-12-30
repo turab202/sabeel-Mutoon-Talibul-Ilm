@@ -47,7 +47,6 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [formPortion, setFormPortion] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
   const [formWeekNumber, setFormWeekNumber] = useState('1');
-  const [arabicTextSlide, setArabicTextSlide] = useState('');
   const [audioTitle, setAudioTitle] = useState('');
   const [audioMinutes, setAudioMinutes] = useState('15');
   const [explanationNotes, setExplanationNotes] = useState('');
@@ -67,7 +66,7 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     setFormMutoonId(batch?.currentMutoonId ?? '');
     setFormCategory('new_memorization');
     setFormTitle(''); setFormPortion(''); setFormDueDate(''); setFormWeekNumber('1');
-    setArabicTextSlide(''); setAudioTitle(''); setAudioMinutes('15'); setExplanationNotes('');
+    setAudioTitle(''); setAudioMinutes('15'); setExplanationNotes('');
     setFormError(null);
     setModalOpen(true);
   };
@@ -80,10 +79,6 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     }
     if (!audioTitle.trim() || !explanationNotes.trim()) {
       setFormError('Please provide a Matn audio title and written explanation notes.');
-      return;
-    }
-    if (!arabicTextSlide.trim()) {
-      setFormError('Please enter the Arabic portion text for the slide.');
       return;
     }
     setSubmitting(true); setFormError(null);
@@ -100,7 +95,7 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
           portionLabel: formPortion.trim(),
           publishedAt: new Date().toISOString().split('T')[0],
           teacherName: authUser?.fullName ?? 'Teacher',
-          arabicTextSlide: arabicTextSlide.trim(),
+          arabicTextSlide: '',
           audioTitle: audioTitle.trim(),
           audioDurationSeconds: Math.max(60, (Number(audioMinutes) || 15) * 60),
           explanationNotes: explanationNotes.trim(),
@@ -206,9 +201,7 @@ function RealWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
           <FieldWrapper label="Due Date & Time" htmlFor="rwp-due" required>
             <Input id="rwp-due" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} placeholder="YYYY-MM-DD HH:mm" />
           </FieldWrapper>
-          <FieldWrapper label="Arabic Matn Text" htmlFor="rwp-arabic" required>
-            <Textarea id="rwp-arabic" dir="rtl" lang="ar" rows={3} className="font-arabic text-base" value={arabicTextSlide} onChange={(e) => setArabicTextSlide(e.target.value)} placeholder="أدخل نص المتن الجديد مع التشكيل..." />
-          </FieldWrapper>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FieldWrapper label="Audio Title" htmlFor="rwp-atitle" required>
               <Input id="rwp-atitle" value={audioTitle} onChange={(e) => setAudioTitle(e.target.value)} placeholder="e.g., Matn Portion Reading — Week 4" />
@@ -290,7 +283,6 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
   const [weekNumber, setWeekNumber] = useState('4');
 
   // Material fields
-  const [arabicTextSlide, setArabicTextSlide] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
   const [photoFileName, setPhotoFileName] = useState<string | null>(null);
   const [audioTitle, setAudioTitle] = useState('');
@@ -377,7 +369,6 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     setFormTitle('');
     setFormPortion('');
     setFormDueDate('2026-12-13 23:59');
-    setArabicTextSlide('');
     setPhotoUrl(undefined);
     setPhotoFileName(null);
     setAudioTitle('');
@@ -406,12 +397,6 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
     }
     if (!audioTitle.trim() || !explanationNotes.trim()) {
       setFormError('Please provide a Matn audio title and written explanation notes.');
-      return;
-    }
-    if (!photoUrl && !arabicTextSlide.trim()) {
-      setFormError(
-        'Please either upload a portion photo or enter the Arabic portion text for the slide.'
-      );
       return;
     }
     if (formCategory === 'weekly_thathbeet' && !isWeeklyEligible) {
@@ -445,7 +430,7 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
       category: formCategory,
       title: formTitle.trim(),
       portionLabel: formPortion.trim(),
-      arabicExcerpt: arabicTextSlide.trim() || formPortion.trim(),
+      arabicExcerpt: formPortion.trim(),
       dueDate: formDueDate.trim(),
       weekNumber: Number(weekNumber) || 1,
     });
@@ -459,7 +444,7 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
       title: formTitle.trim(),
       portionLabel: formPortion.trim(),
       photoUrl,
-      arabicTextSlide: arabicTextSlide.trim() || formPortion.trim(),
+      arabicTextSlide: formPortion.trim(),
       audioTitle: audioTitle.trim(),
       audioUrl,
       audioDurationSeconds: durationSec,
@@ -732,21 +717,7 @@ function MockWeeklyPortionManager({ mode }: { mode: 'teacher' | 'admin' }) {
               <p className="text-xs text-[#1E6B4B]">Attached image: {photoFileName}</p>
             )}
 
-            <FieldWrapper
-              label="Arabic Matn Text (generates a slide if no image uploaded)"
-              htmlFor="wp-arabic"
-            >
-              <Textarea
-                id="wp-arabic"
-                dir="rtl"
-                lang="ar"
-                rows={3}
-                className="font-arabic text-base"
-                value={arabicTextSlide}
-                onChange={(e) => setArabicTextSlide(e.target.value)}
-                placeholder="أدخل نص المتن الجديد مع التشكيل..."
-              />
-            </FieldWrapper>
+
           </div>
 
           {/* ── 2. Matn Recited Audio ── */}

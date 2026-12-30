@@ -673,6 +673,85 @@ export interface ApiTeacherProgressDetail {
   }[];
 }
 
+// ── Certificates ─────────────────────────────────────────────────────────────
+
+export interface ApiCertificateDesign {
+  backgroundColor?: string;
+  borderStyle?: 'classic' | 'modern' | 'minimal' | 'ornate';
+  logoUrl?: string;
+  stampUrl?: string;
+  bodyText?: string;
+  bodyTextAr?: string;
+  signatories?: { name: string; title: string; signatureUrl?: string }[];
+  showCertificateId?: boolean;
+  showQrCode?: boolean;
+  primaryColor?: string;
+  accentColor?: string;
+}
+
+export interface ApiEligibilityConfig {
+  requireExamPass?: boolean;
+  minExamPercentage?: number;
+  requireResultType?: 'final_result' | 'assessment_result' | null;
+  requiredMutoonIds?: string[];
+}
+
+export interface ApiCertificateTemplateRow {
+  id: string;
+  name: string;
+  titleEn: string;
+  titleAr: string;
+  programName: string;
+  orientation: 'landscape' | 'portrait';
+  status: 'draft' | 'published' | 'archived';
+  design: ApiCertificateDesign;
+  eligibilityConfig: ApiEligibilityConfig;
+  autoIssue: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiIssuedCertificateRow {
+  id: string;
+  certificateNumber: string;
+  templateId: string;
+  studentId: string;
+  batchId: string;
+  status: 'issued' | 'published' | 'revoked' | 'replaced';
+  issueDate: string;
+  publishedAt: string | null;
+  issuedBy: string;
+  studentNameSnapshot: string;
+  batchNameSnapshot: string;
+  programNameSnapshot: string;
+  completedMutoonSnapshot: string[];
+  revokedAt: string | null;
+  revokedBy: string | null;
+  revocationReason: string | null;
+  replacedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Joined fields */
+  templateName?: string;
+  templateTitleEn?: string;
+  templateTitleAr?: string;
+  templateDesign?: ApiCertificateDesign;
+  templateOrientation?: 'landscape' | 'portrait';
+}
+
+export interface ApiCertificateEligibleStudent {
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  batchId: string;
+  batchCode: string;
+  batchName: string;
+  isEligible: boolean;
+  reason: string;
+  existingCertificateId: string | null;
+}
+
 /** GET /api/admin/reports — platform totals plus per-batch/exam rates. */
 export interface ApiReportsResponse {
   totalStudents: number;

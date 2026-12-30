@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
 
-const FROM_EMAIL = process.env.EMAIL_FROM ?? 'SABEEL <noreply@sabeelunnajaah.org>';
+const FROM_EMAIL = process.env.EMAIL_FROM ?? 'onboarding@resend.dev';
 const APP_URL = process.env.APP_URL ?? 'https://sabeel-mutoon-talibul-ilm.vercel.app';
 
 function getResend(): Resend {

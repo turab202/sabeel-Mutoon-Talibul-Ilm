@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { ok, err } from '@/lib/api-helpers';
 import { listFormBatches } from '@/lib/registration-forms';
+import { mergeRegistrationConfiguration } from '@/lib/registration-config';
 
 /**
  * Public registration form endpoint — no authentication.
@@ -42,6 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       status: form.status,
       opensAt: form.opensAt,
       closesAt: form.closesAt,
+      configuration: mergeRegistrationConfiguration(form.configuration),
       batches,
     });
   } catch (error) {

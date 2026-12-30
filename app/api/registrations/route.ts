@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { err } from '@/lib/api-helpers';
+import { mergeRegistrationConfiguration } from '@/lib/registration-config';
 
 /**
  * Public registration endpoint — no authentication. Rate limiting and abuse
@@ -33,6 +34,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     let formId: string | null = null;
     let applicationType: string | null = null;
     let eligibleBatchIds: string[] = [];
+    let registrationConfiguration = mergeRegistrationConfiguration(undefined);
 
     if (formSlug) {
       const [form] = await db
@@ -70,6 +72,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       eligibleBatchIds = links.map((link) => link.batchId);
       formId = form.id;
       applicationType = form.formType;
+      registrationConfiguration = mergeRegistrationConfiguration(form.configuration);
     }
 
     const isOnboarding = applicationType === 'existing_student_onboarding';
@@ -85,8 +88,21 @@ export async function POST(request: Request): Promise<NextResponse> {
         );
       }
     } else {
-      if (!fullName || !email || !email.includes('@') || !phone || !country || !timeZone ||
-          !arabicReadingLevel || !priorMutoonExperience || !weeklyCommitmentHours) {
+      const requiredFields = registrationConfiguration.fields;
+      if (
+        (requiredFields.fullName.required && !fullName)
+        || (requiredFields.email.required && (!email || !email.includes('@')))
+        || (requiredFields.phone.required && !phone)
+        || (requiredFields.country.required && !country)
+        || (requiredFields.timeZone.required && !timeZone)
+        || (requiredFields.arabicReadingLevel.required && !arabicReadingLevel)
+        || (requiredFields.priorMutoonExperience.required && !priorMutoonExperience)
+        || (requiredFields.weeklyCommitment.required && !weeklyCommitmentHours)
+        || (requiredFields.age.required && !age)
+        || (requiredFields.nationality.required && !nationality)
+        || (requiredFields.gender.required && !gender)
+        || (requiredFields.motivation.required && !motivation)
+      ) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
       }
       if (!agreedExpectations || !agreedPrivacyCovenant) {

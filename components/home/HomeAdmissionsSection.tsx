@@ -5,13 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Bell, CalendarClock, Lock } from 'lucide-react';
 import { usePublicBatches } from '@/hooks/public/usePublicBatches';
-
-const DEFAULT_TEXTS = [
-  'Nawaaqidhul Islam',
-  "Al-Qawaa'id Al-Arba'",
-  'Al-Usool Ath-Thalaathah',
-  '40 Ahadith of Imam An-Nawawi',
-];
+import { DEFAULT_REGISTRATION_CONFIGURATION } from '@/lib/registration-config';
 
 export function HomeHeroActions() {
   const { data } = usePublicBatches('enrolling');
@@ -55,7 +49,10 @@ export function HomeAdmissionsSection() {
       ? 'Open Enrollment'
       : 'Sisters Only';
 
-  const textsToDisplay = openBatch?.curriculumTexts ?? DEFAULT_TEXTS;
+  const textsToDisplay =
+    openBatch?.curriculumTexts?.length
+      ? openBatch.curriculumTexts
+      : DEFAULT_REGISTRATION_CONFIGURATION.textsFallback;
 
   const hasBanner = Boolean(openBatch?.bannerImageUrl);
 

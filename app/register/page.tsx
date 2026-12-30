@@ -19,42 +19,59 @@ import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Batch, RegistrationApplication, WaitlistInterestRecord } from '@/types/domain';
 import { apiFetch, ApiClientError } from '@/lib/api-client';
+import {
+  DEFAULT_REGISTRATION_CONFIGURATION,
+  mergeRegistrationConfiguration,
+  type RegistrationFormConfiguration,
+} from '@/lib/registration-config';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
-const DEFAULT_LEVEL_1_TEXTS = [
-  '1. Nawaaqidhul Islam (Nullifiers of Islam)',
-  "2. Qawaid Al-Arba' (Four Fundamental Principles regarding Shirk)",
-  '3. Usool Ath-Thalatha (Three Fundamental Principles)',
-  '4. 40 Ahadith of Imam An-Nawawi',
-];
-
-const DEFAULT_RECITAL_GROUP_OPTIONS = [
-  {
-    value: 'group_1',
-    label: 'Group 1',
-    schedule: '8:30 PM Pakistan Time (PKT) every Saturday',
-  },
-  {
-    value: 'group_2',
-    label: 'Group 2',
-    schedule: '8:00 AM Pakistan Time (PKT) every Saturday',
-  },
-  {
-    value: 'group_3',
-    label: 'Group 3',
-    schedule: '2:00 PM Pakistan Time (PKT) every Sunday',
-  },
-];
+type PublicRegistrationForm = {
+  slug: string;
+  configuration: RegistrationFormConfiguration;
+  batches: Pick<Batch, 'id'>[];
+};
 
 export default function RegisterPage() {
   const {
     batches,
     enrollingBatches,
-    mutoon,
     submitApplication,
     submitWaitlistMock,
   } = useSabeel();
+
+  const [registrationForm, setRegistrationForm] = useState<PublicRegistrationForm | null>(null);
+  const [formLoading, setFormLoading] = useState(true);
+  const [formLoadError, setFormLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    const formSlug = new URLSearchParams(window.location.search).get('form');
+    if (!formSlug) {
+      // Deferred so the loading flip is not a synchronous setState inside the effect body.
+      void Promise.resolve().then(() => setFormLoading(false));
+      return;
+    }
+
+    fetch(`/api/public/registration-forms/${encodeURIComponent(formSlug)}`)
+      .then(async (response) => {
+        const data = (await response.json()) as Record<string, unknown>;
+        if (!response.ok || data.error) {
+          throw new Error(typeof data.error === 'string' ? data.error : 'This registration form is unavailable.');
+        }
+        if (data.formType !== 'new_admission' || !Array.isArray(data.batches)) {
+          throw new Error('This form is not a new-admission form.');
+        }
+        setRegistrationForm({
+          slug: String(data.slug),
+          configuration: mergeRegistrationConfiguration(data.configuration),
+          batches: data.batches as Pick<Batch, 'id'>[],
+        });
+      })
+      .catch((error: unknown) => {
+        setFormLoadError(error instanceof Error ? error.message : 'Unable to load this registration form.');
+      })
+      .finally(() => setFormLoading(false));
+  }, []);
 
   const [preferredBatchId, setPreferredBatchId] = useState<string>(
     enrollingBatches[0]?.id ?? ''
@@ -74,8 +91,13 @@ export default function RegisterPage() {
       });
   }, []);
 
-  const displayEnrollingBatches =
+  const allEnrollingBatches =
     !isMock && realEnrollingBatches !== null ? realEnrollingBatches : enrollingBatches;
+  const displayEnrollingBatches = registrationForm
+    ? allEnrollingBatches.filter((batch) =>
+        registrationForm.batches.some((formBatch) => formBatch.id === batch.id),
+      )
+    : allEnrollingBatches;
 
   // Resolve active enrolling batch dynamically even when batches open/close
   const activeBatch = useMemo(() => {
@@ -87,15 +109,18 @@ export default function RegisterPage() {
   }, [displayEnrollingBatches, preferredBatchId]);
 
   const activeAudience = activeBatch?.audienceRestriction ?? 'sisters_only';
-  const recitalOptions = activeBatch?.recitalSlotOptions ?? DEFAULT_RECITAL_GROUP_OPTIONS;
-  const activeCurrentMatn = mutoon.find((m) => m.id === activeBatch?.currentMutoonId);
+  const configuration =
+    registrationForm?.configuration ?? DEFAULT_REGISTRATION_CONFIGURATION;
+  const defaultTexts = configuration.textsFallback.length
+    ? configuration.textsFallback
+    : DEFAULT_REGISTRATION_CONFIGURATION.textsFallback;
+  const recitalOptions =
+    activeBatch?.recitalSlotOptions?.length
+      ? activeBatch.recitalSlotOptions
+      : configuration.recitalOptions;
   const textsCovered =
-    activeBatch?.curriculumTexts ??
-    (activeBatch?.level === 'Foundational'
-      ? DEFAULT_LEVEL_1_TEXTS
-      : activeCurrentMatn
-      ? [`Current Text: ${activeCurrentMatn.title} (${activeCurrentMatn.arabicTitle})`]
-      : DEFAULT_LEVEL_1_TEXTS);
+    (activeBatch?.curriculumTexts?.length ? activeBatch.curriculumTexts : null) ??
+    defaultTexts;
 
   // Registration Form State
   const [email, setEmail] = useState('');
@@ -187,7 +212,7 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!activeBatch || !validate()) return;
 
-    if (isMock) {
+    if (isMock && !registrationForm) {
       const app = submitApplication({
         fullName: fullName.trim(),
         email: email.trim(),
@@ -231,6 +256,7 @@ export default function RegisterPage() {
           weeklyCommitmentHours,
           agreedExpectations,
           agreedPrivacyCovenant,
+          ...(registrationForm && { formSlug: registrationForm.slug }),
         },
       })
         .then((data) => {
@@ -309,6 +335,31 @@ export default function RegisterPage() {
       setWaitError(err instanceof Error ? err.message : 'Failed to submit. Please try again.');
     }
   };
+
+  if (formLoading || formLoadError) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
+        <PublicHeader />
+        <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
+          {formLoading ? (
+            <div className="flex items-center justify-center py-20" role="status">
+              <span className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
+              <span className="sr-only">Loading registration form</span>
+            </div>
+          ) : (
+            <section className="bg-white border border-[#E7E9E3] rounded-xl p-6">
+              <h1 className="text-xl font-semibold text-[#173D35]">Registration form unavailable</h1>
+              <p className="mt-2 text-sm text-[#525D56]">{formLoadError}</p>
+              <Link className="inline-block mt-4 text-sm text-[#173D35] underline" href="/register">
+                View general registration
+              </Link>
+            </section>
+          )}
+        </main>
+        <PublicFooter />
+      </div>
+    );
+  }
 
   const activeCohorts = batches.filter((b) => b.status === 'active');
 
@@ -523,7 +574,7 @@ export default function RegisterPage() {
                 <div className={activeBatch.bannerImageUrl ? 'lg:col-span-7 p-6 sm:p-8 space-y-5' : 'p-6 sm:p-8 space-y-5'}>
                   <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
                     <p className="text-xs font-medium text-[#1E6B4B]">
-                      Registration Open ·{' '}
+                      {configuration.registrationLabel} ·{' '}
                       {activeAudience === 'sisters_only'
                         ? 'Sisters Only'
                         : activeAudience === 'brothers_only'
@@ -543,23 +594,18 @@ export default function RegisterPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
-                      <p className="font-semibold text-[#173D35]">Program Supervision</p>
+                      <p className="font-semibold text-[#173D35]">{configuration.supervisionLabel}</p>
                       <p className="text-[#202923] font-medium">
                         {activeBatch.supervisors ??
-                          'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah'}
+                          configuration.supervisionFallback}
                       </p>
                       <p className="text-[#737B75]">
                         Cohort Start: {activeBatch.startDate} · {activeBatch.code}
                       </p>
                     </div>
                     <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
-                      <p className="font-semibold text-[#173D35]">Explanations &amp; Lessons</p>
-                      <p className="text-[#202923] font-medium">
-                        Recorded lectures of Shaykh Sa&apos;eed Hassan
-                      </p>
-                      <p className="text-[#737B75]">
-                        With question opportunities &amp; written Sharh of Shaykh Salih Al-Fawzan
-                      </p>
+                      <p className="font-semibold text-[#173D35]">{configuration.lessonsLabel}</p>
+                      <p className="text-[#202923] font-medium">{configuration.lessonsText}</p>
                     </div>
                   </div>
 
@@ -567,7 +613,7 @@ export default function RegisterPage() {
                     <div className="space-y-2">
                       <p className="font-semibold text-[#202923] inline-flex items-center gap-1.5">
                         <BookOpen className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
-                        <span>Texts You&apos;ll Cover</span>
+                        <span>{configuration.textsLabel}</span>
                       </p>
                       <ul className="space-y-1 text-[#525D56]">
                         {textsCovered.map((text) => (
@@ -579,7 +625,7 @@ export default function RegisterPage() {
                     <div className="space-y-2">
                       <p className="font-semibold text-[#202923] inline-flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[#173D35]" aria-hidden="true" />
-                        <span>Weekly Live Recitals</span>
+                        <span>{configuration.recitalLabel}</span>
                       </p>
                       <ul className="space-y-1 text-[#525D56]">
                         {recitalOptions.map((grp) => (
@@ -708,7 +754,7 @@ export default function RegisterPage() {
                   <h3 className="text-sm font-semibold text-[#173D35]">1. Personal Details</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <FieldWrapper
-                    label="Email Address"
+                    label={configuration.fields.email.label}
                     htmlFor="reg-email"
                     required
                     error={errors.email}
@@ -718,12 +764,12 @@ export default function RegisterPage() {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@example.com"
+                      placeholder={configuration.fields.email.placeholder}
                     />
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Full Name"
+                    label={configuration.fields.fullName.label}
                     htmlFor="reg-name"
                     required
                     error={errors.fullName}
@@ -732,11 +778,11 @@ export default function RegisterPage() {
                       id="reg-name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Your full name"
+                      placeholder={configuration.fields.fullName.placeholder}
                     />
                   </FieldWrapper>
 
-                  <FieldWrapper label="Age" htmlFor="reg-age" required error={errors.age}>
+                  <FieldWrapper label={configuration.fields.age.label} htmlFor="reg-age" required error={errors.age}>
                     <Input
                       id="reg-age"
                       type="number"
@@ -744,12 +790,12 @@ export default function RegisterPage() {
                       max={99}
                       value={age}
                       onChange={(e) => setAge(e.target.value)}
-                      placeholder="e.g. 23"
+                      placeholder={configuration.fields.age.placeholder}
                     />
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Phone Number (including country code)"
+                    label={configuration.fields.phone.label}
                     htmlFor="reg-phone"
                     required
                     error={errors.phone}
@@ -759,12 +805,12 @@ export default function RegisterPage() {
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+92 300 1234567"
+                      placeholder={configuration.fields.phone.placeholder}
                     />
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Country of Residence"
+                    label={configuration.fields.country.label}
                     htmlFor="reg-country"
                     required
                     error={errors.country}
@@ -773,12 +819,12 @@ export default function RegisterPage() {
                       id="reg-country"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
-                      placeholder="e.g. Pakistan, United Kingdom"
+                      placeholder={configuration.fields.country.placeholder}
                     />
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Nationality"
+                    label={configuration.fields.nationality.label}
                     htmlFor="reg-nationality"
                     required
                     error={errors.nationality}
@@ -787,12 +833,12 @@ export default function RegisterPage() {
                       id="reg-nationality"
                       value={nationality}
                       onChange={(e) => setNationality(e.target.value)}
-                      placeholder="e.g. Pakistani, British"
+                      placeholder={configuration.fields.nationality.placeholder}
                     />
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Local Time Zone"
+                    label={configuration.fields.timeZone.label}
                     htmlFor="reg-tz"
                     hint={`Batch anchor time zone: ${activeBatch.timeZone}`}
                   >
@@ -811,7 +857,7 @@ export default function RegisterPage() {
                   </FieldWrapper>
 
                   <FieldWrapper
-                    label="Open Cohort(s) Accepting Registrations"
+                    label={configuration.fields.batch.label}
                     htmlFor="reg-batch"
                   >
                     <Select
@@ -828,7 +874,8 @@ export default function RegisterPage() {
                         }
                         const nextSlot =
                           nextB?.recitalSlotOptions?.[0]?.value ??
-                          DEFAULT_RECITAL_GROUP_OPTIONS[0].value;
+                          configuration.recitalOptions[0]?.value ??
+                          DEFAULT_REGISTRATION_CONFIGURATION.recitalOptions[0].value;
                         setRecitalGroupPreference(nextSlot);
                       }}
                     >
@@ -847,7 +894,7 @@ export default function RegisterPage() {
                   <h3 className="text-sm font-semibold text-[#173D35]">2. Cohort & Recital Preference</h3>
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[#202923]">
-                    Gender <span className="text-[#B42318]">*</span>
+                    {configuration.fields.gender.label} <span className="text-[#B42318]">*</span>
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     {(['female', 'male'] as const).map((g) => (
@@ -890,7 +937,7 @@ export default function RegisterPage() {
                 <div className="space-y-2.5">
                   <div>
                     <p className="text-sm font-medium text-[#202923]">
-                      Choose Your Group for the Weekly Live Recitals{' '}
+                      {configuration.fields.recitalGroup.label}{' '}
                       <span className="text-[#B42318]">*</span>
                     </p>
                     <p className="text-xs text-[#737B75] mt-0.5">
@@ -929,7 +976,7 @@ export default function RegisterPage() {
                 <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
                   <h3 className="text-sm font-semibold text-[#173D35]">3. Study Readiness</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <FieldWrapper label="Arabic Reading Fluency" htmlFor="reg-arabic">
+                  <FieldWrapper label={configuration.fields.arabicReadingLevel.label} htmlFor="reg-arabic">
                     <Select
                       id="reg-arabic"
                       value={arabicReadingLevel}
@@ -947,7 +994,7 @@ export default function RegisterPage() {
                     </Select>
                   </FieldWrapper>
 
-                  <FieldWrapper label="Weekly Study Availability" htmlFor="reg-hours">
+                  <FieldWrapper label={configuration.fields.weeklyCommitment.label} htmlFor="reg-hours">
                     <Select
                       id="reg-hours"
                       value={weeklyCommitmentHours}
@@ -961,7 +1008,7 @@ export default function RegisterPage() {
                 </div>
 
                 <FieldWrapper
-                  label="Why do you want to memorize?"
+                  label={configuration.fields.motivation.label}
                   htmlFor="reg-motivation"
                   required
                   error={errors.motivation}
@@ -971,19 +1018,19 @@ export default function RegisterPage() {
                     rows={3}
                     value={motivation}
                     onChange={(e) => setMotivation(e.target.value)}
-                    placeholder="Share your intention and goals for studying Mutoon..."
+                    placeholder={configuration.fields.motivation.placeholder}
                   />
                 </FieldWrapper>
 
                 <FieldWrapper
-                  label="Prior Mutoon or Islamic Study Background (Optional)"
+                  label={configuration.fields.priorMutoonExperience.label}
                   htmlFor="reg-prior"
                 >
                   <Input
                     id="reg-prior"
                     value={priorMutoonExperience}
                     onChange={(e) => setPriorMutoonExperience(e.target.value)}
-                    placeholder="Any Mutoon or foundational texts studied previously"
+                    placeholder={configuration.fields.priorMutoonExperience.placeholder}
                   />
                 </FieldWrapper>
                 </section>
@@ -991,24 +1038,12 @@ export default function RegisterPage() {
                 {/* Program Expectations Covenant */}
                 <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#173D35]">
-                    4. Program Commitments <span className="text-[#B42318]">*</span>
+                    4. {configuration.commitmentsTitle} <span className="text-[#B42318]">*</span>
                   </h3>
                   <ul className="space-y-1.5 text-xs text-[#525D56] list-disc pl-4 leading-relaxed">
-                    <li>You are expected to memorize the text portion assigned to you.</li>
-                    <li>
-                      Review what you have already memorized and submit Daily Thathbeet audio
-                      recordings in your student portal.
-                    </li>
-                    <li>Submit audio recordings of your New Memorization as scheduled.</li>
-                    <li>
-                      Listen to the lessons of the book you are memorizing (recorded lectures of
-                      Shaykh Sa&apos;eed Hassan &amp; written explanation of Shaykh Salih Al-Fawzan).
-                    </li>
-                    <li>Attend your assigned weekly live recital session.</li>
-                    <li>
-                      Pass the oral and written exams at the end of each module to continue with the
-                      next book.
-                    </li>
+                    {configuration.commitments.map((commitment) => (
+                      <li key={commitment}>{commitment}</li>
+                    ))}
                   </ul>
                   <label className="flex items-start gap-2.5 text-sm text-[#202923] pt-2 border-t border-[#E7E9E3] cursor-pointer">
                     <input
@@ -1017,7 +1052,7 @@ export default function RegisterPage() {
                       onChange={(e) => setAgreedExpectations(e.target.checked)}
                       className="mt-1 w-4 h-4 accent-[#173D35]"
                     />
-                    <span className="font-medium">Agreed. Will do so, In sha&apos; Allah</span>
+                    <span className="font-medium">{configuration.commitmentsCheckbox}</span>
                   </label>
                   {errors.agreedExpectations && (
                     <p className="text-xs text-[#B42318] font-medium">
@@ -1031,26 +1066,12 @@ export default function RegisterPage() {
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-[#173D35]" aria-hidden="true" />
                     <h3 className="text-sm font-semibold text-[#173D35]">
-                      Recording Privacy &amp; Amanah Precautions{' '}
+                      {configuration.privacyTitle}{' '}
                       <span className="text-[#B42318]">*</span>
                     </h3>
                   </div>
                   <div className="space-y-2 text-xs text-[#525D56] leading-relaxed">
-                    <p>
-                      Because Sabeelun Najaah now operates through SABEEL&apos;s private web
-                      platform instead of public WhatsApp groups,{' '}
-                      <strong className="text-[#202923]">
-                        sending a salam voice message to verify gender is no longer required
-                      </strong>
-                      . Your recitation recordings remain private between you and your assigned
-                      reviewers.
-                    </p>
-                    <p>
-                      To protect everyone&apos;s privacy, make sure you do not play teacher or
-                      student recordings in the presence of men (use earphones if needed), and
-                      never download or share recordings outside this platform. Please uphold this
-                      amanah and remember that Allah is the All-Hearing and All-Seeing.
-                    </p>
+                    <p>{configuration.privacyText}</p>
                   </div>
                   <label className="flex items-start gap-2.5 text-sm text-[#202923] pt-2 border-t border-[#E7E9E3] cursor-pointer">
                     <input
@@ -1059,7 +1080,7 @@ export default function RegisterPage() {
                       onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)}
                       className="mt-1 w-4 h-4 accent-[#173D35]"
                     />
-                    <span className="font-medium">I agree</span>
+                    <span className="font-medium">{configuration.privacyCheckbox}</span>
                   </label>
                   {errors.agreedPrivacyCovenant && (
                     <p className="text-xs text-[#B42318] font-medium">
@@ -1076,7 +1097,7 @@ export default function RegisterPage() {
                     </div>
                   )}
                   <Button type="submit" size="lg" disabled={isGenderMismatch || isSubmitting}>
-                    {isSubmitting ? 'Submitting…' : `Submit ${activeBatch.code} Registration`}
+                    {isSubmitting ? 'Submitting…' : configuration.submitLabel}
                   </Button>
                 </div>
               </form>

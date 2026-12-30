@@ -8,6 +8,10 @@ import {
   REGISTRATION_FORM_TYPES,
   toTimestamp,
 } from '@/lib/registration-forms';
+import {
+  validateRegistrationConfiguration,
+  type RegistrationFormConfiguration,
+} from '@/lib/registration-config';
 
 async function requireAdmin(request: Request) {
   const user = await getAuthUser(request);
@@ -47,7 +51,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
 
     const body = await request.json();
-    const { title, formType, description, instructions, opensAt, closesAt, batchIds } = body ?? {};
+    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration } = body ?? {};
 
     if (title !== undefined && (typeof title !== 'string' || !title)) {
       throw new ApiError(400, 'Title cannot be empty');
@@ -62,6 +66,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         : Array.isArray(batchIds)
           ? batchIds.filter((batchId: unknown): batchId is string => typeof batchId === 'string')
           : [];
+    let validatedConfiguration: RegistrationFormConfiguration | undefined;
+    if (configuration !== undefined) {
+      try {
+        validatedConfiguration = validateRegistrationConfiguration(configuration);
+      } catch (error) {
+        throw new ApiError(
+          400,
+          error instanceof Error ? error.message : 'Invalid registration configuration',
+        );
+      }
+    }
 
     const updated = await db.transaction(async (tx) => {
       if (ids !== undefined && !(await batchesExist(tx, ids))) {
@@ -77,6 +92,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           ...(instructions !== undefined && { instructions: instructions ?? null }),
           ...(opensAt !== undefined && { opensAt: toTimestamp(opensAt) }),
           ...(closesAt !== undefined && { closesAt: toTimestamp(closesAt) }),
+          ...(configuration !== undefined && {
+            configuration: validatedConfiguration,
+          }),
           updatedAt: new Date(),
         })
         .where(eq(schema.registrationForms.id, id))

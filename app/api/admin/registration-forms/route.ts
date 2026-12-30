@@ -8,6 +8,10 @@ import {
   REGISTRATION_FORM_TYPES,
   toTimestamp,
 } from '@/lib/registration-forms';
+import {
+  validateRegistrationConfiguration,
+  type RegistrationFormConfiguration,
+} from '@/lib/registration-config';
 
 export async function GET(request: Request) {
   try {
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
     if (!(await hasPermission(user.sub, 'manage_batches'))) throw new ApiError(403, 'Forbidden');
 
     const body = await request.json();
-    const { title, formType, description, instructions, opensAt, closesAt, batchIds } = body ?? {};
+    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration } = body ?? {};
 
     if (!title || typeof title !== 'string') throw new ApiError(400, 'Title is required');
     if (!REGISTRATION_FORM_TYPES.includes(formType)) {
@@ -71,6 +75,15 @@ export async function POST(request: Request) {
     const ids = Array.isArray(batchIds)
       ? batchIds.filter((id: unknown): id is string => typeof id === 'string')
       : [];
+    let validatedConfiguration: RegistrationFormConfiguration;
+    try {
+      validatedConfiguration = validateRegistrationConfiguration(configuration);
+    } catch (error) {
+      throw new ApiError(
+        400,
+        error instanceof Error ? error.message : 'Invalid registration configuration',
+      );
+    }
 
     const created = await db.transaction(async (tx) => {
       if (!(await batchesExist(tx, ids))) {
@@ -87,6 +100,7 @@ export async function POST(request: Request) {
           instructions: instructions ?? null,
           opensAt: toTimestamp(opensAt),
           closesAt: toTimestamp(closesAt),
+          configuration: validatedConfiguration,
           createdBy: user.sub,
         })
         .returning();

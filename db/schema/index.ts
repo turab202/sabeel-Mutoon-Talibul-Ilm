@@ -12,3 +12,4 @@ export * from './communication';
 export * from './registration';
 export * from './activation';
 export * from './admin';
+export * from './certificates';

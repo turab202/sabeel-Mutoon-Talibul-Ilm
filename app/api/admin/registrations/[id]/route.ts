@@ -180,6 +180,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 9. Best-effort welcome email (outside the transaction — not rolled back on failure)
     const activationLink = `${APP_URL}/activate?token=${result.rawToken}`;
     let emailSent = false;
+    let emailError: string | null = null;
     try {
       await sendWelcomeEmail(
         result.app.email,
@@ -189,9 +190,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         activationLink,
       );
       emailSent = true;
-    } catch {
+    } catch (e) {
       // Email failure is non-fatal — admin can share the link manually
-      emailSent = false;
+      emailError = e instanceof Error ? e.message : String(e);
+      console.error('[registration approve] welcome email failed:', emailError);
     }
 
     return ok({
@@ -199,6 +201,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       isNewAccount: result.isNewAccount,
       activationLink,
       emailSent,
+      emailError,
     });
   } catch (error) {
     return err(error);

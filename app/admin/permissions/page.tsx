@@ -13,7 +13,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FieldWrapper, Input, Select } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
@@ -114,6 +114,11 @@ function RealPermissionsPage() {
   });
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<{
+    grantId: string;
+    label: string;
+    name: string;
+  } | null>(null);
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +158,6 @@ function RealPermissionsPage() {
   };
 
   const handleRevoke = async (grantId: string, label: string, name: string) => {
-    if (!confirm(`Revoke "${label}" from ${name}?`)) return;
     try {
       await apiFetch(`/api/admin/permissions/${grantId}`, { method: 'DELETE' });
       setNotice(`Revoked "${label}" successfully.`);
@@ -274,7 +278,11 @@ function RealPermissionsPage() {
                     <button
                       type="button"
                       title="Revoke this permission"
-                      onClick={() => handleRevoke(g.id, PERMISSION_META[g.permission]?.label ?? g.permission, user.fullName)}
+                      onClick={() => setRevokeTarget({
+                        grantId: g.id,
+                        label: PERMISSION_META[g.permission]?.label ?? g.permission,
+                        name: user.fullName,
+                      })}
                       className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[#B42318] hover:bg-[#FDF3F2] transition-opacity"
                     >
                       <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -306,6 +314,24 @@ function RealPermissionsPage() {
           </div>
         </details>
       )}
+
+      <ConfirmDialog
+        open={Boolean(revokeTarget)}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={() => {
+          if (revokeTarget) {
+            void handleRevoke(revokeTarget.grantId, revokeTarget.label, revokeTarget.name);
+          }
+        }}
+        title="Revoke permission?"
+        message={
+          revokeTarget
+            ? `Revoke "${revokeTarget.label}" from ${revokeTarget.name}?`
+            : ''
+        }
+        confirmLabel="Revoke Permission"
+        variant="danger"
+      />
 
       {/* Create admin modal */}
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Admin Account" description="Create a new admin account. You can assign permissions after creation.">
