@@ -60,6 +60,7 @@ export const WORKSPACE_NAVIGATION: Record<UserRole, NavItem[]> = {
     { label: 'Announcements', href: '/teacher/announcements', iconName: 'Megaphone', section: 'Communications' },
     { label: 'Legacy Audio Review', href: '/teacher/audio-review', iconName: 'Headphones', section: 'Legacy Tools (Coordination Pending)' },
     { label: 'Legacy Audio Feedback', href: '/teacher/feedback', iconName: 'MessageSquareText', section: 'Legacy Tools (Coordination Pending)' },
+    { label: 'Settings', href: '/teacher/settings', iconName: 'Settings', section: 'My Account' },
   ],
   admin: [
     { label: 'Overview', href: '/admin', iconName: 'LayoutDashboard', section: 'Overview' },
