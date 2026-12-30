@@ -250,17 +250,17 @@ function RealAdminRegistrationsPage() {
                 {approveResult ? (
                   <div className="space-y-3">
                     <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3 space-y-2">
-                      <p className="text-xs font-semibold text-[#173D35]">{approveResult.isNewAccount ? 'New account created' : 'Linked to existing account'} — share activation link via WhatsApp:</p>
+                      <p className="text-xs font-semibold text-[#173D35]">{approveResult.isNewAccount ? 'New account created' : 'Linked to existing account'} — activation link {approveResult.emailSent ? 'emailed to student' : 'ready to share'}:</p>
                       <div className="flex items-center gap-2">
                         <code className="flex-1 text-xs font-mono break-all text-[#202923] bg-[#FFFFFF] border border-[#E7E9E3] rounded px-2 py-1.5">{approveResult.activationLink}</code>
                         <button type="button" onClick={() => void handleCopyLink()} className="shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#173D35] hover:bg-[#FAF8F2]">
                           <Copy className="w-3.5 h-3.5" aria-hidden="true" />{linkCopied ? 'Copied!' : 'Copy'}
                         </button>
                       </div>
-                      <p className="text-xs text-[#737B75]">Share this activation link with the student via WhatsApp. The link expires in 7 days.</p>
+                      <p className="text-xs text-[#737B75]">{approveResult.emailSent ? 'The activation link was also emailed to the student directly.' : 'Email could not be sent — share this link with the student via WhatsApp or another channel.'} The link expires in 7 days.</p>
                       {approveResult.emailSent
                         ? <p className="text-xs text-[#1E6B4B]">✓ Welcome email sent to {reviewApp.email}</p>
-                        : <p className="text-xs text-[#B4690E]">Email not sent — deliver activation link manually via WhatsApp.</p>
+                        : <p className="text-xs text-[#B42318]">⚠ Email failed{approveResult.emailError ? `: ${approveResult.emailError}` : ' — deliver activation link manually.'}</p>
                       }
                     </div>
                   </div>
