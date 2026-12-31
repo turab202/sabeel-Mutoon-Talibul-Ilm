@@ -136,11 +136,26 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         .limit(1);
 
       if (!existingProfile) {
-        // 6. Insert student profile
+        // 6. Insert student profile — resolve recital group from registration preference
+        //    recitalGroupPreference is stored as 'group_1'/'group_2'/'group_3'
+        //    Map to real DB group by matching name 'Group 1'/'Group 2'/'Group 3'
+        let recitalGroupId: string | null = null;
+        if (app.recitalGroupPreference) {
+          const groupNumber = app.recitalGroupPreference.replace('group_', '');
+          const groupName = `Group ${groupNumber}`;
+          const [matchedGroup] = await tx
+            .select({ id: schema.recitalGroups.id })
+            .from(schema.recitalGroups)
+            .where(eq(schema.recitalGroups.name, groupName))
+            .limit(1);
+          recitalGroupId = matchedGroup?.id ?? null;
+        }
+
         const today = new Date().toISOString().slice(0, 10);
         await tx.insert(schema.studentProfiles).values({
           id: userId,
           batchId,
+          recitalGroupId,
           timeZone: app.timeZone,
           enrolledAt: today,
           status: 'active',

@@ -227,10 +227,14 @@ function RealAdminRecitalsPage() {
 
   const openAttendModal = (session: ApiRecitalSessionRow) => {
     setAttendSession(session);
-    // Build an entry for every student in this group
+    // Show students assigned to this group first, then allow adding anyone from the batch
     const groupStudents = allStudents.filter((s) => s.recitalGroupId === session.groupId);
+    // If no group students, fall back to all batch students for the session's batch
+    const fallbackStudents = groupStudents.length === 0
+      ? allStudents.filter((s) => s.batchId === session.batchId)
+      : groupStudents;
     const entries = new Map<string, AttendanceEntry>();
-    for (const s of groupStudents) {
+    for (const s of fallbackStudents) {
       entries.set(s.id, {
         studentId: s.id,
         participated: false,
@@ -567,19 +571,59 @@ function RealAdminRecitalsPage() {
               {sessionStudents.length === 0 ? (
                 <div className="py-4 text-center space-y-2">
                   <p className="text-sm text-[#737B75]">No students are assigned to this recital group yet.</p>
-                  <p className="text-xs text-[#737B75]">Go to Admin → Students and set each student's recital group.</p>
+                  <p className="text-xs text-[#737B75]">Students are auto-assigned when their application is approved. You can still mark attendance for any student who attends.</p>
                 </div>
               ) : (
                 <div className="divide-y divide-[#E7E9E3]">
-                  {sessionStudents.map((s) => {
-                    const entry = attendanceEntries.get(s.id);
-                    if (!entry) return null;
+                  {/* Add walk-in: button to include students not already in the list */}
+                  {(() => {
+                    const listedIds = new Set(attendanceEntries.keys());
+                    const walkIns = allStudents.filter(
+                      (s) => s.batchId === attendSession.batchId && !listedIds.has(s.id)
+                    );
+                    if (walkIns.length === 0) return null;
+                    return (
+                      <div className="pb-3 flex flex-wrap gap-2">
+                        <p className="w-full text-xs text-[#737B75]">Walk-ins from same batch (not in this group):</p>
+                        {walkIns.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => {
+                              setAttendanceEntries((prev) => {
+                                const next = new Map(prev);
+                                next.set(s.id, {
+                                  studentId: s.id,
+                                  participated: true,
+                                  recitedFullMatn: false,
+                                  oralExamMark: '',
+                                  teacherNotes: '',
+                                });
+                                return next;
+                              });
+                            }}
+                            className="px-2.5 py-1 text-xs rounded-full border border-[#D4D8CE] bg-[#FAF8F2] text-[#525D56] hover:bg-[#EFF7F3] hover:border-[#1E6B4B] transition-colors"
+                          >
+                            + {s.fullName}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                  {Array.from(attendanceEntries.values()).map((entry) => {
+                    const s = allStudents.find((st) => st.id === entry.studentId);
+                    if (!s) return null;
+                    const isWalkIn = s.recitalGroupId !== attendSession.groupId;
                     return (
                       <div key={s.id} className="py-4 first:pt-0 space-y-2">
-                        {/* Student name + participated/absent toggle */}
                         <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-semibold text-[#202923]">{s.fullName}</span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-semibold text-[#202923] truncate">{s.fullName}</span>
+                            {isWalkIn && (
+                              <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#FDF8F0] border border-[#ECD5B4] text-[#B4690E]">walk-in</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
                               onClick={() => updateEntry(s.id, 'participated', true)}
@@ -592,7 +636,6 @@ function RealAdminRecitalsPage() {
                             >Absent</button>
                           </div>
                         </div>
-                        {/* Extra fields only when participated */}
                         {entry.participated && (
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-1">
                             <label className="flex items-center gap-2 text-xs text-[#525D56] cursor-pointer">
@@ -633,11 +676,11 @@ function RealAdminRecitalsPage() {
               )}
               <div className="flex items-center justify-between pt-2 border-t border-[#E7E9E3]">
                 <span className="text-xs text-[#737B75]">
-                  {Array.from(attendanceEntries.values()).filter(e => e.participated).length} / {sessionStudents.length} participated
+                  {Array.from(attendanceEntries.values()).filter(e => e.participated).length} / {attendanceEntries.size} participated
                 </span>
                 <div className="flex items-center gap-3">
                   <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
-                  <Button type="submit" size="sm" disabled={attendSubmitting || sessionStudents.length === 0}>
+                  <Button type="submit" size="sm" disabled={attendSubmitting || attendanceEntries.size === 0}>
                     {attendSubmitting ? 'Saving…' : 'Save & Send to Teachers'}
                   </Button>
                 </div>
