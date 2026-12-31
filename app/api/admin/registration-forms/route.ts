@@ -10,6 +10,7 @@ import {
 } from '@/lib/registration-forms';
 import {
   validateRegistrationConfiguration,
+  type OnboardingFormConfiguration,
   type RegistrationFormConfiguration,
 } from '@/lib/registration-config';
 
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     if (!(await hasPermission(user.sub, 'manage_batches'))) throw new ApiError(403, 'Forbidden');
 
     const body = await request.json();
-    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration } = body ?? {};
+    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration, onboardingConfiguration } = body ?? {};
 
     if (!title || typeof title !== 'string') throw new ApiError(400, 'Title is required');
     if (!REGISTRATION_FORM_TYPES.includes(formType)) {
@@ -101,6 +102,7 @@ export async function POST(request: Request) {
           opensAt: toTimestamp(opensAt),
           closesAt: toTimestamp(closesAt),
           configuration: validatedConfiguration,
+          onboardingConfiguration: (onboardingConfiguration ?? null) as OnboardingFormConfiguration | null,
           createdBy: user.sub,
         })
         .returning();

@@ -10,6 +10,7 @@ import {
 } from '@/lib/registration-forms';
 import {
   validateRegistrationConfiguration,
+  type OnboardingFormConfiguration,
   type RegistrationFormConfiguration,
 } from '@/lib/registration-config';
 
@@ -72,7 +73,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
 
     const body = await request.json();
-    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration } = body ?? {};
+    const { title, formType, description, instructions, opensAt, closesAt, batchIds, configuration, onboardingConfiguration } = body ?? {};
 
     if (title !== undefined && (typeof title !== 'string' || !title)) {
       throw new ApiError(400, 'Title cannot be empty');
@@ -115,6 +116,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           ...(closesAt !== undefined && { closesAt: toTimestamp(closesAt) }),
           ...(configuration !== undefined && {
             configuration: validatedConfiguration,
+          }),
+          ...(onboardingConfiguration !== undefined && {
+            onboardingConfiguration: (onboardingConfiguration ?? null) as OnboardingFormConfiguration | null,
           }),
           updatedAt: new Date(),
         })
