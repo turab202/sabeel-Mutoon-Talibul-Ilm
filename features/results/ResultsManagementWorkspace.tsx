@@ -251,7 +251,7 @@ function RealResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
           <p className="text-sm text-[#525D56]">Enter marks, save drafts, verify the {sc?.examPassPercentage ?? 70}% combined exam threshold, then publish to students.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {draftCount > 0 && (<Button variant="secondary" size="sm" disabled={submitting} onClick={() => { void handlePublishDrafts(); }}><Send className="w-3.5 h-3.5" /><span>Publish Drafts ({draftCount})</span></Button>)}
+          {draftCount > 0 && (<Button variant="secondary" size="sm" loading={submitting} disabled={submitting} onClick={() => { void handlePublishDrafts(); }}><Send className="w-3.5 h-3.5" /><span>Publish Drafts ({draftCount})</span></Button>)}
           <Button size="sm" onClick={openAddModal}><Plus className="w-3.5 h-3.5" /><span>Add Result Entry</span></Button>
         </div>
       </header>
@@ -325,8 +325,8 @@ function RealResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
           </section>
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button variant="secondary" size="sm" disabled={submitting} onClick={() => { void handleSave('draft'); }}>{submitting ? 'Saving…' : 'Save as Draft'}</Button>
-            <Button size="sm" disabled={submitting} onClick={() => { void handleSave('published'); }}>{submitting ? 'Publishing…' : 'Publish to Student'}</Button>
+            <Button variant="secondary" size="sm" loading={submitting} disabled={submitting} onClick={() => { void handleSave('draft'); }}>{submitting ? 'Saving…' : 'Save as Draft'}</Button>
+            <Button size="sm" loading={submitting} disabled={submitting} onClick={() => { void handleSave('published'); }}>{submitting ? 'Publishing…' : 'Publish to Student'}</Button>
           </div>
         </div>
       </Modal>

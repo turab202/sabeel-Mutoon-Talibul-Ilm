@@ -176,29 +176,20 @@ function RealAdminBatchesPage() {
     setBannerUploading(true);
     setBannerError(null);
     try {
-      // Step 1: Get presigned upload URL and the eventual public URL.
-      const { uploadUrl, publicUrl } = await apiFetch<{
-        uploadUrl: string;
-        storageKey: string;
-        publicUrl: string;
-      }>(`/api/admin/batches/${batchId}/banner`, {
+      // Upload via server-side proxy — avoids browser→Supabase CORS issues.
+      const form = new FormData();
+      form.append('file', bannerFile);
+      const token = (await import('@/lib/auth-store')).authStore.getToken();
+      const res = await fetch(`/api/admin/batches/${batchId}/banner`, {
         method: 'POST',
-        body: { fileName: bannerFile.name, contentType: bannerFile.type },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+        credentials: 'include',
       });
-      // Step 2: Upload the file bytes directly to Supabase storage.
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        body: bannerFile,
-        headers: { 'Content-Type': bannerFile.type },
-      });
-      if (!uploadRes.ok) {
-        throw new Error(`Storage upload failed: ${uploadRes.status} ${uploadRes.statusText}`);
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error ?? `Upload failed (${res.status})`);
       }
-      // Step 3: Persist the public URL only after the file is confirmed in storage.
-      await apiFetch(`/api/admin/batches/${batchId}`, {
-        method: 'PUT',
-        body: { bannerImageUrl: publicUrl },
-      });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
       setNotice('Banner image uploaded successfully.');
       closeBannerPanel();
@@ -547,7 +538,7 @@ function RealAdminBatchesPage() {
                       <div className="flex items-start gap-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={batch.bannerImageUrl} alt="Current banner" className="w-20 h-28 object-contain rounded border border-[#E7E9E3] bg-white" />
-                        <Button variant="outline" size="sm" disabled={bannerUploading} onClick={() => void handleBannerRemove(batch.id)}>
+                        <Button variant="outline" size="sm" loading={bannerUploading} disabled={bannerUploading} onClick={() => void handleBannerRemove(batch.id)}>
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Remove</span>
                         </Button>
@@ -570,7 +561,7 @@ function RealAdminBatchesPage() {
                           <span>{bannerError}</span>
                         </div>
                       )}
-                      <Button size="sm" disabled={!bannerFile || bannerUploading} onClick={() => void handleBannerUpload(batch.id)}>
+                      <Button size="sm" loading={bannerUploading} disabled={!bannerFile || bannerUploading} onClick={() => void handleBannerUpload(batch.id)}>
                         {bannerUploading ? 'Uploading…' : 'Save Banner'}
                       </Button>
                     </div>

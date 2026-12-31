@@ -14,7 +14,7 @@ const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 function RealAnnouncementsPage() {
   const announcementsQuery = useTeacherAnnouncements();
 
-  if (announcementsQuery.isLoading) return <QuerySkeleton text="Loading announcements…" />;
+  if (announcementsQuery.isLoading) return <QuerySkeleton text="Loading announcements…" variant="list" />;
   if (announcementsQuery.error) {
     return (
       <QueryError

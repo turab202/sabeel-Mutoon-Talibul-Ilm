@@ -182,7 +182,7 @@ export default function StudentAnnouncementsPage() {
       return <QueryError error={realError} onRetry={() => void announcementsQ.refetch()} />;
     }
     if (batchQ.isLoading || announcementsQ.isLoading) {
-      return <QuerySkeleton text="Loading program announcements…" />;
+      return <QuerySkeleton text="Loading program announcements…" variant="list" />;
     }
     const rows = announcementsQ.data ?? [];
     return (

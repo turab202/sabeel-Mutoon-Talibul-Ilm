@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { QuerySkeleton } from '@/components/shared/AsyncState';
 import { PaperSettingsPanel } from './PaperSettingsPanel';
 import { QuestionList } from './QuestionList';
 import { QuestionModal } from './QuestionModal';
@@ -102,7 +103,7 @@ function ExamBuilderInner() {
 
 export default function ExamBuilderPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#737B75]">Loading…</div>}>
+    <Suspense fallback={<QuerySkeleton text="Preparing the examination builder…" />}>
       <ExamBuilderInner />
     </Suspense>
   );

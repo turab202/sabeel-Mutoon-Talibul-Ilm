@@ -2,20 +2,37 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
-import { getPresignedUploadUrl, deleteFile } from '@/lib/storage';
+import { deleteFile } from '@/lib/storage';
+import { createClient } from '@supabase/supabase-js';
 
-/**
- * Derive a public URL for a Supabase storage object without any credentials.
- * Public buckets serve objects at a deterministic URL — no auth call required.
- */
-function buildPublicUrl(storageKey: string): string {
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
+const BUCKET = 'batch-banners';
+
+function getStorageClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!url) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_URL is not set.');
-  }
-  return `${url}/storage/v1/object/public/batch-banners/${storageKey}`;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new ApiError(500, 'Storage is not configured.');
+  return createClient(url, key, { auth: { persistSession: false } });
 }
 
+function buildPublicUrl(storageKey: string): string {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) throw new ApiError(500, 'Storage is not configured.');
+  return `${url}/storage/v1/object/public/${BUCKET}/${storageKey}`;
+}
+
+/**
+ * POST /api/admin/batches/:id/banner
+ *
+ * Accepts multipart/form-data with a single "file" field.
+ * Uploads the image server-side to Supabase (no browser→Supabase CORS issue),
+ * persists the public URL in the batch record, and returns it.
+ *
+ * Also handles the legacy JSON body { fileName, contentType } for backwards
+ * compatibility — in that case it still returns a presigned URL, but the
+ * preferred path is multipart upload.
+ */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -28,27 +45,80 @@ export async function POST(
     }
     const { id } = await params;
 
-    const body = await request.json();
-    const { fileName, contentType } = body ?? {};
-    if (!fileName || !contentType) {
-      throw new ApiError(400, 'fileName and contentType are required');
+    const contentType = request.headers.get('content-type') ?? '';
+
+    if (contentType.includes('multipart/form-data')) {
+      // ── Server-side proxy upload (preferred, no CORS) ──────────────────
+      const formData = await request.formData();
+      const file = formData.get('file');
+      if (!file || typeof file === 'string') {
+        throw new ApiError(400, 'A file field is required.');
+      }
+
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        throw new ApiError(400, `File type must be one of: ${ALLOWED_TYPES.join(', ')}`);
+      }
+      if (file.size > MAX_SIZE) {
+        throw new ApiError(400, 'File must be 5 MB or smaller.');
+      }
+
+      // Delete existing banner from storage before replacing
+      const [current] = await db
+        .select({ bannerImageUrl: schema.batches.bannerImageUrl })
+        .from(schema.batches)
+        .where(eq(schema.batches.id, id))
+        .limit(1);
+      if (current?.bannerImageUrl) {
+        const parts = current.bannerImageUrl.split(`/${BUCKET}/`);
+        if (parts.length === 2) {
+          await deleteFile(BUCKET, parts[1]).catch(() => { /* non-fatal */ });
+        }
+      }
+
+      const ext = file.name.split('.').pop() ?? 'jpg';
+      const storageKey = `banners/${id}/${Date.now()}.${ext}`;
+      const arrayBuffer = await file.arrayBuffer();
+
+      const { error: uploadError } = await getStorageClient()
+        .storage.from(BUCKET)
+        .upload(storageKey, arrayBuffer, {
+          contentType: file.type,
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw new ApiError(500, `Storage upload failed: ${uploadError.message}`);
+      }
+
+      const publicUrl = buildPublicUrl(storageKey);
+
+      await db
+        .update(schema.batches)
+        .set({ bannerImageUrl: publicUrl, updatedAt: new Date() })
+        .where(eq(schema.batches.id, id));
+
+      return ok({ publicUrl });
     }
 
-    const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!ALLOWED_IMAGE_TYPES.includes(contentType)) {
-      throw new ApiError(400, `contentType must be one of: ${ALLOWED_IMAGE_TYPES.join(', ')}`);
+    // ── Legacy: JSON body returns presigned URL (kept for compatibility) ──
+    const body = await request.json();
+    const { fileName, contentType: fileContentType } = body ?? {};
+    if (!fileName || !fileContentType) {
+      throw new ApiError(400, 'fileName and contentType are required');
+    }
+    if (!ALLOWED_TYPES.includes(fileContentType)) {
+      throw new ApiError(400, `contentType must be one of: ${ALLOWED_TYPES.join(', ')}`);
     }
 
     const storageKey = `banners/${id}/${Date.now()}-${fileName}`;
-    const { uploadUrl } = await getPresignedUploadUrl('batch-banners', storageKey, 3600);
+    const { data, error } = await getStorageClient()
+      .storage.from(BUCKET)
+      .createSignedUploadUrl(storageKey);
+    if (error || !data) {
+      throw new ApiError(500, `Failed to create upload URL: ${error?.message ?? 'unknown'}`);
+    }
     const publicUrl = buildPublicUrl(storageKey);
-
-    // Return the presigned upload URL and the eventual public URL without
-    // writing to the DB. The client must PUT the file to `uploadUrl`, then
-    // call PUT /api/admin/batches/{id} with { bannerImageUrl: publicUrl } to
-    // persist. This ordering prevents a broken URL from landing in the DB if
-    // the browser upload fails.
-    return ok({ uploadUrl, storageKey, publicUrl });
+    return ok({ uploadUrl: data.signedUrl, storageKey, publicUrl });
   } catch (error) {
     return err(error);
   }
@@ -75,10 +145,9 @@ export async function DELETE(
     if (!batch) throw new ApiError(404, 'Batch not found');
 
     if (batch.bannerImageUrl) {
-      // Extract the storage key from the public URL: everything after /batch-banners/
-      const parts = batch.bannerImageUrl.split('/batch-banners/');
+      const parts = batch.bannerImageUrl.split(`/${BUCKET}/`);
       if (parts.length === 2) {
-        await deleteFile('batch-banners', parts[1]);
+        await deleteFile(BUCKET, parts[1]).catch(() => { /* non-fatal */ });
       }
     }
 

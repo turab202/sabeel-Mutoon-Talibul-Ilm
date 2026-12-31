@@ -140,7 +140,7 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
 
         <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
           <Button type="button" variant="outline" size="sm" onClick={handleClose}>Cancel</Button>
-          <Button type="submit" size="sm" disabled={saving}>{saving ? 'Scheduling…' : 'Schedule Examination'}</Button>
+          <Button type="submit" size="sm" loading={saving} disabled={saving}>{saving ? 'Scheduling…' : 'Schedule Examination'}</Button>
         </div>
       </form>
     </Modal>

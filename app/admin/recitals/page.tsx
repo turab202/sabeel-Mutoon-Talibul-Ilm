@@ -65,6 +65,14 @@ const EMPTY_GROUP: GroupFormState = {
   zoomMeetingLink: '',
 };
 
+type AttendanceEntry = {
+  studentId: string;
+  participated: boolean;
+  recitedFullMatn: boolean;
+  oralExamMark: string;
+  teacherNotes: string;
+};
+
 function RealAdminRecitalsPage() {
   const groupsQ = useAdminRecitalGroups();
   const sessionsQ = useAdminRecitalSessions();
@@ -84,10 +92,21 @@ function RealAdminRecitalsPage() {
 
   // Attendance report modal
   const [attendSession, setAttendSession] = useState<ApiRecitalSessionRow | null>(null);
-  const [attended, setAttended] = useState<Set<string>>(new Set());
+  const [attendanceEntries, setAttendanceEntries] = useState<Map<string, AttendanceEntry>>(new Map());
   const [attendSubmitting, setAttendSubmitting] = useState(false);
   const [attendError, setAttendError] = useState<string | null>(null);
   const [attendanceSavedSessionIds, setAttendanceSavedSessionIds] = useState<Set<string>>(new Set());
+
+  // Schedule session modal
+  const [scheduleGroup, setScheduleGroup] = useState<ApiRecitalGroupRow | null>(null);
+  const [schedBatchId, setSchedBatchId] = useState('');
+  const [schedDate, setSchedDate] = useState('');
+  const [schedTimeLabel, setSchedTimeLabel] = useState('');
+  const [schedRevision, setSchedRevision] = useState('');
+  const [schedZoom, setSchedZoom] = useState('');
+  const [schedInstructions, setSchedInstructions] = useState('');
+  const [schedSaving, setSchedSaving] = useState(false);
+  const [schedError, setSchedError] = useState<string | null>(null);
 
   if (groupsQ.isLoading || sessionsQ.isLoading || batchesQ.isLoading || teachersQ.isLoading) {
     return <QuerySkeleton text="Loading recital groups…" />;
@@ -161,17 +180,74 @@ function RealAdminRecitalsPage() {
     }
   };
 
+  const openScheduleSession = (group: ApiRecitalGroupRow) => {
+    setScheduleGroup(group);
+    setSchedBatchId(batches[0]?.id ?? '');
+    setSchedDate(new Date().toISOString().slice(0, 10));
+    setSchedTimeLabel(group.displaySchedule);
+    setSchedRevision('');
+    setSchedZoom(group.zoomMeetingLink);
+    setSchedInstructions('');
+    setSchedError(null);
+  };
+
+  const handleScheduleSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scheduleGroup) return;
+    if (!schedBatchId || !schedDate || !schedTimeLabel.trim() || !schedRevision.trim() || !schedZoom.trim()) {
+      setSchedError('Batch, date, time label, revision scope, and Zoom link are required.');
+      return;
+    }
+    setSchedSaving(true);
+    setSchedError(null);
+    try {
+      const newSession = await apiFetch<ApiRecitalSessionRow>('/api/admin/recital-sessions', {
+        method: 'POST',
+        body: {
+          groupId: scheduleGroup.id,
+          batchId: schedBatchId,
+          date: schedDate,
+          timeLabel: schedTimeLabel.trim(),
+          revisionMaterial: schedRevision.trim(),
+          zoomLink: schedZoom.trim(),
+          instructions: schedInstructions.trim() || undefined,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-sessions'] });
+      setNotice(`Session scheduled for ${scheduleGroup.name} on ${schedDate}.`);
+      setScheduleGroup(null);
+      // Auto-open attendance modal for the new session
+      openAttendModal(newSession);
+    } catch (err) {
+      setSchedError(err instanceof Error ? err.message : 'Failed to schedule session.');
+    } finally {
+      setSchedSaving(false);
+    }
+  };
+
   const openAttendModal = (session: ApiRecitalSessionRow) => {
     setAttendSession(session);
-    setAttended(new Set());
+    // Build an entry for every student in this group
+    const groupStudents = allStudents.filter((s) => s.recitalGroupId === session.groupId);
+    const entries = new Map<string, AttendanceEntry>();
+    for (const s of groupStudents) {
+      entries.set(s.id, {
+        studentId: s.id,
+        participated: false,
+        recitedFullMatn: false,
+        oralExamMark: '',
+        teacherNotes: '',
+      });
+    }
+    setAttendanceEntries(entries);
     setAttendError(null);
   };
 
-  const toggleAttend = (studentId: string) => {
-    setAttended((prev) => {
-      const next = new Set(prev);
-      if (next.has(studentId)) next.delete(studentId);
-      else next.add(studentId);
+  const updateEntry = (studentId: string, field: keyof AttendanceEntry, value: boolean | string) => {
+    setAttendanceEntries((prev) => {
+      const next = new Map(prev);
+      const entry = next.get(studentId);
+      if (entry) next.set(studentId, { ...entry, [field]: value });
       return next;
     });
   };
@@ -181,15 +257,24 @@ function RealAdminRecitalsPage() {
     if (!attendSession) return;
     setAttendSubmitting(true);
     setAttendError(null);
-    const sessionStudents = allStudents.filter((s) => s.recitalGroupId === attendSession.groupId);
-    const entries = sessionStudents.map((s) => ({ studentId: s.id, participated: attended.has(s.id) }));
+    // Build participations array — matches what the API expects
+    const participations = Array.from(attendanceEntries.values()).map((entry) => ({
+      studentId: entry.studentId,
+      participated: entry.participated,
+      recitedFullMatn: entry.participated ? entry.recitedFullMatn : false,
+      oralExamMark: entry.participated && entry.oralExamMark !== ''
+        ? parseFloat(entry.oralExamMark)
+        : null,
+      teacherNotes: entry.teacherNotes.trim() || undefined,
+    }));
     try {
       await apiFetch(`/api/admin/recital-sessions/${attendSession.id}/report`, {
         method: 'POST',
-        body: { entries },
+        body: { participations },
       });
       setAttendanceSavedSessionIds((prev) => new Set(prev).add(attendSession.id));
-      setNotice(`Attendance recorded for session on ${attendSession.date}.`);
+      const participated = participations.filter((p) => p.participated).length;
+      setNotice(`Attendance recorded: ${participated}/${participations.length} participated on ${attendSession.date}.`);
       setAttendSession(null);
     } catch (err) {
       setAttendError(err instanceof Error ? err.message : 'Failed to save attendance.');
@@ -261,7 +346,11 @@ function RealAdminRecitalsPage() {
                   <p>Day: <span className="text-[#525D56]">{group.dayOfWeek}</span> · Time (UTC): <span className="text-[#525D56]">{group.timeUtc}</span></p>
                   <p>Timezone: <span className="text-[#525D56]">{group.timeZone}</span>{teacher ? ` · Teacher: ${teacher.fullName}` : ''}</p>
                 </div>
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <Button size="sm" onClick={() => openScheduleSession(group)}>
+                    <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Start Session</span>
+                  </Button>
                   <Button variant="outline" size="sm" onClick={() => openEditGroup(group)}>
                     Edit Group
                   </Button>

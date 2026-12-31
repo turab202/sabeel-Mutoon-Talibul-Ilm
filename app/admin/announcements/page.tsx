@@ -302,7 +302,7 @@ function RealAdminAnnouncementsPage() {
                 </FieldWrapper>
               </div>
 
-              <Button type="submit" className="w-full" disabled={submitting}>
+              <Button type="submit" className="w-full" loading={submitting} disabled={submitting}>
                 <Send className="w-4 h-4" aria-hidden="true" />
                 <span>Publish Announcement</span>
               </Button>
@@ -426,7 +426,7 @@ function RealAdminAnnouncementsPage() {
             <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
               Save Changes
             </Button>
           </div>

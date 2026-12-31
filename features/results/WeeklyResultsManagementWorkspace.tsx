@@ -234,7 +234,7 @@ function RealWeeklyResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {draftCount > 0 && (
-            <Button variant="secondary" size="sm" disabled={submitting} onClick={() => { void handlePublishDrafts(); }}>
+            <Button variant="secondary" size="sm" loading={submitting} disabled={submitting} onClick={() => { void handlePublishDrafts(); }}>
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Publish Drafts ({draftCount})</span>
             </Button>
@@ -345,8 +345,8 @@ function RealWeeklyResultsWorkspace({ scope }: { scope: 'teacher' | 'admin' }) {
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#E7E9E3]">
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button variant="secondary" size="sm" disabled={submitting} onClick={() => { void handleSave('draft'); }}>{submitting ? 'Saving…' : 'Save Draft'}</Button>
-            <Button size="sm" disabled={submitting} onClick={() => { void handleSave('published'); }}>{submitting ? 'Publishing…' : 'Publish Weekly Result'}</Button>
+            <Button variant="secondary" size="sm" loading={submitting} disabled={submitting} onClick={() => { void handleSave('draft'); }}>{submitting ? 'Saving…' : 'Save Draft'}</Button>
+            <Button size="sm" loading={submitting} disabled={submitting} onClick={() => { void handleSave('published'); }}>{submitting ? 'Publishing…' : 'Publish Weekly Result'}</Button>
           </div>
         </div>
       </Modal>

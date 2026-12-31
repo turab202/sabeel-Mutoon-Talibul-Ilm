@@ -143,7 +143,7 @@ export default function StudentRecitalsPage() {
       return <QueryError error={realError} onRetry={() => void recitalsQ.refetch()} />;
     }
     if (batchQ.isLoading || profileQ.isLoading || recitalsQ.isLoading) {
-      return <QuerySkeleton text="Loading your recital schedule…" />;
+      return <QuerySkeleton text="Loading your recital schedule…" variant="list" />;
     }
     return (
       <RealRecitalsView

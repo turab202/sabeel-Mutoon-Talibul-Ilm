@@ -3,22 +3,38 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  DashboardRole,
+  DashboardSkeleton,
+  CardGridSkeleton,
+  FormSkeleton,
+  InlineLoading,
+  ListSkeleton,
+  PageSkeleton,
+} from '@/components/ui/LoadingStates';
 
-export function QuerySkeleton({ text }: { text?: string }) {
-  return (
-    <div className="space-y-6" role="status" aria-live="polite">
-      <div className="flex items-center gap-2 text-xs text-[#737B75]">
-        <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#173D35]" aria-hidden="true" />
-        <span>{text ?? 'Loading your workspace…'}</span>
+export function QuerySkeleton({
+  text,
+  variant = 'page',
+  role,
+}: {
+  text?: string;
+  variant?: 'page' | 'dashboard' | 'cards' | 'form' | 'list';
+  role?: DashboardRole;
+}) {
+  const message = text ?? 'Loading your workspace…';
+  if (variant === 'dashboard') {
+    return (
+      <div className="space-y-5">
+        <InlineLoading message={message} />
+        <DashboardSkeleton role={role ?? 'student'} />
       </div>
-      <div className="h-28 animate-pulse rounded-xl border border-[#E7E9E3] bg-[#F7F5ED]" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="h-40 animate-pulse rounded-xl border border-[#E7E9E3] bg-[#F7F5ED]" />
-        <div className="h-40 animate-pulse rounded-xl border border-[#E7E9E3] bg-[#F7F5ED]" />
-      </div>
-      <div className="h-24 animate-pulse rounded-xl border border-[#E7E9E3] bg-[#F7F5ED]" />
-    </div>
-  );
+    );
+  }
+  if (variant === 'cards') return <CardGridSkeleton message={message} />;
+  if (variant === 'form') return <FormSkeleton message={message} />;
+  if (variant === 'list') return <ListSkeleton message={message} />;
+  return <PageSkeleton message={message} />;
 }
 
 export function QueryError({
@@ -29,9 +45,9 @@ export function QueryError({
   onRetry?: () => void;
 }) {
   const message =
-    error instanceof Error && error.message
-      ? error.message
-      : 'Something went wrong while loading this page. Please try again.';
+    error instanceof TypeError
+      ? 'Check your connection and try loading this information again.'
+      : 'Please try again. If the problem continues, return in a few moments.';
 
   return (
     <div className="space-y-4 rounded-xl border border-[#F0C7C3] bg-[#FDF3F2] p-6" role="alert">

@@ -150,7 +150,7 @@ export function QuestionModal({ open, onClose, paperId, question, onSaved }: Pro
 
         <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="sm" disabled={saving}>{saving ? 'Saving…' : question ? 'Update' : 'Add Question'}</Button>
+          <Button type="submit" size="sm" loading={saving} disabled={saving}>{saving ? 'Saving…' : question ? 'Update' : 'Add Question'}</Button>
         </div>
       </form>
     </Modal>

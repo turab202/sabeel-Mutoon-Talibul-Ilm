@@ -375,7 +375,7 @@ function RealAdminTeachersPage() {
             <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
               <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Save Teacher</span>
             </Button>
@@ -418,7 +418,7 @@ function RealAdminTeachersPage() {
             <Button variant="outline" size="sm" onClick={() => setAssignTeacher(null)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
               Save Assignments
             </Button>
           </div>
@@ -450,7 +450,7 @@ function RealAdminTeachersPage() {
           </FieldWrapper>
           <div className="flex justify-end gap-3">
             <Button variant="outline" size="sm" onClick={() => setEditTeacher(null)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={submitting}>Save Changes</Button>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>Save Changes</Button>
           </div>
         </form>
       </Modal>

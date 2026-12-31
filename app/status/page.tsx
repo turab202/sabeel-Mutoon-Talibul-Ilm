@@ -108,7 +108,7 @@ function StatusLookupContent() {
               className="pl-10"
             />
           </div>
-          <Button type="submit" disabled={isLoading}>
+          <Button type="submit" loading={isLoading} disabled={isLoading}>
             {isLoading ? 'Searching…' : 'Check Status'}
           </Button>
         </div>

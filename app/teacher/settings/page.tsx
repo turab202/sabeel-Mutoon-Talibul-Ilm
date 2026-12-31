@@ -90,7 +90,7 @@ export default function TeacherSettingsPage() {
             </FieldWrapper>
           </div>
           <div className="flex items-center justify-end pt-2 border-t border-[#E7E9E3]">
-            <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+            <Button type="submit" variant="secondary" size="sm" loading={submitting} disabled={submitting}>
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{submitting ? 'Saving…' : 'Change Password'}</span>
             </Button>

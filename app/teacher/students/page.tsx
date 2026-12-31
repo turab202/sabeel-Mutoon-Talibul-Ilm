@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { InlineLoading, Skeleton } from '@/components/ui/LoadingStates';
 import { useTeacherStudents } from '@/hooks/teacher/useTeacherStudents';
 import { useTeacherBatches } from '@/hooks/teacher/useTeacherBatches';
 import { apiFetch } from '@/lib/api-client';
@@ -153,7 +154,8 @@ export default function TeacherStudentsPage() {
         >
           {realDetailLoading ? (
             <div className="space-y-3">
-              {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-lg bg-[#F1EFE7]" />)}
+              <InlineLoading message="Loading student details…" />
+              {[1, 2, 3].map((item) => <Skeleton key={item} className="h-16 rounded-lg" />)}
             </div>
           ) : realDetailError ? (
             <p className="text-sm text-[#B42318]">{realDetailError}</p>

@@ -32,14 +32,18 @@ export default function TeacherOverviewPage() {
 
   if (!isMock) {
     if (batchesQuery.isLoading || recitalSessionsQuery.isLoading || assignmentsQuery.isLoading) {
-      return <QuerySkeleton text="Loading your teacher dashboard…" />;
+      return <QuerySkeleton text="Loading your teacher dashboard…" variant="dashboard" role="teacher" />;
     }
-    if (batchesQuery.error) {
+    const queryError =
+      batchesQuery.error ?? recitalSessionsQuery.error ?? assignmentsQuery.error;
+    if (queryError) {
       return (
         <QueryError
-          error={batchesQuery.error}
+          error={queryError}
           onRetry={() => {
             void batchesQuery.refetch();
+            void recitalSessionsQuery.refetch();
+            void assignmentsQuery.refetch();
           }}
         />
       );

@@ -15,7 +15,7 @@ function RealNotificationsPage() {
   const notificationsQuery = useTeacherNotifications(false, { enabled: true });
   const [markingId, setMarkingId] = useState<string | null>(null);
 
-  if (notificationsQuery.isLoading) return <QuerySkeleton text="Loading notifications…" />;
+  if (notificationsQuery.isLoading) return <QuerySkeleton text="Loading notifications…" variant="list" />;
   if (notificationsQuery.error) {
     return (
       <QueryError

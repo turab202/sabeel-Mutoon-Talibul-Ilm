@@ -17,6 +17,7 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { InlineLoading, FormSkeleton } from '@/components/ui/LoadingStates';
 import { apiFetch, ApiClientError } from '@/lib/api-client';
 import {
   mergeRegistrationConfiguration,
@@ -284,7 +285,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           </FieldWrapper>
         </div>
         <div className="flex justify-end pt-2">
-          <Button type="submit" size="lg" disabled={isSubmitting}>
+          <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting}>
             {isSubmitting ? 'Submitting\u2026' : configuration.submitLabel === 'Submit Application' ? 'Submit Onboarding Form' : configuration.submitLabel}
           </Button>
         </div>
@@ -395,9 +396,8 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
   };
 
   return (
-    <div className="flex items-center justify-center py-20" role="status">
-      <span className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
-      <span className="sr-only">Opening the shared admission form</span>
+    <div className="py-12">
+      <InlineLoading message="Submitting your admission form…" />
     </div>
   );
 
@@ -655,7 +655,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
         </section>
 
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">
-          <Button type="submit" size="lg" disabled={isSubmitting || isGenderMismatch}>
+          <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting || isGenderMismatch}>
             {isSubmitting ? 'Submitting\u2026' : configuration.submitLabel}
           </Button>
         </div>
@@ -670,37 +670,72 @@ export default function FormSlugPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const [form, setForm] = useState<PublicForm | null>(null);
-  const [fetchStatus, setFetchStatus] = useState<'loading' | 'closed' | 'ready'>('loading');
+  const [fetchStatus, setFetchStatus] = useState<'loading' | 'closed' | 'ready' | 'error'>('loading');
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!slug) { setFetchStatus('closed'); return; }
-    fetch(`/api/public/registration-forms/${encodeURIComponent(slug)}`)
-      .then(async (res) => {
-        if (res.status === 404 || res.status === 410) { setFetchStatus('closed'); return; }
+    let active = true;
+    const controller = new AbortController();
+    setFetchStatus('loading');
+
+    const loadForm = async () => {
+      try {
+        const res = await fetch(
+          `/api/public/registration-forms/${encodeURIComponent(slug)}`,
+          { signal: controller.signal },
+        );
+        if (res.status === 404 || res.status === 410) {
+          if (active) setFetchStatus('closed');
+          return;
+        }
+        if (!res.ok) throw new Error('Registration form request failed.');
         const data = (await res.json()) as Record<string, unknown>;
-        if (data?.error) { setFetchStatus('closed'); return; }
-        setForm({
-          ...(data as unknown as PublicForm),
-          configuration: mergeRegistrationConfiguration(
-            (data as unknown as { configuration?: unknown }).configuration,
-          ),
-        });
-        setFetchStatus('ready');
-      })
-      .catch(() => setFetchStatus('closed'));
-  }, [slug]);
+        if (data?.error) {
+          if (active) setFetchStatus('closed');
+          return;
+        }
+        if (active) {
+          setForm({
+            ...(data as unknown as PublicForm),
+            configuration: mergeRegistrationConfiguration(
+              (data as unknown as { configuration?: unknown }).configuration,
+            ),
+          });
+          setFetchStatus('ready');
+        }
+      } catch {
+        if (active && !controller.signal.aborted) setFetchStatus('error');
+      }
+    };
+
+    void loadForm();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [slug, retryCount]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
       <PublicHeader />
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 space-y-8">
         {fetchStatus === 'loading' && (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
-          </div>
+          <FormSkeleton message="Loading the admission form…" />
         )}
         {fetchStatus === 'closed' && <ClosedWindow />}
+        {fetchStatus === 'error' && (
+          <section className="space-y-4 rounded-xl border border-[#F0C7C3] bg-[#FDF3F2] p-6" role="alert">
+            <div>
+              <h1 className="font-display text-xl font-semibold text-[#173D35]">We couldn&apos;t load this form</h1>
+              <p className="mt-2 text-sm text-[#525D56]">Check your connection and try again.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setRetryCount((count) => count + 1)}>
+              Try Again
+            </Button>
+          </section>
+        )}
         {fetchStatus === 'ready' && form && (
           form.formType === 'existing_student_onboarding'
             ? <OnboardingForm form={form} />

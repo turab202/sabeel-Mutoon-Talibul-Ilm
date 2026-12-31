@@ -145,7 +145,7 @@ export function PaperSettingsPanel({
       </fieldset>
 
       <div className="flex items-center gap-3 pt-2 border-t border-[#E7E9E3]">
-        <Button variant="outline" onClick={onSaveDraft} disabled={saving}>
+        <Button variant="outline" onClick={onSaveDraft} loading={saving} disabled={saving}>
           {saving ? 'Saving…' : 'Save Draft'}
         </Button>
         <Button

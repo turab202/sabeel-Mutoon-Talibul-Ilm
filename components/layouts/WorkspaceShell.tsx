@@ -56,6 +56,7 @@ import { useStudentNotifications } from '@/hooks/student/useStudentNotifications
 import { useTeacherNotifications } from '@/hooks/teacher/useTeacherNotifications';
 import { useAdminNotifications } from '@/hooks/admin/useAdminNotifications';
 import type { ApiNotificationRow } from '@/types/api';
+import { FullPageLoading } from '@/components/ui/LoadingStates';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
@@ -128,6 +129,7 @@ export function WorkspaceShell({
     if (isMock || sessionReady) return;
     let active = true;
     const restoreSession = async () => {
+      let restoreFailed = false;
       try {
         if (!authUser) {
           const refresh = await apiFetch<{ accessToken: string }>('/api/auth/refresh', {
@@ -150,11 +152,14 @@ export function WorkspaceShell({
         }
       } catch {
         authStore.clearAll();
+        restoreFailed = true;
       } finally {
         if (active) {
           setSessionReady(true);
           authStore.markSessionReady();
-          if (!authStore.getUser()) router.replace('/login');
+          if (!authStore.getUser()) {
+            router.replace(restoreFailed ? '/login?notice=session-restore' : '/login');
+          }
         }
       }
     };
@@ -389,12 +394,10 @@ export function WorkspaceShell({
       {isMock && <DevRoleSwitcher />}
 
       {!isMock && !sessionReady ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3 text-[#737B75]">
-            <div className="w-8 h-8 border-2 border-[#E7E9E3] border-t-[#173D35] rounded-full animate-spin" />
-            <span className="text-sm">Restoring session…</span>
-          </div>
-        </div>
+        <FullPageLoading
+          message="Restoring your session…"
+          description="Checking your sign-in and preparing the right workspace."
+        />
       ) : !isMock && (!authUser || authUser.role !== role) ? null : (
       <>
       <div className="flex-1 flex min-h-0">

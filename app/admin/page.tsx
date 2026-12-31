@@ -27,7 +27,7 @@ function RealAdminOverviewPage() {
     registrationsQ.isLoading ||
     notificationsQ.isLoading
   ) {
-    return <QuerySkeleton text="Loading administrator overview…" />;
+    return <QuerySkeleton text="Loading administrator overview…" variant="dashboard" role="admin" />;
   }
 
   if (batchesQ.error) {

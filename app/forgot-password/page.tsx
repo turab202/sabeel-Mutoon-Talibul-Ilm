@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
 
               {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
 
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="w-full" loading={loading} disabled={loading}>
                 {loading ? 'Sending...' : 'Send Reset Link'}
               </Button>
 

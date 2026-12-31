@@ -1,14 +1,11 @@
 import React from 'react';
+import { TableSkeleton } from '@/components/ui/LoadingStates';
 
 export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-4 animate-pulse">
-      <div className="h-5 w-48 bg-[#EFECE0] rounded" />
-      <div className="space-y-2.5 pt-2">
-        {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="h-10 bg-[#F7F5ED] rounded-lg border border-[#E7E9E3]" />
-        ))}
-      </div>
+    <div className="space-y-4 rounded-xl border border-[#E7E9E3] bg-[#FFFFFF] p-4" role="status" aria-label="Loading records">
+      <div className="sabeel-skeleton h-5 w-48 rounded-md" aria-hidden="true" />
+      <TableSkeleton rows={rows} />
     </div>
   );
 }

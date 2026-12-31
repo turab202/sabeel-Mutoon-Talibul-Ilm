@@ -156,7 +156,7 @@ export default function StudentNotificationsPage() {
       return <QueryError error={notificationsQ.error} onRetry={() => void notificationsQ.refetch()} />;
     }
     if (notificationsQ.isLoading) {
-      return <QuerySkeleton text="Loading your notifications…" />;
+      return <QuerySkeleton text="Loading your notifications…" variant="list" />;
     }
 
     const invalidate = async () => {

@@ -226,7 +226,7 @@ function MutoonForm({
         <Button variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={submitting}>
+        <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
           <Library className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{editMode ? 'Save Changes' : 'Save Mutoon Text'}</span>
         </Button>
@@ -638,7 +638,7 @@ function RealAdminMutoonPage() {
           </div>
           <div className="flex justify-end gap-3 border-t border-[#E7E9E3] pt-3">
             <Button variant="outline" size="sm" onClick={() => setManageBook(null)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={submitting}>Save Batch Curriculum</Button>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>Save Batch Curriculum</Button>
           </div>
         </form>
       </Modal>

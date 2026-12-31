@@ -2,10 +2,12 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { LoadingIndicator } from '@/components/ui/LoadingStates';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
 }
 
 export function Button({
@@ -13,6 +15,9 @@ export function Button({
   variant = 'primary',
   size = 'md',
   type = 'button',
+  loading = false,
+  disabled,
+  children,
   ...props
 }: ButtonProps) {
   const variants = {
@@ -43,7 +48,12 @@ export function Button({
         sizes[size],
         className
       )}
+      disabled={loading || disabled}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && <LoadingIndicator className="h-3.5 w-3.5" />}
+      {children}
+    </button>
   );
 }

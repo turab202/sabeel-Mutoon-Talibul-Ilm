@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Wrench } from 'lucide-react';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
@@ -14,6 +14,17 @@ import { authStore } from '@/lib/auth-store';
 import { ApiClientError, apiFetch } from '@/lib/api-client';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
+
+function SessionRestoreNotice() {
+  const searchParams = useSearchParams();
+  if (searchParams.get('notice') !== 'session-restore') return null;
+
+  return (
+    <p className="rounded-lg border border-[#E7E9E3] bg-[#F7F5ED] px-3 py-2 text-xs leading-5 text-[#525D56]" role="status">
+      We couldn&apos;t restore your previous session. Please sign in to continue.
+    </p>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -103,6 +114,9 @@ export default function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <Suspense fallback={null}>
+              <SessionRestoreNotice />
+            </Suspense>
             <FieldWrapper label="Email Address" htmlFor="login-email" required>
               <Input
                 id="login-email"
@@ -157,7 +171,7 @@ export default function LoginPage() {
               </Link>
             </div>
 
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button type="submit" className="w-full" loading={submitting} disabled={submitting}>
               {submitting ? 'Signing in…' : 'Sign In'}
             </Button>
           </form>

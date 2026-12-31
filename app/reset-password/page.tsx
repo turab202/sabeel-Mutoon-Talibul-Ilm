@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
+import { InlineLoading } from '@/components/ui/LoadingStates';
 import { FieldWrapper, Input } from '@/components/ui/Input';
 import { apiFetch } from '@/lib/api-client';
 
@@ -93,7 +94,7 @@ function ResetPasswordForm() {
 
       {error && <p className="text-xs text-[#B42318] font-medium">{error}</p>}
 
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button type="submit" className="w-full" loading={loading} disabled={loading}>
         {loading ? 'Updating...' : 'Update Password'}
       </Button>
 
@@ -120,7 +121,7 @@ export default function ResetPasswordPage() {
               Choose a strong password for your account.
             </p>
           </div>
-          <Suspense fallback={<p className="text-sm text-[#737B75]">Loading...</p>}>
+          <Suspense fallback={<InlineLoading message="Preparing password reset…" />}>
             <ResetPasswordForm />
           </Suspense>
         </div>

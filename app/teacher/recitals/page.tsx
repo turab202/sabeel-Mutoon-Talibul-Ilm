@@ -307,7 +307,7 @@ function RealRecitalsPage() {
           </FieldWrapper>
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={submitting}>{submitting ? 'Scheduling…' : 'Publish Recital Session'}</Button>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>{submitting ? 'Scheduling…' : 'Publish Recital Session'}</Button>
           </div>
         </form>
       </Modal>

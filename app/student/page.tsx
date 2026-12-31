@@ -449,7 +449,7 @@ export default function StudentOverviewPage() {
       mutoonQ.isLoading ||
       announcementsQ.isLoading
     ) {
-      return <QuerySkeleton text="Loading your student dashboard…" />;
+      return <QuerySkeleton text="Loading your student dashboard…" variant="dashboard" role="student" />;
     }
     return (
       <RealStudentOverview

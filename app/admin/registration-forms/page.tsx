@@ -687,7 +687,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
           <Button variant="outline" size="sm" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={saving}>
+          <Button type="submit" size="sm" loading={saving} disabled={saving}>
             {saving ? 'Saving…' : initial ? 'Save Changes' : 'Create Form'}
           </Button>
         </div>

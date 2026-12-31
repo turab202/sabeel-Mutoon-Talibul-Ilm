@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
+import { InlineLoading } from '@/components/ui/LoadingStates';
 import { FieldWrapper, Input } from '@/components/ui/Input';
 
 function ActivateForm() {
@@ -146,7 +147,7 @@ function ActivateForm() {
         />
       </FieldWrapper>
 
-      <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+      <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting}>
         {submitting ? 'Activating…' : 'Activate Account'}
       </Button>
     </form>
@@ -166,8 +167,8 @@ export default function ActivatePage() {
         </div>
         <Suspense
           fallback={
-            <div className="flex items-center justify-center py-12">
-              <div className="w-6 h-6 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
+            <div className="flex justify-center py-12">
+              <InlineLoading message="Preparing account activation…" />
             </div>
           }
         >

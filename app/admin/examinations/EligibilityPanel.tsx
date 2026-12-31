@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { InlineLoading } from '@/components/ui/LoadingStates';
 import { FieldWrapper, Input } from '@/components/ui/Input';
 import { apiFetch } from '@/lib/api-client';
 
@@ -71,8 +72,23 @@ export function EligibilityPanel({ paperId, onClose }: Props) {
           </Button>
         </div>
 
-        {loading && <p className="text-sm text-[#737B75]">Loading…</p>}
-        {error && <p className="text-sm text-[#B42318]">{error}</p>}
+        {loading && <InlineLoading message="Loading eligibility…" />}
+        {error && (
+          <div className="space-y-2" role="alert">
+            <p className="text-sm text-[#B42318]">Unable to load eligibility information.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setError(null);
+                setLoading(true);
+                setRefreshCount((count) => count + 1);
+              }}
+            >
+              Try Again
+            </Button>
+          </div>
+        )}
 
         {!loading && !error && rows.length === 0 && (
           <p className="text-sm text-[#737B75] text-center py-8">No eligible students found.</p>

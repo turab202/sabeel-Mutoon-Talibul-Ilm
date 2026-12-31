@@ -16,6 +16,7 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
+import { FormSkeleton, Skeleton } from '@/components/ui/LoadingStates';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { Batch, RegistrationApplication, WaitlistInterestRecord } from '@/types/domain';
 import { apiFetch, ApiClientError } from '@/lib/api-client';
@@ -117,8 +118,7 @@ export default function RegisterPage() {
       });
   }, []);
 
-  const allEnrollingBatches =
-    !isMock && realEnrollingBatches !== null ? realEnrollingBatches : enrollingBatches;
+  const allEnrollingBatches = isMock ? enrollingBatches : (realEnrollingBatches ?? []);
   const displayEnrollingBatches = registrationForm
     ? allEnrollingBatches.filter((batch) =>
         registrationForm.batches.some((formBatch) => formBatch.id === batch.id),
@@ -410,14 +410,13 @@ export default function RegisterPage() {
         <PublicHeader />
         <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
           {formLoading ? (
-            <div className="flex items-center justify-center py-20" role="status">
-              <span className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
-              <span className="sr-only">Loading registration form</span>
-            </div>
+            <FormSkeleton message="Loading registration form…" />
           ) : (
             <section className="bg-white border border-[#E7E9E3] rounded-xl p-6">
               <h1 className="text-xl font-semibold text-[#173D35]">Registration form unavailable</h1>
-              <p className="mt-2 text-sm text-[#525D56]">{formLoadError}</p>
+              <p className="mt-2 text-sm text-[#525D56]">
+                We could not load the registration details. Please try again or view general registration.
+              </p>
               <Link className="inline-block mt-4 text-sm text-[#173D35] underline" href="/register">
                 View general registration
               </Link>
@@ -481,9 +480,10 @@ export default function RegisterPage() {
     );
   }
 
-  const activeCohorts = !isMock && realActiveBatches !== null
-    ? realActiveBatches
-    : batches.filter((b) => b.status === 'active');
+  const activeCohorts = isMock
+    ? batches.filter((b) => b.status === 'active')
+    : (realActiveBatches ?? []);
+  const cohortsLoading = !isMock && realActiveBatches === null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
@@ -527,7 +527,14 @@ export default function RegisterPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                {activeCohorts.map((b) => (
+                {cohortsLoading
+                  ? [0, 1, 2].map((i) => (
+                      <Skeleton
+                        key={i}
+                        className="h-[86px] rounded-lg bg-[#FAF8F2]/70"
+                      />
+                    ))
+                  : activeCohorts.map((b) => (
                   <div
                     key={b.id}
                     className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-1"

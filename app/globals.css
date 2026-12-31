@@ -58,3 +58,48 @@
 .text-balance {
   text-wrap: balance;
 }
+
+.sabeel-skeleton {
+  background-color: #efeee7;
+  background-image: linear-gradient(
+    100deg,
+    #efeee7 25%,
+    #f8f7f1 42%,
+    #efeee7 60%
+  );
+  background-size: 220% 100%;
+  animation: sabeel-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes sabeel-shimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
+
+@keyframes loading-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-loading-progress {
+  animation: loading-progress 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sabeel-skeleton,
+  .animate-loading-progress,
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+
+  .sabeel-skeleton {
+    background-image: none;
+    background-color: #efeee7;
+  }
+}

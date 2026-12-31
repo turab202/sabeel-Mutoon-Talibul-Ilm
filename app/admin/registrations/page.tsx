@@ -277,7 +277,7 @@ function RealAdminRegistrationsPage() {
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
               <Button variant="outline" size="sm" onClick={() => setReviewApp(null)}>Cancel</Button>
-              <Button type="submit" size="sm" disabled={submitting}>Save Decision</Button>
+              <Button type="submit" size="sm" loading={submitting} disabled={submitting}>Save Decision</Button>
             </div>
           </form>
         )}

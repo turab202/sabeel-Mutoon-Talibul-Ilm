@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarDays, CheckCircle2, Clock, Headphones } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock } from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import {
   ACTIVE_MOCK_TODAY,
@@ -13,7 +13,6 @@ import {
   workspaceService,
 } from '@/services/api/workspaceService';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { useStudentAssignments } from '@/hooks/student/useStudentAssignments';
@@ -28,6 +27,193 @@ const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 function realSubmissionDate(sub: ApiSubmission | undefined): string | null {
   if (!sub) return null;
   return sub.submissionDate ?? sub.submittedAt?.slice(0, 10) ?? null;
+}
+
+type WeeklyScheduleRow = {
+  id: string;
+  weekNumber: number;
+  date: string;
+  dayLabel: string;
+  submissionDeadline: string;
+  dailyThathbeetPortion: string;
+  newMemorizationPortion: string;
+  weeklyThathbeetPortion: string | null;
+};
+
+function formatScheduleDateLabel(date: string): string {
+  try {
+    return new Date(`${date}T00:00:00`)
+      .toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })
+      .toUpperCase();
+  } catch {
+    return date.toUpperCase();
+  }
+}
+
+function WeeklyScheduleTable({
+  entries,
+  batchCode,
+  batchTimeZone,
+  matnTitle,
+  todayIso,
+  weeklyAllowed,
+}: {
+  entries: WeeklyScheduleRow[];
+  batchCode: string;
+  batchTimeZone: string;
+  matnTitle: string;
+  todayIso: string;
+  weeklyAllowed: boolean;
+}) {
+  if (entries.length === 0) {
+    return (
+      <p className="text-sm text-[#525D56] bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6">
+        No schedule posted yet for your batch.
+      </p>
+    );
+  }
+
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const weekGroups: { weekNumber: number; rows: WeeklyScheduleRow[] }[] = [];
+  for (const row of sorted) {
+    const last = weekGroups[weekGroups.length - 1];
+    if (last && last.weekNumber === row.weekNumber) {
+      last.rows.push(row);
+    } else {
+      weekGroups.push({ weekNumber: row.weekNumber, rows: [row] });
+    }
+  }
+
+  return (
+    <div className="space-y-8 overflow-x-auto">
+      {weekGroups.map(({ weekNumber, rows }) => {
+        const firstRow = rows[0];
+        const lastRow = rows[rows.length - 1];
+
+        // Determine which optional columns actually have data for this week
+        const hasNewMem = rows.some((r) => r.newMemorizationPortion?.trim());
+        const hasWeekly = weeklyAllowed && rows.some(
+          (r) => r.weeklyThathbeetPortion?.trim()
+        );
+
+        // Total column count for banner colspan calculations
+        const totalCols = 2 + (hasNewMem ? 1 : 0) + (hasWeekly ? 1 : 0);
+
+        const deadlineLabel = /am|pm/i.test(firstRow.submissionDeadline)
+          ? firstRow.submissionDeadline
+          : `${firstRow.submissionDeadline || '11:59 PM'} ${batchTimeZone}`;
+
+        return (
+          <div key={weekNumber} className="rounded-xl overflow-hidden border border-[#D4D8CE]">
+            <table className="w-full border-collapse min-w-[400px]">
+              <thead>
+                {/* Banner row */}
+                <tr className="bg-[#173D35] text-white">
+                  <th
+                    colSpan={Math.ceil(totalCols / 2)}
+                    className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wide"
+                  >
+                    {matnTitle}
+                  </th>
+                  <th
+                    colSpan={totalCols - Math.ceil(totalCols / 2)}
+                    className="px-4 py-3 text-right text-xs font-semibold tracking-widest"
+                  >
+                    <span className="block">{batchCode}</span>
+                    <span className="block font-normal opacity-80">
+                      STUDY SCHEDULE · WEEK {weekNumber}
+                    </span>
+                  </th>
+                </tr>
+                {/* Column headers */}
+                <tr className="bg-[#2D5A4E] text-white text-[11px] uppercase font-bold tracking-wide">
+                  <th className="border border-[#1E4A3E] px-3 py-2.5 text-left w-28">Date</th>
+                  <th className="border border-[#1E4A3E] px-3 py-2.5 text-left">
+                    Tathbeet (Daily)
+                  </th>
+                  {hasNewMem && (
+                    <th className="border border-[#1E4A3E] px-3 py-2.5 text-center">
+                      New Memorization
+                    </th>
+                  )}
+                  {hasWeekly && (
+                    <th className="border border-[#1E4A3E] px-3 py-2.5 text-center">
+                      Weekly Tathbeet
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => {
+                  const isToday = row.date === todayIso;
+                  const rowBg = isToday
+                    ? 'bg-[#EFF7F3]'
+                    : i % 2 === 0
+                      ? 'bg-[#FAF8F2]'
+                      : 'bg-[#FFFFFF]';
+                  return (
+                    <tr key={row.id}>
+                      {/* Date cell */}
+                      <td
+                        className={`border border-[#D4D8CE] px-3 py-2.5 text-xs font-mono-tabular whitespace-nowrap ${rowBg}${
+                          isToday ? ' border-l-2 border-l-[#1E6B4B] font-semibold text-[#1E6B4B]' : ''
+                        }`}
+                      >
+                        {formatScheduleDateLabel(row.date)}
+                        {isToday && (
+                          <span className="ml-1.5 text-[10px] bg-[#1E6B4B] text-white px-1 py-0.5 rounded">
+                            Today
+                          </span>
+                        )}
+                      </td>
+                      {/* Daily Tathbeet cell */}
+                      <td className={`border border-[#D4D8CE] px-3 py-2.5 text-xs ${rowBg}`}>
+                        {row.dailyThathbeetPortion?.trim() || '—'}
+                      </td>
+                      {/* New Memorization — rowspan on first row only */}
+                      {hasNewMem && i === 0 && (
+                        <td
+                          rowSpan={rows.length}
+                          className="border border-[#D4D8CE] px-3 py-2.5 text-xs text-center align-middle font-semibold bg-[#FAF8F2]"
+                        >
+                          {firstRow.newMemorizationPortion?.trim() || '—'}
+                        </td>
+                      )}
+                      {/* Weekly Tathbeet — rowspan on first row only */}
+                      {hasWeekly && i === 0 && (
+                        <td
+                          rowSpan={rows.length}
+                          className="border border-[#D4D8CE] px-3 py-2.5 text-xs text-center align-middle font-semibold bg-[#FAF8F2]"
+                        >
+                          {firstRow.weeklyThathbeetPortion?.trim() || '—'}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-[#E7E9E3] text-[#202923] font-semibold text-[11px] uppercase">
+                  <td className="border border-[#D4D8CE] px-3 py-2.5">Due Date</td>
+                  <td className="border border-[#D4D8CE] px-3 py-2.5">
+                    Everyday by {deadlineLabel}
+                  </td>
+                  {(hasNewMem || hasWeekly) && (
+                    <td
+                      colSpan={(hasNewMem ? 1 : 0) + (hasWeekly ? 1 : 0)}
+                      className="border border-[#D4D8CE] px-3 py-2.5 text-center"
+                    >
+                      {formatScheduleDateLabel(lastRow.date)} by {deadlineLabel}
+                    </td>
+                  )}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function RealScheduleView({
@@ -265,124 +451,13 @@ function RealScheduleView({
         </div>
       </Card>
 
-      <DataTable
-        data={visibleSchedules}
-        rowKey={(r) => r.id}
-        searchPlaceholder="Search by date, day, or portion..."
-        searchableText={(r) =>
-          `${r.date} ${r.dayLabel} ${r.dailyThathbeetPortion} ${r.newMemorizationPortion} ${r.shaykhAudioTitle}`
-        }
-        columns={[
-          {
-            key: 'date',
-            header: 'Date & Day',
-            render: (r) => {
-              const isToday = r.date === todayIso;
-              return (
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <p className="font-mono-tabular text-xs font-semibold text-[#202923]">
-                      {formatShortDateLabel(r.date)}
-                    </p>
-                    {isToday && (
-                      <span className="text-[10px] font-semibold text-[#173D35] bg-[#EFF7F3] border border-[#C2DFD2] px-1.5 py-0.5 rounded">
-                        Today
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#737B75] font-mono-tabular">
-                    {r.date} · Week {r.weekNumber}
-                  </p>
-                </div>
-              );
-            },
-          },
-          {
-            key: 'daily',
-            header: 'Daily Thathbeet (Everyday)',
-            render: (r) => {
-              const dayAssign = dailyAssignments.find((a) => a.assignedDate === r.date);
-              const daySubmitted = dayAssign?.submissionStatus === 'submitted';
-              return (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-[#202923]">{r.dailyThathbeetPortion}</p>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={dayAssign?.submissionStatus ?? 'not_submitted'} />
-                    <Link
-                      href={`/student/daily-thathbeet?date=${r.date}`}
-                      className="text-[11px] font-medium text-[#173D35] hover:underline"
-                    >
-                      {daySubmitted ? 'View' : 'Submit'}
-                    </Link>
-                  </div>
-                </div>
-              );
-            },
-          },
-          {
-            key: 'new',
-            header: 'New Memorization (Once in Week)',
-            render: (r) => (
-              <div className="space-y-1">
-                <p className="text-xs text-[#202923]">{r.newMemorizationPortion}</p>
-                {newMemDone && realSubmissionDate(newMemSub) ? (
-                  <p className="text-[11px] font-medium text-[#1E6B4B]">
-                    Completed on {realSubmissionDate(newMemSub)}
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-[#737B75]">Submit any 1 day (Sun–Sat)</p>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'weekly',
-            header: 'Weekly Thathbeet (Once in Week)',
-            render: (r) => (
-              <div className="space-y-1">
-                <p className="text-xs text-[#525D56]">
-                  {weeklyAllowed
-                    ? r.weeklyThathbeetPortion ?? 'Not scheduled'
-                    : 'Not active'}
-                </p>
-                {weeklyAllowed && (
-                  <p
-                    className={`text-[11px] ${
-                      weeklyDone ? 'font-medium text-[#1E6B4B]' : 'text-[#737B75]'
-                    }`}
-                  >
-                    {weeklyDone && realSubmissionDate(weeklySub)
-                      ? `Completed on ${realSubmissionDate(weeklySub)}`
-                      : 'Submit any 1 day (Sun–Sat)'}
-                  </p>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'audio',
-            header: 'Portion Pack & Audio',
-            render: (r) => (
-              <Link
-                href="/student/materials"
-                className="inline-flex items-center gap-1.5 text-xs text-[#173D35] hover:underline"
-              >
-                <Headphones className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{r.shaykhAudioTitle}</span>
-              </Link>
-            ),
-          },
-          {
-            key: 'deadline',
-            header: 'Daily Due Time',
-            align: 'right',
-            render: (r) => (
-              <span className="font-mono-tabular text-xs text-[#525D56]">
-                {r.submissionDeadline}
-              </span>
-            ),
-          },
-        ]}
+      <WeeklyScheduleTable
+        entries={visibleSchedules}
+        batchCode={batchCode}
+        batchTimeZone={batchTimeZone}
+        matnTitle={currentMatnTitle ?? 'Active Mutoon'}
+        todayIso={todayIso}
+        weeklyAllowed={weeklyAllowed}
       />
     </div>
   );
@@ -691,125 +766,14 @@ export default function StudentSchedulePage() {
         </div>
       </Card>
 
-      {/* 7-Day Sun-Sat Schedule Table */}
-      <DataTable
-        data={visibleSchedules}
-        rowKey={(r) => r.id}
-        searchPlaceholder="Search by date, day, or portion..."
-        searchableText={(r) =>
-          `${r.date} ${r.dayLabel} ${r.dailyThathbeetPortion} ${r.newMemorizationPortion} ${r.shaykhAudioTitle}`
-        }
-        columns={[
-          {
-            key: 'date',
-            header: 'Date & Day',
-            render: (r) => {
-              const isToday = r.date === ACTIVE_MOCK_TODAY;
-              return (
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <p className="font-mono-tabular text-xs font-semibold text-[#202923]">
-                      {formatShortDateLabel(r.date)}
-                    </p>
-                    {isToday && (
-                      <span className="text-[10px] font-semibold text-[#173D35] bg-[#EFF7F3] border border-[#C2DFD2] px-1.5 py-0.5 rounded">
-                        Today
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#737B75] font-mono-tabular">
-                    {r.date} · Week {r.weekNumber}
-                  </p>
-                </div>
-              );
-            },
-          },
-          {
-            key: 'daily',
-            header: 'Daily Thathbeet (Everyday)',
-            render: (r) => {
-              const dayAssign = dailyAssignments.find((a) => a.assignedDate === r.date);
-              const daySub = dayAssign
-                ? studentSubs.find((s) => s.assignmentId === dayAssign.id)
-                : undefined;
-              return (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-[#202923]">{r.dailyThathbeetPortion}</p>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={daySub?.status ?? 'not_submitted'} />
-                    <Link
-                      href={`/student/daily-thathbeet?date=${r.date}`}
-                      className="text-[11px] font-medium text-[#173D35] hover:underline"
-                    >
-                      {daySub && isSubmittedStatus(daySub.status) ? 'View' : 'Submit'}
-                    </Link>
-                  </div>
-                </div>
-              );
-            },
-          },
-          {
-            key: 'new',
-            header: 'New Memorization (Once in Week)',
-            render: (r) => (
-              <div className="space-y-1">
-                <p className="text-xs text-[#202923]">{r.newMemorizationPortion}</p>
-                {newMemDoneForWeek && newMemSubDate ? (
-                  <p className="text-[11px] font-medium text-[#1E6B4B]">
-                    Completed on {newMemSubDate}
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-[#737B75]">Submit any 1 day (Sun–Sat)</p>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'weekly',
-            header: 'Weekly Thathbeet (Once in Week)',
-            render: (r) => (
-              <div className="space-y-1">
-                <p className="text-xs text-[#525D56]">
-                  {weeklyAllowed ? r.weeklyThathbeetPortion ?? 'Completed Matn' : 'Not active'}
-                </p>
-                {weeklyAllowed && (
-                  <p
-                    className={`text-[11px] ${
-                      weeklyDoneForWeek ? 'font-medium text-[#1E6B4B]' : 'text-[#737B75]'
-                    }`}
-                  >
-                    {weeklyDoneForWeek && weeklySubDate
-                      ? `Completed on ${weeklySubDate}`
-                      : 'Submit any 1 day (Sun–Sat)'}
-                  </p>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'audio',
-            header: 'Portion Pack & Audio',
-            render: (r) => (
-              <Link
-                href="/student/materials"
-                className="inline-flex items-center gap-1.5 text-xs text-[#173D35] hover:underline"
-              >
-                <Headphones className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{r.shaykhAudioTitle}</span>
-              </Link>
-            ),
-          },
-          {
-            key: 'deadline',
-            header: 'Daily Due Time',
-            align: 'right',
-            render: (r) => (
-              <span className="font-mono-tabular text-xs text-[#525D56]">
-                {r.submissionDeadline}
-              </span>
-            ),
-          },
-        ]}
+      {/* Weekly Study Schedule Tables */}
+      <WeeklyScheduleTable
+        entries={visibleSchedules}
+        batchCode={activeStudentBatch.code}
+        batchTimeZone={activeStudentBatch.timeZone}
+        matnTitle={currentMatn?.title ?? 'Active Mutoon'}
+        todayIso={ACTIVE_MOCK_TODAY}
+        weeklyAllowed={weeklyAllowed}
       />
     </div>
   );

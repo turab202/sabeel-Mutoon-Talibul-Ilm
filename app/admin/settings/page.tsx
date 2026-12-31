@@ -25,7 +25,7 @@ function RealAdminSettingsPage() {
   const liveForm = form ?? settingsQ.data ?? null;
 
   if (settingsQ.isLoading) {
-    return <QuerySkeleton text="Loading platform settings…" />;
+    return <QuerySkeleton text="Loading platform settings…" variant="form" />;
   }
   if (settingsQ.error) {
     return <QueryError error={settingsQ.error} onRetry={() => void settingsQ.refetch()} />;
@@ -153,7 +153,7 @@ function RealAdminSettingsPage() {
           </div>
 
           <div className="flex items-center justify-end pt-2 border-t border-[#E7E9E3]">
-            <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+            <Button type="submit" variant="secondary" size="sm" loading={submitting} disabled={submitting}>
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Save Platform Defaults</span>
             </Button>

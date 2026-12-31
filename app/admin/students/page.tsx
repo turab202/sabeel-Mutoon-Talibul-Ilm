@@ -380,7 +380,7 @@ function RealAdminStudentsPage() {
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
               {editingStudent ? 'Save Changes' : 'Confirm Enrollment'}
             </Button>
           </div>

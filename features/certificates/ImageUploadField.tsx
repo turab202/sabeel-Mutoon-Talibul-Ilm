@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef } from 'react';
-import { Upload, X, Loader2 } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
+import { LoadingIndicator } from '@/components/ui/LoadingStates';
 import { useCertificateImageUpload } from '@/hooks/admin/useCertificateImageUpload';
 
 interface Props {
@@ -50,7 +51,7 @@ export function ImageUploadField({ label, value, onChange, hint }: Props) {
             className="inline-flex items-center gap-2 rounded-lg border border-[#E7E9E3] bg-[#F7F5ED] px-3 py-2 text-sm text-[#525D56] hover:bg-[#EFECE0] disabled:opacity-50 cursor-pointer"
           >
             {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <LoadingIndicator className="h-4 w-4" label="Uploading image" />
             ) : (
               <Upload className="h-4 w-4" />
             )}

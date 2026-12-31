@@ -536,6 +536,7 @@ export function WeeklyPackModal({
               type="button"
               variant="outline"
               size="sm"
+              loading={uploadingPhoto}
               disabled={uploadingPhoto}
               onClick={() => photoInputRef.current?.click()}
             >
@@ -607,6 +608,7 @@ export function WeeklyPackModal({
               type="button"
               variant="outline"
               size="sm"
+              loading={uploadingAudio}
               disabled={uploadingAudio}
               onClick={() => audioInputRef.current?.click()}
             >
@@ -680,6 +682,7 @@ export function WeeklyPackModal({
                 type="button"
                 variant="outline"
                 size="sm"
+                loading={uploadingExpl}
                 disabled={uploadingExpl}
                 onClick={() => explInputRef.current?.click()}
               >
@@ -745,6 +748,7 @@ export function WeeklyPackModal({
                 type="button"
                 variant="outline"
                 size="sm"
+                loading={uploadingPdf}
                 disabled={uploadingPdf}
                 onClick={() => pdfInputRef.current?.click()}
               >
@@ -762,7 +766,7 @@ export function WeeklyPackModal({
           <Button variant="outline" size="sm" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={submitting || anyUploading}>
+          <Button type="submit" size="sm" loading={submitting || anyUploading} disabled={submitting || anyUploading}>
             {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Package'}
           </Button>
         </div>

@@ -53,7 +53,7 @@ function RealAdminNotificationsPage() {
     }
   };
 
-  if (notificationsQ.isLoading) return <QuerySkeleton text="جارٍ تحميل الإشعارات…" />;
+  if (notificationsQ.isLoading) return <QuerySkeleton text="جارٍ تحميل الإشعارات…" variant="list" />;
   if (notificationsQ.error)
     return (
       <QueryError

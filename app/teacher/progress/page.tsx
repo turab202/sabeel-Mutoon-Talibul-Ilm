@@ -9,6 +9,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
+import { InlineLoading, Skeleton } from '@/components/ui/LoadingStates';
 import { useTeacherProgress } from '@/hooks/teacher/useTeacherProgress';
 import { useTeacherBatches } from '@/hooks/teacher/useTeacherBatches';
 import type { ApiTeacherProgressDetail, ApiProgressStudentRow } from '@/types/api';
@@ -292,8 +293,9 @@ function RealProgressPage() {
         footer={<Button size="sm" onClick={() => { setSelectedStudentId(null); setDetail(null); }}>Close</Button>}
       >
         {detailLoading ? (
-          <div className="space-y-3" aria-label="Loading student details">
-            {[1, 2, 3].map((item) => <div key={item} className="h-20 animate-pulse rounded-lg bg-[#F1EFE7]" />)}
+          <div className="space-y-3">
+            <InlineLoading message="Loading student details…" />
+            {[1, 2, 3].map((item) => <Skeleton key={item} className="h-20 rounded-lg" />)}
           </div>
         ) : detailError ? (
           <div className="flex flex-col items-start gap-3 rounded-lg border border-[#F0C7C3] bg-[#FDF3F2] p-4 text-sm text-[#B42318]">

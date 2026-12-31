@@ -527,7 +527,7 @@ export default function AdminMaterialsPage() {
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
+            <Button type="submit" size="sm" loading={submitting} disabled={submitting}>
               {submitting ? 'Saving…' : 'Save Learning Material'}
             </Button>
           </div>

@@ -477,7 +477,7 @@ function RealSessionCard({ session, group, students }: RealSessionCardProps) {
         )}
 
         <div className="flex justify-end">
-          <Button size="sm" disabled={saving || students.length === 0} onClick={handleSave}>
+          <Button size="sm" loading={saving} disabled={saving || students.length === 0} onClick={handleSave}>
             {saving ? 'Saving…' : 'Save Attendance'}
           </Button>
         </div>

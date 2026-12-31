@@ -6,6 +6,7 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { usePublicBatches } from '@/hooks/public/usePublicBatches';
 import { usePublicMutoon } from '@/hooks/public/usePublicMutoon';
 import type { ApiBatch } from '@/types/api';
@@ -29,40 +30,18 @@ export default function CoursesPage() {
   );
 
   if (batchesQ.isLoading || mutoonQ.isLoading) {
-    return chrome(
-      <div className="animate-pulse space-y-6">
-        <div className="h-8 bg-[#E7E9E3] rounded w-1/3" />
-        <div className="h-4 bg-[#E7E9E3] rounded w-2/3" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {[1, 2].map((n) => (
-            <div key={n} className="h-40 bg-[#E7E9E3] rounded-xl" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-48 bg-[#E7E9E3] rounded-xl" />
-          ))}
-        </div>
-      </div>,
-    );
+    return chrome(<QuerySkeleton text="Loading available courses…" variant="cards" />);
   }
 
   if (batchesQ.error || mutoonQ.error) {
     return chrome(
-      <div className="flex flex-col items-center justify-center py-24 space-y-4">
-        <p className="text-sm text-[#737B75]">
-          {(batchesQ.error as Error)?.message ?? (mutoonQ.error as Error)?.message ?? 'Failed to load page data.'}
-        </p>
-        <button
-          onClick={() => {
-            batchesQ.refetch();
-            mutoonQ.refetch();
-          }}
-          className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A]"
-        >
-          Retry
-        </button>
-      </div>,
+      <QueryError
+        error={batchesQ.error ?? mutoonQ.error}
+        onRetry={() => {
+          void batchesQ.refetch();
+          void mutoonQ.refetch();
+        }}
+      />,
     );
   }
 
