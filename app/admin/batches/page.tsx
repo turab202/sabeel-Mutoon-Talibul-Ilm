@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   Archive,
@@ -8,8 +9,10 @@ import {
   DoorClosed,
   DoorOpen,
   Edit3,
+  FilePlus2,
   ImagePlus,
   Layers,
+  Pencil,
   Plus,
   Settings2,
   Trash2,
@@ -23,6 +26,7 @@ import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import { useAdminTeachers } from '@/hooks/admin/useAdminTeachers';
 import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
 import { useAdminPrograms } from '@/hooks/admin/useAdminPrograms';
+import { useAdminRegistrationForms } from '@/hooks/admin/useAdminRegistrationForms';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
@@ -35,13 +39,16 @@ import type { ApiBatch, ApiScoringConfig } from '@/types/api';
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
 function RealAdminBatchesPage() {
+  const router = useRouter();
   const batchesQ = useAdminBatches();
   const teachersQ = useAdminTeachers();
   const mutoonQ = useAdminMutoon();
   const programsQ = useAdminPrograms();
+  const formsQ = useAdminRegistrationForms();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
   const [mutating, setMutating] = useState<string | null>(null);
+  const [admissionPrompt, setAdmissionPrompt] = useState<{ batchId: string; batchCode: string } | null>(null);
 
   // Banner upload state
   const [bannerPanelId, setBannerPanelId] = useState<string | null>(null);
@@ -105,6 +112,12 @@ function RealAdminBatchesPage() {
   const batches = batchesQ.data ?? [];
   const teachers = teachersQ.data ?? [];
   const mutoon = mutoonQ.data ?? [];
+  const admissionForms = (formsQ.data ?? []).filter(
+    (form) => form.formType === 'new_admission',
+  );
+
+  const findAdmissionForm = (batchId: string) =>
+    admissionForms.find((form) => form.batches.some((b) => b.id === batchId));
 
   const handleToggleRegistration = async (
     batchId: string,
@@ -368,11 +381,15 @@ function RealAdminBatchesPage() {
       } else {
         const programId = programs[0]?.id;
         if (!programId) throw new Error('No program found. Please seed the program first.');
-        await apiFetch('/api/admin/batches', {
+        const created = await apiFetch<ApiBatch>('/api/admin/batches', {
           method: 'POST',
           body: { ...payload, programId, code: bfCode.trim() },
         });
         setNotice(`Created new batch ${bfCode.trim()}.`);
+        setAdmissionPrompt({
+          batchId: created.id,
+          batchCode: created.code ?? bfCode.trim(),
+        });
       }
       await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
       setBatchFormOpen(false);
@@ -410,10 +427,35 @@ function RealAdminBatchesPage() {
         </div>
       )}
 
+      {admissionPrompt && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#F7F5ED] border border-[#D4D8CE] rounded-xl px-4 py-3">
+          <p className="text-sm text-[#202923]">
+            Batch created! Would you like to create an admission form for this batch?
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() =>
+                router.push(
+                  `/admin/registration-forms/new/admission?batchId=${admissionPrompt.batchId}`,
+                )
+              }
+            >
+              <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Create Admission Form</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAdmissionPrompt(null)}>
+              <span>Not Now</span>
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {batches.map((batch) => {
           const teacher = teachers.find((t) => t.id === batch.leadTeacherId);
           const currentMatn = mutoon.find((m) => m.id === batch.currentMutoonId);
+          const admissionForm = findAdmissionForm(batch.id);
 
           return (
             <Card key={batch.id}>
@@ -496,6 +538,29 @@ function RealAdminBatchesPage() {
                         <span>Scoring Config</span>
                       </Button>
                     )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        router.push(
+                          admissionForm
+                            ? `/admin/registration-forms/${admissionForm.id}/edit`
+                            : `/admin/registration-forms/new/admission?batchId=${batch.id}`,
+                        )
+                      }
+                    >
+                      {admissionForm ? (
+                        <>
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Edit Admission Form</span>
+                        </>
+                      ) : (
+                        <>
+                          <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Create Admission Form</span>
+                        </>
+                      )}
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
