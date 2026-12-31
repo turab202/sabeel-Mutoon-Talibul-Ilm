@@ -497,12 +497,62 @@ function RealAdminRecitalsPage() {
         </form>
       </Modal>
 
+      {/* Schedule Session modal */}
+      <Modal
+        open={Boolean(scheduleGroup)}
+        onClose={() => setScheduleGroup(null)}
+        title={`Start Session — ${scheduleGroup?.name ?? ''}`}
+        description="Create a dated session for this group, then record attendance."
+        size="lg"
+      >
+        <form onSubmit={(e) => void handleScheduleSession(e)} className="space-y-4">
+          {schedError && (
+            <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{schedError}</span>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Batch" htmlFor="ss-batch" required>
+              <Select id="ss-batch" value={schedBatchId} onChange={(e) => setSchedBatchId(e.target.value)}>
+                <option value="">Select batch…</option>
+                {batches.map((b) => <option key={b.id} value={b.id}>{b.code} — {b.name}</option>)}
+              </Select>
+            </FieldWrapper>
+            <FieldWrapper label="Date" htmlFor="ss-date" required>
+              <Input id="ss-date" type="date" value={schedDate} onChange={(e) => setSchedDate(e.target.value)} />
+            </FieldWrapper>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Time Label (displayed to students)" htmlFor="ss-time" required>
+              <Input id="ss-time" value={schedTimeLabel} onChange={(e) => setSchedTimeLabel(e.target.value)} placeholder="e.g. 8:30pm PKT" />
+            </FieldWrapper>
+            <FieldWrapper label="Zoom Link" htmlFor="ss-zoom" required>
+              <Input id="ss-zoom" type="url" value={schedZoom} onChange={(e) => setSchedZoom(e.target.value)} placeholder="https://zoom.us/j/..." />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Revision Scope (what students recite)" htmlFor="ss-rev" required>
+            <Input id="ss-rev" value={schedRevision} onChange={(e) => setSchedRevision(e.target.value)} placeholder="e.g. Al-Bayquniyyah lines 1–10" />
+          </FieldWrapper>
+          <FieldWrapper label="Instructions for students (optional)" htmlFor="ss-instr">
+            <Input id="ss-instr" value={schedInstructions} onChange={(e) => setSchedInstructions(e.target.value)} placeholder="e.g. Mute on entry, raise hand to recite" />
+          </FieldWrapper>
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
+            <Button type="button" variant="outline" size="sm" onClick={() => setScheduleGroup(null)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={schedSaving}>
+              {schedSaving ? 'Creating…' : 'Create & Record Attendance'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Attendance report modal */}
       <Modal
         open={Boolean(attendSession)}
         onClose={() => setAttendSession(null)}
-        title={`Attendance Report — ${attendSession?.date ?? ''}`}
-        description={attendSession ? attendSession.revisionMaterial : undefined}
+        title={`Attendance — ${attendSession?.date ?? ''} · ${groups.find(g => g.id === attendSession?.groupId)?.name ?? ''}`}
+        description={attendSession?.revisionMaterial}
+        size="lg"
       >
         {attendSession && (() => {
           const sessionStudents = allStudents.filter((s) => s.recitalGroupId === attendSession.groupId);
@@ -515,33 +565,82 @@ function RealAdminRecitalsPage() {
                 </div>
               )}
               {sessionStudents.length === 0 ? (
-                <p className="text-sm text-[#737B75]">No students assigned to this recital group.</p>
+                <div className="py-4 text-center space-y-2">
+                  <p className="text-sm text-[#737B75]">No students are assigned to this recital group yet.</p>
+                  <p className="text-xs text-[#737B75]">Go to Admin → Students and set each student's recital group.</p>
+                </div>
               ) : (
                 <div className="divide-y divide-[#E7E9E3]">
-                  {sessionStudents.map((s) => (
-                    <div key={s.id} className="py-3 first:pt-0 flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium text-[#202923]">{s.fullName}</span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => { if (!attended.has(s.id)) toggleAttend(s.id); }}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${attended.has(s.id) ? 'bg-[#1E6B4B] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'}`}
-                        >Participated</button>
-                        <button
-                          type="button"
-                          onClick={() => { if (attended.has(s.id)) toggleAttend(s.id); }}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${!attended.has(s.id) ? 'bg-[#B42318] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'}`}
-                        >Absent</button>
+                  {sessionStudents.map((s) => {
+                    const entry = attendanceEntries.get(s.id);
+                    if (!entry) return null;
+                    return (
+                      <div key={s.id} className="py-4 first:pt-0 space-y-2">
+                        {/* Student name + participated/absent toggle */}
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-semibold text-[#202923]">{s.fullName}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateEntry(s.id, 'participated', true)}
+                              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${entry.participated ? 'bg-[#1E6B4B] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'}`}
+                            >Participated</button>
+                            <button
+                              type="button"
+                              onClick={() => updateEntry(s.id, 'participated', false)}
+                              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${!entry.participated ? 'bg-[#B42318] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'}`}
+                            >Absent</button>
+                          </div>
+                        </div>
+                        {/* Extra fields only when participated */}
+                        {entry.participated && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-1">
+                            <label className="flex items-center gap-2 text-xs text-[#525D56] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={entry.recitedFullMatn}
+                                onChange={(e) => updateEntry(s.id, 'recitedFullMatn', e.target.checked)}
+                                className="rounded border-[#D4D8CE]"
+                              />
+                              Recited full matn
+                            </label>
+                            <FieldWrapper label="Oral exam mark" htmlFor={`oral-${s.id}`}>
+                              <Input
+                                id={`oral-${s.id}`}
+                                type="number"
+                                min="0"
+                                max="10"
+                                step="0.5"
+                                value={entry.oralExamMark}
+                                onChange={(e) => updateEntry(s.id, 'oralExamMark', e.target.value)}
+                                placeholder="0–10"
+                              />
+                            </FieldWrapper>
+                            <FieldWrapper label="Teacher notes" htmlFor={`notes-${s.id}`}>
+                              <Input
+                                id={`notes-${s.id}`}
+                                value={entry.teacherNotes}
+                                onChange={(e) => updateEntry(s.id, 'teacherNotes', e.target.value)}
+                                placeholder="Optional feedback"
+                              />
+                            </FieldWrapper>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
-                <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
-                <Button type="submit" size="sm" disabled={attendSubmitting || sessionStudents.length === 0}>
-                  {attendSubmitting ? 'Saving…' : 'Save Report'}
-                </Button>
+              <div className="flex items-center justify-between pt-2 border-t border-[#E7E9E3]">
+                <span className="text-xs text-[#737B75]">
+                  {Array.from(attendanceEntries.values()).filter(e => e.participated).length} / {sessionStudents.length} participated
+                </span>
+                <div className="flex items-center gap-3">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
+                  <Button type="submit" size="sm" disabled={attendSubmitting || sessionStudents.length === 0}>
+                    {attendSubmitting ? 'Saving…' : 'Save & Send to Teachers'}
+                  </Button>
+                </div>
               </div>
             </form>
           );
