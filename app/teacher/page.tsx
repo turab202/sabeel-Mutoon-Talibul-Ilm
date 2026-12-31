@@ -64,6 +64,9 @@ export default function TeacherOverviewPage() {
       { label: 'Weekly Thathbeet', category: 'weekly_thathbeet' as const, href: '/teacher/weekly-thathbeet' },
     ];
 
+    // Fix 10: compute total student count across assigned batches
+    const totalStudents = apiBatches.reduce((sum, b) => sum + (b.studentCount ?? 0), 0);
+
     return (
       <div className="space-y-4 sm:space-y-5">
         <header className="flex flex-col gap-4 rounded-2xl border border-[#E7E9E3] bg-[#F1F3E9] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 lg:px-6">
@@ -95,8 +98,8 @@ export default function TeacherOverviewPage() {
         <section className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-3 sm:gap-3" aria-label="Teacher summary">
           {[
             { label: 'Assigned Batches', value: apiBatches.length, Icon: Layers },
+            { label: 'Students', value: totalStudents, Icon: Users },
             { label: 'Upcoming Recitals', value: upcomingRecitals.length, Icon: CalendarDays },
-            { label: 'Assignments', value: apiAssignments.length, Icon: Users },
           ].map(({ label, value, Icon }) => (
             <div key={label} className="flex min-w-0 items-center gap-3 rounded-lg border border-[#E7E9E3] bg-[#FFFFFF]/80 px-3 py-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#EAF4EF] text-[#173D35]">

@@ -86,7 +86,10 @@ export interface ApiScoringConfig {
 }
 
 /** GET /api/teacher/batches — batch rows with their embedded scoring config. */
-export type ApiBatchWithScoring = ApiBatch & { scoringConfig: ApiScoringConfig | null };
+export type ApiBatchWithScoring = ApiBatch & {
+  scoringConfig: ApiScoringConfig | null;
+  studentCount: number;
+};
 
 // ── Assignments, schedules, portions ─────────────────────────────────────────
 
