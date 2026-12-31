@@ -19,7 +19,6 @@ function toExamRow(row: ApiStudentExaminationRow): StudentExamRow {
     timeSlot: row.timeSlot,
     timeZone: row.timeZone,
     zoomLink: row.zoomLink,
-    googleFormUrl: row.googleFormUrl,
     availabilityStatus: row.availabilityStatus,
     submissionStatus: row.session
       ? (row.session.status === 'graded' ? 'graded' : 'submitted')

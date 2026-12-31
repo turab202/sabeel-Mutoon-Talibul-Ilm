@@ -45,6 +45,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 }
 
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    await requireAdmin(request);
+    const { id } = await params;
+
+    const [form] = await db
+      .select({ id: schema.registrationForms.id, submissionCount: sql<number>`(select count(*)::int from ${schema.registrationApplications} where form_id = ${schema.registrationForms.id})` })
+      .from(schema.registrationForms)
+      .where(eq(schema.registrationForms.id, id))
+      .limit(1);
+
+    if (!form) throw new ApiError(404, 'Registration form not found');
+    if (form.submissionCount > 0) throw new ApiError(409, 'Cannot delete a form that has submissions. Close it instead.');
+
+    await db.delete(schema.registrationForms).where(eq(schema.registrationForms.id, id));
+    return ok({ deleted: true });
+  } catch (error) {
+    return err(error);
+  }
+}
+
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireAdmin(request);

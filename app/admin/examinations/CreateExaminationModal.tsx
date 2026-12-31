@@ -107,7 +107,7 @@ export function CreateExaminationModal({ open, onClose, batches, mutoon, onCreat
 
           <FieldWrapper label="Type" htmlFor="ce-type" required>
             <Select id="ce-type" value={type} onChange={(e) => setType(e.target.value as 'oral' | 'written')}>
-              <option value="written">Written (in-app, timed)</option>
+              <option value="written">Written (Examination Build, timed)</option>
               <option value="oral">Oral (Zoom)</option>
             </Select>
           </FieldWrapper>

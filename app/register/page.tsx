@@ -95,6 +95,8 @@ export default function RegisterPage() {
 
   // Real-mode: fetch actual enrolling batches from the DB
   const [realEnrollingBatches, setRealEnrollingBatches] = useState<Batch[] | null>(null);
+  // Real-mode: fetch active (running) batches for the closed-window cohorts display
+  const [realActiveBatches, setRealActiveBatches] = useState<Batch[] | null>(null);
   useEffect(() => {
     if (isMock) return;
     fetch('/api/public/batches?status=enrolling')
@@ -104,6 +106,14 @@ export default function RegisterPage() {
       })
       .catch(() => {
         // silent — page shows closed-window state until data loads
+      });
+    fetch('/api/public/batches?status=active')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((data: unknown) => {
+        if (Array.isArray(data)) setRealActiveBatches(data as Batch[]);
+      })
+      .catch(() => {
+        // silent
       });
   }, []);
 
@@ -148,13 +158,18 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('');
   const [nationality, setNationality] = useState('');
-  const [timeZone, setTimeZone] = useState('Asia/Karachi (PKT UTC+5)');
+  const [timeZone, setTimeZone] = useState(
+    configuration.timeZoneOptions[0]?.value ?? 'Asia/Karachi (PKT UTC+5)',
+  );
   const [recitalGroupPreference, setRecitalGroupPreference] = useState<string>(
     recitalOptions[0]?.value ?? 'group_1'
   );
-  const [arabicReadingLevel, setArabicReadingLevel] =
-    useState<RegistrationApplication['arabicReadingLevel']>('fluent_with_harakaat');
-  const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState('5–7 hours / week');
+  const [arabicReadingLevel, setArabicReadingLevel] = useState<
+    RegistrationApplication['arabicReadingLevel']
+  >(configuration.arabicReadingOptions[0]?.value ?? 'fluent_with_harakaat');
+  const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState(
+    configuration.weeklyCommitmentOptions[0]?.value ?? '5–7 hours / week',
+  );
   const [priorMutoonExperience, setPriorMutoonExperience] = useState('');
   const [motivation, setMotivation] = useState('');
   const [agreedExpectations, setAgreedExpectations] = useState(false);
@@ -177,6 +192,27 @@ export default function RegisterPage() {
   const [submittedWaitlist, setSubmittedWaitlist] =
     useState<WaitlistInterestRecord | null>(null);
 
+  const selectedTimeZone = configuration.timeZoneOptions.some(
+    (option) => option.value === timeZone,
+  )
+    ? timeZone
+    : configuration.timeZoneOptions[0]?.value ?? 'Asia/Karachi (PKT UTC+5)';
+  const selectedArabicReadingLevel = configuration.arabicReadingOptions.some(
+    (option) => option.value === arabicReadingLevel,
+  )
+    ? arabicReadingLevel
+    : configuration.arabicReadingOptions[0]?.value ?? 'fluent_with_harakaat';
+  const selectedWeeklyCommitmentHours = configuration.weeklyCommitmentOptions.some(
+    (option) => option.value === weeklyCommitmentHours,
+  )
+    ? weeklyCommitmentHours
+    : configuration.weeklyCommitmentOptions[0]?.value ?? '5–7 hours / week';
+  const selectedRecitalGroupPreference = recitalOptions.some(
+    (option) => option.value === recitalGroupPreference,
+  )
+    ? recitalGroupPreference
+    : recitalOptions[0]?.value ?? 'group_1';
+
   const isGenderMismatch =
     (activeAudience === 'sisters_only' && gender !== 'female') ||
     (activeAudience === 'brothers_only' && gender !== 'male');
@@ -197,7 +233,12 @@ export default function RegisterPage() {
     }
     if (fields.age.required && !age.trim()) {
       nextErrors.age = 'Please enter a valid age.';
-    } else if (age.trim() && (Number.isNaN(Number(age.trim())) || Number(age.trim()) < 10)) {
+    } else if (
+      age.trim() &&
+      (Number.isNaN(Number(age.trim())) ||
+        Number(age.trim()) < configuration.minimumAge ||
+        Number(age.trim()) > configuration.maximumAge)
+    ) {
       nextErrors.age = 'Please enter a valid age.';
     }
     if (activeAudience === 'sisters_only' && gender !== 'female') {
@@ -440,7 +481,9 @@ export default function RegisterPage() {
     );
   }
 
-  const activeCohorts = batches.filter((b) => b.status === 'active');
+  const activeCohorts = !isMock && realActiveBatches !== null
+    ? realActiveBatches
+    : batches.filter((b) => b.status === 'active');
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
@@ -883,8 +926,8 @@ export default function RegisterPage() {
                     <Input
                       id="reg-age"
                       type="number"
-                      min={10}
-                      max={99}
+                      min={configuration.minimumAge}
+                      max={configuration.maximumAge}
                       value={age}
                       onChange={(e) => setAge(e.target.value)}
                       placeholder={configuration.fields.age.placeholder}
@@ -946,12 +989,9 @@ export default function RegisterPage() {
                       value={timeZone}
                       onChange={(e) => setTimeZone(e.target.value)}
                     >
-                      <option value="Asia/Karachi (PKT UTC+5)">Asia/Karachi (PKT UTC+5)</option>
-                      <option value="Asia/Riyadh (UTC+3)">Asia/Riyadh (UTC+3)</option>
-                      <option value="Europe/London (UTC+0)">Europe/London (UTC+0)</option>
-                      <option value="America/New_York (UTC-5)">America/New_York (UTC-5)</option>
-                      <option value="America/Toronto (UTC-5)">America/Toronto (UTC-5)</option>
-                      <option value="Asia/Kuala_Lumpur (UTC+8)">Asia/Kuala_Lumpur (UTC+8)</option>
+                      {configuration.timeZoneOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
                     </Select>
                   </FieldWrapper>
 
@@ -1002,11 +1042,11 @@ export default function RegisterPage() {
                     )}
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
-                    {(['female', 'male'] as const).map((g) => (
+                    {configuration.genderOptions.map((g) => (
                       <label
-                        key={g}
+                        key={g.value}
                         className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
-                          gender === g
+                          gender === g.value
                             ? 'border-[#173D35] bg-[#FAF8F2] text-[#173D35] font-medium'
                             : 'border-[#D4D8CE] bg-[#FFFFFF] text-[#202923]'
                         }`}
@@ -1014,12 +1054,12 @@ export default function RegisterPage() {
                         <input
                           type="radio"
                           name="gender"
-                          value={g}
-                          checked={gender === g}
-                          onChange={() => setGender(g)}
+                          value={g.value}
+                          checked={gender === g.value}
+                          onChange={() => setGender(g.value as 'female' | 'male')}
                           className="accent-[#173D35]"
                         />
-                        <span className="capitalize">{g}</span>
+                        <span>{g.label}</span>
                       </label>
                     ))}
                   </div>
@@ -1102,11 +1142,9 @@ export default function RegisterPage() {
                         )
                       }
                     >
-                      <option value="fluent_with_harakaat">
-                        Fluent reading Arabic text with Harakaat
-                      </option>
-                      <option value="intermediate">Moderate reading pace with Harakaat</option>
-                      <option value="beginner">Developing foundational Arabic reading</option>
+                      {configuration.arabicReadingOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
                     </Select>
                   </FieldWrapper>
 
@@ -1120,9 +1158,9 @@ export default function RegisterPage() {
                       value={weeklyCommitmentHours}
                       onChange={(e) => setWeeklyCommitmentHours(e.target.value)}
                     >
-                      <option value="4–5 hours / week">4–5 hours / week</option>
-                      <option value="5–7 hours / week">5–7 hours / week</option>
-                      <option value="7+ hours / week">7+ hours / week</option>
+                      {configuration.weeklyCommitmentOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
                     </Select>
                   </FieldWrapper>
                 </div>

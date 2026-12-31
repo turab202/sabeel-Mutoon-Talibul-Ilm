@@ -100,9 +100,9 @@ function RealExaminationsPage() {
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-[#737B75]">Formal Assessments · Zoom Oral &amp; Google Form Written Exams</p>
+          <p className="text-xs text-[#737B75]">Formal Assessments · Zoom Oral &amp; Examination Build Written Exams</p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">Oral &amp; Written Examination Management</h1>
-          <p className="text-sm text-[#525D56]">Schedule Zoom oral evaluations and Google Form written assessments, then publish final scores and teacher commentary.</p>
+          <p className="text-sm text-[#525D56]">Schedule Zoom oral evaluations and Examination Build written assessments, then publish final scores and teacher commentary.</p>
         </div>
       </div>
 
@@ -128,7 +128,7 @@ function RealExaminationsPage() {
             {assignedBatches.map((b) => (<option key={b.id} value={b.id}>{b.code} · {b.level}</option>))}
           </select>
           <div className="flex items-center gap-1 p-1 bg-[#EFECE0] rounded-lg border border-[#E7E9E3]">
-            {([{ id: 'all', label: 'All Types' }, { id: 'oral', label: 'Oral (Zoom)' }, { id: 'written', label: 'Written (Google Form)' }] as const).map((tab) => (
+            {([{ id: 'all', label: 'All Types' }, { id: 'oral', label: 'Oral (Zoom)' }, { id: 'written', label: 'Written (Examination Build)' }] as const).map((tab) => (
               <button key={tab.id} type="button" onClick={() => setTypeFilter(tab.id)} className={`px-3 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${typeFilter === tab.id ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]' : 'text-[#525D56] hover:text-[#202923]'}`}>{tab.label}</button>
             ))}
           </div>
@@ -147,7 +147,7 @@ function RealExaminationsPage() {
               <Card key={exam.id}>
                 <CardHeader
                   title={exam.title}
-                  subtitle={`${batch?.code ?? ''} · ${matn?.title ?? ''} · ${exam.type === 'oral' ? 'Oral Assessment (Zoom)' : 'Written Assessment (Google Form)'}`}
+                  subtitle={`${batch?.code ?? ''} · ${matn?.title ?? ''} · ${exam.type === 'oral' ? 'Oral Assessment (Zoom)' : 'Written Assessment (Examination Build)'}`}
                   action={<StatusBadge status={exam.availabilityStatus} />}
                 />
                 <div className="mt-4 space-y-4">
@@ -294,9 +294,9 @@ function MockExaminationsPage() {
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-[#737B75]">Formal Assessments · Zoom Oral &amp; Google Form Written Exams</p>
+          <p className="text-xs text-[#737B75]">Formal Assessments · Zoom Oral &amp; Examination Build Written Exams</p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">Oral &amp; Written Examination Management</h1>
-          <p className="text-sm text-[#525D56]">Schedule Zoom oral evaluations and Google Form written assessments, then publish final scores and teacher commentary.</p>
+          <p className="text-sm text-[#525D56]">Schedule Zoom oral evaluations and Examination Build written assessments, then publish final scores and teacher commentary.</p>
         </div>
         <Button onClick={() => { setCreateError(null); setCreateOpen(true); }}><CalendarPlus className="w-4 h-4" /><span>Schedule Examination</span></Button>
       </div>
@@ -320,7 +320,7 @@ function MockExaminationsPage() {
             {assignedBatches.map((b) => (<option key={b.id} value={b.id}>{b.code} · {b.level}</option>))}
           </select>
           <div className="flex items-center gap-1 p-1 bg-[#EFECE0] rounded-lg border border-[#E7E9E3]">
-            {([{ id: 'all', label: 'All Types' }, { id: 'oral', label: 'Oral (Zoom)' }, { id: 'written', label: 'Written (Google Form)' }] as const).map((tab) => (
+            {([{ id: 'all', label: 'All Types' }, { id: 'oral', label: 'Oral (Zoom)' }, { id: 'written', label: 'Written (Examination Build)' }] as const).map((tab) => (
               <button key={tab.id} type="button" onClick={() => setTypeFilter(tab.id)} className={`px-3 py-1 rounded text-xs font-medium cursor-pointer transition-colors ${typeFilter === tab.id ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]' : 'text-[#525D56] hover:text-[#202923]'}`}>{tab.label}</button>
             ))}
           </div>
@@ -337,7 +337,7 @@ function MockExaminationsPage() {
             const matn = mutoon.find((m) => m.id === exam.mutoonId);
             return (
               <Card key={exam.id}>
-                <CardHeader title={exam.title} subtitle={`${batch?.code ?? ''} · ${matn?.title ?? ''} · ${exam.type === 'oral' ? 'Oral Assessment (Zoom)' : 'Written Assessment (Google Form)'}`} action={<StatusBadge status={exam.availabilityStatus} />} />
+                <CardHeader title={exam.title} subtitle={`${batch?.code ?? ''} · ${matn?.title ?? ''} · ${exam.type === 'oral' ? 'Oral Assessment (Zoom)' : 'Written Assessment (Examination Build)'}`} action={<StatusBadge status={exam.availabilityStatus} />} />
                 <div className="mt-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4">
                     <div><p className="text-xs text-[#737B75]">Scheduled Date</p><p className="font-mono-tabular font-medium text-[#202923] mt-0.5">{exam.scheduledDate}</p></div>
@@ -366,7 +366,7 @@ function MockExaminationsPage() {
         </div>
       )}
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Schedule Examination" description="Create an Oral (Zoom) or Written (Google Form) examination for an assigned batch.">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Schedule Examination" description="Create an Oral (Zoom) or Examination Build written examination for an assigned batch.">
         <form onSubmit={handleCreateExam} className="space-y-4">
           {createError && (<div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /><span>{createError}</span></div>)}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -378,7 +378,7 @@ function MockExaminationsPage() {
             <FieldWrapper label="Assessment Format" htmlFor="exam-type" required>
               <Select id="exam-type" value={newType} onChange={(e) => setNewType(e.target.value as ExaminationType)}>
                 <option value="oral">Oral Exam (Zoom)</option>
-                <option value="written">Written Exam (Google Form)</option>
+                <option value="written">Written Exam (Examination Build)</option>
               </Select>
             </FieldWrapper>
           </div>

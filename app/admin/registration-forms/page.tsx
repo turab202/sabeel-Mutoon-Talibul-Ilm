@@ -10,6 +10,7 @@ import {
   FilePlus2,
   Layers,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
 import { Button } from '@/components/ui/Button';
@@ -27,6 +28,7 @@ import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import {
   DEFAULT_REGISTRATION_CONFIGURATION,
   mergeRegistrationConfiguration,
+  type RegistrationChoiceOption,
   type RegistrationFormConfiguration,
 } from '@/lib/registration-config';
 
@@ -80,6 +82,21 @@ function formatDate(value: string | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function parseChoiceOptions(value: string): RegistrationChoiceOption[] {
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [optionValue, ...labelParts] = line.split('|').map((part) => part.trim());
+      return { value: optionValue, label: labelParts.join('|').trim() || optionValue };
+    });
+}
+
+function formatChoiceOptions(options: RegistrationChoiceOption[]): string {
+  return options.map((option) => `${option.value} | ${option.label}`).join('\n');
 }
 
 // ── Form modal ───────────────────────────────────────────────────────────────
@@ -149,6 +166,10 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
     }
     if (selectedBatchIds.length === 0) {
       setError('Select at least one batch that is accepting registrations.');
+      return;
+    }
+    if (configuration.maximumAge < configuration.minimumAge) {
+      setError('Maximum applicant age must be equal to or greater than the minimum age.');
       return;
     }
     setError(null);
@@ -375,6 +396,98 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Time Zone Choices (value | label — one per line)" htmlFor="rf-timezones">
+              <Textarea
+                id="rf-timezones"
+                rows={5}
+                value={formatChoiceOptions(configuration.timeZoneOptions)}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  timeZoneOptions: parseChoiceOptions(e.target.value),
+                }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Arabic Reading Choices (value | label — one per line)" htmlFor="rf-arabic-options">
+              <Textarea
+                id="rf-arabic-options"
+                rows={5}
+                value={formatChoiceOptions(configuration.arabicReadingOptions)}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  arabicReadingOptions: parseChoiceOptions(e.target.value).filter(
+                    (option): option is RegistrationChoiceOption<
+                      'fluent_with_harakaat' | 'intermediate' | 'beginner'
+                    > =>
+                      option.value === 'fluent_with_harakaat' ||
+                      option.value === 'intermediate' ||
+                      option.value === 'beginner',
+                  ),
+                }))}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Weekly Commitment Choices (value | label — one per line)" htmlFor="rf-weekly-options">
+              <Textarea
+                id="rf-weekly-options"
+                rows={4}
+                value={formatChoiceOptions(configuration.weeklyCommitmentOptions)}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  weeklyCommitmentOptions: parseChoiceOptions(e.target.value),
+                }))}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Gender Choice Labels (female | label, male | label)" htmlFor="rf-gender-options">
+              <Textarea
+                id="rf-gender-options"
+                rows={4}
+                value={formatChoiceOptions(configuration.genderOptions)}
+                onChange={(e) => setConfiguration((prev) => ({
+                  ...prev,
+                  genderOptions: parseChoiceOptions(e.target.value).filter(
+                    (option): option is RegistrationChoiceOption<'female' | 'male'> =>
+                      option.value === 'female' || option.value === 'male',
+                  ),
+                }))}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldWrapper label="Minimum Applicant Age" htmlFor="rf-age-min">
+              <Input
+                id="rf-age-min"
+                type="number"
+                min={1}
+                max={configuration.maximumAge}
+                value={configuration.minimumAge}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  if (Number.isInteger(value) && value > 0) {
+                    setConfiguration((prev) => ({ ...prev, minimumAge: value }));
+                  }
+                }}
+              />
+            </FieldWrapper>
+            <FieldWrapper label="Maximum Applicant Age" htmlFor="rf-age-max">
+              <Input
+                id="rf-age-max"
+                type="number"
+                min={configuration.minimumAge}
+                value={configuration.maximumAge}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  if (Number.isInteger(value) && value >= configuration.minimumAge) {
+                    setConfiguration((prev) => ({ ...prev, maximumAge: value }));
+                  }
+                }}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldWrapper label="Recital Groups (value | label | schedule — one per line)" htmlFor="rf-recital-options">
               <Textarea
                 id="rf-recital-options"
@@ -588,7 +701,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
 function RealAdminRegistrationFormsPage() {
   const formsQ = useAdminRegistrationForms();
   const batchesQ = useAdminBatches();
-  const { create, update, publish, close, duplicate } = useAdminRegistrationFormsMutations();
+  const { create, update, publish, close, duplicate, deleteForm } = useAdminRegistrationFormsMutations();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editForm, setEditForm] = useState<ApiRegistrationForm | null>(null);
@@ -596,6 +709,7 @@ function RealAdminRegistrationFormsPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [publishTarget, setPublishTarget] = useState<ApiRegistrationForm | null>(null);
   const [closeTarget, setCloseTarget] = useState<ApiRegistrationForm | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ApiRegistrationForm | null>(null);
 
   if (formsQ.isLoading || batchesQ.isLoading) {
     return <QuerySkeleton text="Loading registration forms…" />;
@@ -641,6 +755,15 @@ function RealAdminRegistrationFormsPage() {
       setNotice(`Duplicated "${form.title}" as a new draft.`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Failed to duplicate form.');
+    }
+  };
+
+  const handleDelete = async (form: ApiRegistrationForm) => {
+    try {
+      await deleteForm.mutateAsync(form.id);
+      setNotice(`"${form.title}" has been deleted.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to delete form.');
     }
   };
 
@@ -758,6 +881,17 @@ function RealAdminRegistrationFormsPage() {
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     {copiedId === form.id ? 'Copied!' : 'Copy Link'}
                   </button>
+                  {form.submissionCount === 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteTarget(form)}
+                      className="text-[#B42318] border-[#F0C7C3] hover:bg-[#FDF3F2]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -840,6 +974,22 @@ function RealAdminRegistrationFormsPage() {
             : ''
         }
         confirmLabel="Close Registration"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) void handleDelete(deleteTarget);
+        }}
+        title="Delete registration form?"
+        message={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}"? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Form"
         variant="danger"
       />
     </div>

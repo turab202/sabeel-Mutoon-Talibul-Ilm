@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     requireRole(user, 'admin');
 
     const body = await request.json();
-    const { batchId, mutoonId, title, type, scheduledDate, timeSlot, timeZone, zoomLink, googleFormUrl } = body ?? {};
+    const { batchId, mutoonId, title, type, scheduledDate, timeSlot, timeZone, zoomLink } = body ?? {};
 
     if (!batchId) throw new ApiError(400, 'batchId is required');
     if (!mutoonId) throw new ApiError(400, 'mutoonId is required');
@@ -48,7 +48,6 @@ export async function POST(request: Request) {
         timeSlot,
         timeZone,
         zoomLink: zoomLink ?? null,
-        googleFormUrl: googleFormUrl ?? null,
         availabilityStatus: 'upcoming',
       })
       .returning();

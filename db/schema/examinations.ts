@@ -22,7 +22,6 @@ export const examinations = pgTable(
     timeSlot: text('time_slot').notNull(),
     timeZone: text('time_zone').notNull(),
     zoomLink: text('zoom_link'),
-    googleFormUrl: text('google_form_url'),
     availabilityStatus: text('availability_status').notNull().default('upcoming'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),

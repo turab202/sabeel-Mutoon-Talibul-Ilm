@@ -4,6 +4,11 @@ export type RegistrationRecitalOption = {
   schedule: string;
 };
 
+export type RegistrationChoiceOption<Value extends string = string> = {
+  value: Value;
+  label: string;
+};
+
 export type RegistrationFieldConfig = {
   label: string;
   placeholder?: string;
@@ -16,6 +21,14 @@ export type RegistrationFormConfiguration = {
   personalDetailsTitle: string;
   cohortRecitalTitle: string;
   studyReadinessTitle: string;
+  minimumAge: number;
+  maximumAge: number;
+  timeZoneOptions: RegistrationChoiceOption[];
+  genderOptions: RegistrationChoiceOption<'female' | 'male'>[];
+  arabicReadingOptions: RegistrationChoiceOption<
+    'fluent_with_harakaat' | 'intermediate' | 'beginner'
+  >[];
+  weeklyCommitmentOptions: RegistrationChoiceOption[];
   supervisionLabel: string;
   supervisionFallback: string;
   lessonsLabel: string;
@@ -54,6 +67,30 @@ export const DEFAULT_REGISTRATION_CONFIGURATION: RegistrationFormConfiguration =
   personalDetailsTitle: 'Personal Details',
   cohortRecitalTitle: 'Cohort & Recital Preference',
   studyReadinessTitle: 'Study Readiness',
+  minimumAge: 10,
+  maximumAge: 99,
+  timeZoneOptions: [
+    { value: 'Asia/Karachi (PKT UTC+5)', label: 'Asia/Karachi (PKT UTC+5)' },
+    { value: 'Asia/Riyadh (UTC+3)', label: 'Asia/Riyadh (UTC+3)' },
+    { value: 'Europe/London (UTC+0)', label: 'Europe/London (UTC+0)' },
+    { value: 'America/New_York (UTC-5)', label: 'America/New_York (UTC-5)' },
+    { value: 'America/Toronto (UTC-5)', label: 'America/Toronto (UTC-5)' },
+    { value: 'Asia/Kuala_Lumpur (UTC+8)', label: 'Asia/Kuala_Lumpur (UTC+8)' },
+  ],
+  genderOptions: [
+    { value: 'female', label: 'Female' },
+    { value: 'male', label: 'Male' },
+  ],
+  arabicReadingOptions: [
+    { value: 'fluent_with_harakaat', label: 'Fluent reading Arabic text with Harakaat' },
+    { value: 'intermediate', label: 'Moderate reading pace with Harakaat' },
+    { value: 'beginner', label: 'Developing foundational Arabic reading' },
+  ],
+  weeklyCommitmentOptions: [
+    { value: '4–5 hours / week', label: '4–5 hours / week' },
+    { value: '5–7 hours / week', label: '5–7 hours / week' },
+    { value: '7+ hours / week', label: '7+ hours / week' },
+  ],
   supervisionLabel: 'Program Supervision',
   supervisionFallback: 'Ustadha Umm Hudhayfah & Ustadha Umm Abdullah',
   lessonsLabel: 'Explanations & Lessons',
@@ -130,6 +167,52 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
   const commitments = Array.isArray(input.commitments)
     ? input.commitments.filter((text): text is string => typeof text === 'string')
     : DEFAULT_REGISTRATION_CONFIGURATION.commitments;
+  const mergeChoices = <T extends string>(
+    candidate: unknown,
+    defaults: RegistrationChoiceOption<T>[],
+    allowedValues?: readonly T[],
+  ): RegistrationChoiceOption<T>[] => {
+    if (!Array.isArray(candidate)) return defaults;
+    const options = candidate.filter(
+      (option): option is RegistrationChoiceOption<T> =>
+        !!option &&
+        typeof option === 'object' &&
+        typeof (option as RegistrationChoiceOption).value === 'string' &&
+        typeof (option as RegistrationChoiceOption).label === 'string' &&
+        (option as RegistrationChoiceOption).value.trim().length > 0 &&
+        (option as RegistrationChoiceOption).label.trim().length > 0 &&
+        (!allowedValues ||
+          allowedValues.includes((option as RegistrationChoiceOption<T>).value)),
+    );
+    return options.length > 0 ? options : defaults;
+  };
+  const allowedGenderValues = ['female', 'male'] as const;
+  const allowedArabicReadingValues = [
+    'fluent_with_harakaat',
+    'intermediate',
+    'beginner',
+  ] as const;
+  const minimumAge =
+    typeof input.minimumAge === 'number' && Number.isInteger(input.minimumAge) && input.minimumAge > 0
+      ? input.minimumAge
+      : DEFAULT_REGISTRATION_CONFIGURATION.minimumAge;
+  const maximumAge =
+    typeof input.maximumAge === 'number' &&
+    Number.isInteger(input.maximumAge) &&
+    input.maximumAge >= minimumAge
+      ? input.maximumAge
+      : Math.max(DEFAULT_REGISTRATION_CONFIGURATION.maximumAge, minimumAge);
+  const genderOptions = mergeChoices(
+    input.genderOptions,
+    DEFAULT_REGISTRATION_CONFIGURATION.genderOptions,
+    allowedGenderValues,
+  );
+  const completeGenderOptions =
+    allowedGenderValues.every((value) =>
+      genderOptions.some((option) => option.value === value),
+    )
+      ? genderOptions
+      : DEFAULT_REGISTRATION_CONFIGURATION.genderOptions;
 
   return {
     registrationLabel: typeof input.registrationLabel === 'string' ? input.registrationLabel : DEFAULT_REGISTRATION_CONFIGURATION.registrationLabel,
@@ -137,6 +220,19 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
     personalDetailsTitle: typeof input.personalDetailsTitle === 'string' ? input.personalDetailsTitle : DEFAULT_REGISTRATION_CONFIGURATION.personalDetailsTitle,
     cohortRecitalTitle: typeof input.cohortRecitalTitle === 'string' ? input.cohortRecitalTitle : DEFAULT_REGISTRATION_CONFIGURATION.cohortRecitalTitle,
     studyReadinessTitle: typeof input.studyReadinessTitle === 'string' ? input.studyReadinessTitle : DEFAULT_REGISTRATION_CONFIGURATION.studyReadinessTitle,
+    minimumAge,
+    maximumAge,
+    timeZoneOptions: mergeChoices(input.timeZoneOptions, DEFAULT_REGISTRATION_CONFIGURATION.timeZoneOptions),
+    genderOptions: completeGenderOptions,
+    arabicReadingOptions: mergeChoices(
+      input.arabicReadingOptions,
+      DEFAULT_REGISTRATION_CONFIGURATION.arabicReadingOptions,
+      allowedArabicReadingValues,
+    ),
+    weeklyCommitmentOptions: mergeChoices(
+      input.weeklyCommitmentOptions,
+      DEFAULT_REGISTRATION_CONFIGURATION.weeklyCommitmentOptions,
+    ),
     supervisionLabel: typeof input.supervisionLabel === 'string' ? input.supervisionLabel : DEFAULT_REGISTRATION_CONFIGURATION.supervisionLabel,
     supervisionFallback: typeof input.supervisionFallback === 'string' ? input.supervisionFallback : DEFAULT_REGISTRATION_CONFIGURATION.supervisionFallback,
     lessonsLabel: typeof input.lessonsLabel === 'string' ? input.lessonsLabel : DEFAULT_REGISTRATION_CONFIGURATION.lessonsLabel,

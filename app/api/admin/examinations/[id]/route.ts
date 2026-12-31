@@ -30,7 +30,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     await fetchExam(id);
 
     const body = await request.json();
-    const { title, scheduledDate, timeSlot, timeZone, zoomLink, googleFormUrl } = body ?? {};
+    const { title, scheduledDate, timeSlot, timeZone, zoomLink } = body ?? {};
 
     const [updated] = await db
       .update(schema.examinations)
@@ -40,7 +40,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         ...(timeSlot !== undefined && { timeSlot }),
         ...(timeZone !== undefined && { timeZone }),
         ...(zoomLink !== undefined && { zoomLink }),
-        ...(googleFormUrl !== undefined && { googleFormUrl }),
         updatedAt: new Date(),
       })
       .where(eq(schema.examinations.id, id))

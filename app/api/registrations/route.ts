@@ -115,6 +115,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
     } else {
       const requiredFields = registrationConfiguration.fields;
+      const numericAge = age === undefined || age === null || age === '' ? null : Number(age);
       if (
         !fullName
         || !email
@@ -130,6 +131,10 @@ export async function POST(request: Request): Promise<NextResponse> {
         || (requiredFields.priorMutoonExperience.required && !priorMutoonExperience)
         || (requiredFields.weeklyCommitment.required && !weeklyCommitmentHours)
         || (requiredFields.age.required && !age)
+        || (numericAge !== null &&
+          (!Number.isFinite(numericAge) ||
+            numericAge < registrationConfiguration.minimumAge ||
+            numericAge > registrationConfiguration.maximumAge))
         || (requiredFields.nationality.required && !nationality)
         || (requiredFields.gender.required && !gender)
         || (requiredFields.recitalGroup.required && !recitalGroupPreference)

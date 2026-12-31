@@ -438,7 +438,7 @@ export function WorkspaceSectionView({
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[#737B75]">
-                    <span>{exam.type === 'oral' ? 'Oral Examination (Zoom)' : 'Written Examination (Google Form)'}</span>
+                    <span>{exam.type === 'oral' ? 'Oral Examination (Zoom)' : 'Written Examination (Examination Build)'}</span>
                     <span>·</span>
                     <span className="font-mono-tabular">{exam.scheduledDate}</span>
                     <span>·</span>
@@ -457,14 +457,13 @@ export function WorkspaceSectionView({
 
                 <div className="flex items-center gap-3 shrink-0">
                   <StatusBadge status={exam.availabilityStatus} />
-                  {(exam.zoomLink || exam.googleFormUrl) && (
+                  {exam.zoomLink && (
                     <a
-                      href={exam.zoomLink ?? exam.googleFormUrl}
+                      href={exam.zoomLink}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#D4D8CE] bg-[#FFFFFF] text-xs font-medium text-[#173D35] hover:bg-[#F7F5ED]"
                     >
-                      <span>{exam.type === 'oral' ? 'Open Zoom Room' : 'Open Exam Form'}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}

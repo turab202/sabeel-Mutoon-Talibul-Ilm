@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, KeyRound, Save } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { apiFetch, ApiClientError } from '@/lib/api-client';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -21,6 +22,88 @@ const TIME_ZONE_OPTIONS = [
   'America/Toronto (UTC-5)',
   'Asia/Kuala_Lumpur (UTC+8)',
 ];
+
+function ChangePasswordForm() {
+  const router = useRouter();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setNotice(null);
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setFormError('All fields are required.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setFormError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setFormError('New password and confirmation do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await apiFetch<{ message: string }>('/api/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+      setNotice('Password changed. Signing you out…');
+      await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+      router.push('/login');
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'An unexpected error occurred.');
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title="Change Password"
+        subtitle="Enter your current password then choose a new one with at least 8 characters"
+        action={<KeyRound className="w-4 h-4 text-[#173D35]" aria-hidden="true" />}
+      />
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
+        {formError && (
+          <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        )}
+        {notice && (
+          <div className="flex items-center gap-2 text-xs font-medium text-[#1E6B4B] bg-[#EFF7F3] border border-[#C2DFD2] rounded-lg px-3.5 py-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <FieldWrapper label="Current Password" htmlFor="pw-current">
+            <Input id="pw-current" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
+          </FieldWrapper>
+          <FieldWrapper label="New Password" htmlFor="pw-new">
+            <Input id="pw-new" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+          </FieldWrapper>
+          <FieldWrapper label="Confirm New Password" htmlFor="pw-confirm">
+            <Input id="pw-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+          </FieldWrapper>
+        </div>
+        <div className="flex items-center justify-end pt-2 border-t border-[#E7E9E3]">
+          <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{submitting ? 'Saving…' : 'Change Password'}</span>
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
 
 function SettingsForm({
   initialName,
@@ -198,6 +281,7 @@ export default function StudentSettingsPage() {
             await queryClient.invalidateQueries({ queryKey: ['student', 'profile'] });
           }}
         />
+        <ChangePasswordForm />
       </div>
     );
   }
@@ -226,6 +310,7 @@ export default function StudentSettingsPage() {
         enrolledAt={activeStudent.enrolledAt}
         onSave={updateStudentProfileMock}
       />
+      <ChangePasswordForm />
     </div>
   );
 }

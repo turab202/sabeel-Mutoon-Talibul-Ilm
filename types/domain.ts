@@ -260,7 +260,6 @@ export interface Examination {
   timeSlot: string;
   timeZone: string;
   zoomLink?: string;
-  googleFormUrl?: string;
   availabilityStatus: 'upcoming' | 'open' | 'completed';
   submissionStatus: 'not_started' | 'submitted' | 'graded';
   scoreLabel?: string;

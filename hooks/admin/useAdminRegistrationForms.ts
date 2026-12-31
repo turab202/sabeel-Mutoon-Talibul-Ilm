@@ -113,5 +113,11 @@ export function useAdminRegistrationFormsMutations() {
     onSuccess: () => void invalidate(),
   });
 
-  return { create, update, publish, close, duplicate };
+  const deleteForm = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(`/api/admin/registration-forms/${id}`, { method: 'DELETE' }),
+    onSuccess: () => void invalidate(),
+  });
+
+  return { create, update, publish, close, duplicate, deleteForm };
 }

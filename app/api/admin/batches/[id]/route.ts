@@ -153,7 +153,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!batch) throw new ApiError(404, 'Batch not found');
 
     // Check all tables that reference this batch
-    const [[students], [submissions], [results], [weeklyResults], [recitalGroups], [recitalSessions], [courses]] =
+    const [[students], [submissions], [results], [weeklyResults], [recitalGroups], [recitalSessions], [courses], [certificates], [examinations], [examSessions], [weeklyPortions], [assignments], [schedules]] =
       await Promise.all([
         db.select({ n: count() }).from(schema.studentProfiles).where(eq(schema.studentProfiles.batchId, id)),
         db.select({ n: count() }).from(schema.audioSubmissions).where(eq(schema.audioSubmissions.batchId, id)),
@@ -162,6 +162,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         db.select({ n: count() }).from(schema.recitalGroups).where(eq(schema.recitalGroups.batchId, id)),
         db.select({ n: count() }).from(schema.recitalSessions).where(eq(schema.recitalSessions.batchId, id)),
         db.select({ n: count() }).from(schema.courses).where(eq(schema.courses.batchId, id)),
+        db.select({ n: count() }).from(schema.issuedCertificates).where(eq(schema.issuedCertificates.batchId, id)),
+        db.select({ n: count() }).from(schema.examinations).where(eq(schema.examinations.batchId, id)),
+        db.select({ n: count() }).from(schema.examSessions).where(eq(schema.examSessions.batchId, id)),
+        db.select({ n: count() }).from(schema.weeklyPortionPacks).where(eq(schema.weeklyPortionPacks.batchId, id)),
+        db.select({ n: count() }).from(schema.assignments).where(eq(schema.assignments.batchId, id)),
+        db.select({ n: count() }).from(schema.studySchedules).where(eq(schema.studySchedules.batchId, id)),
       ]);
 
     const protectedCounts = [
@@ -172,6 +178,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       { label: 'recital groups', n: Number(recitalGroups.n) },
       { label: 'recital sessions', n: Number(recitalSessions.n) },
       { label: 'courses', n: Number(courses.n) },
+      { label: 'issued certificates', n: Number(certificates.n) },
+      { label: 'examinations', n: Number(examinations.n) },
+      { label: 'exam sessions', n: Number(examSessions.n) },
+      { label: 'weekly portions', n: Number(weeklyPortions.n) },
+      { label: 'assignments', n: Number(assignments.n) },
+      { label: 'study schedules', n: Number(schedules.n) },
     ].filter((c) => c.n > 0);
 
     if (protectedCounts.length > 0) {

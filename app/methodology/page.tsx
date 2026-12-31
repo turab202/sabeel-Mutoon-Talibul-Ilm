@@ -43,7 +43,7 @@ export default function MethodologyPage() {
     {
       number: '06',
       title: 'Oral & Written Examinations',
-      subtitle: 'Zoom Oral Evaluation & Google Form Written Tests',
+      subtitle: 'Zoom Oral Evaluation & Examination Build Written Tests',
       description:
         'At book milestones, students complete scheduled 1-on-1 or panel oral recitation exams via Zoom alongside written comprehension exams administered through structured forms.',
     },

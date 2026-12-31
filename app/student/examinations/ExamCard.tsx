@@ -16,7 +16,6 @@ export interface StudentExamRow {
   timeSlot: string;
   timeZone: string;
   zoomLink?: string | null;
-  googleFormUrl?: string | null;
   availabilityStatus: 'upcoming' | 'open' | 'completed';
   submissionStatus: 'not_started' | 'submitted' | 'graded';
   eligibility: {
@@ -96,7 +95,7 @@ export function ExamCard({ exam }: { exam: StudentExamRow }) {
                 <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span>
-                {exam.type === 'oral' ? 'Oral Examination (Zoom)' : 'Written Examination (in-app)'}
+                {exam.type === 'oral' ? 'Oral Examination (Zoom)' : 'Written Examination (Examination Build)'}
               </span>
             </span>
           </div>

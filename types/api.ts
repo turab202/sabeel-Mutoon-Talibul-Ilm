@@ -271,7 +271,6 @@ export interface ApiExaminationRow {
   timeSlot: string;
   timeZone: string;
   zoomLink: string | null;
-  googleFormUrl: string | null;
   availabilityStatus: 'upcoming' | 'open' | 'completed';
   createdAt: string;
   updatedAt: string;

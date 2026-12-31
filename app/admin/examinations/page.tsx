@@ -29,7 +29,6 @@ interface ExamRow {
   timeSlot: string;
   timeZone: string;
   zoomLink: string | null;
-  googleFormUrl: string | null;
   availabilityStatus: AvailabilityStatus;
 }
 

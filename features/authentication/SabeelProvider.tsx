@@ -160,7 +160,6 @@ interface SabeelContextValue {
     scheduledDate: string;
     timeSlot: string;
     zoomLink?: string;
-    googleFormUrl?: string;
   }) => { ok: boolean; error?: string };
   gradeExaminationMock: (params: {
     examId: string;
@@ -833,7 +832,6 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
     scheduledDate,
     timeSlot,
     zoomLink,
-    googleFormUrl,
   }: {
     batchId: string;
     mutoonId: string;
@@ -842,7 +840,6 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
     scheduledDate: string;
     timeSlot: string;
     zoomLink?: string;
-    googleFormUrl?: string;
   }): { ok: boolean; error?: string } => {
     const batch = batches.find((b) => b.id === batchId);
     const check = workspaceService.validateExaminationCreation({
@@ -865,7 +862,6 @@ export function SabeelProvider({ children }: { children: React.ReactNode }) {
       timeSlot,
       timeZone: batch?.timeZone ?? 'Europe/London (UTC+0)',
       zoomLink,
-      googleFormUrl,
       availabilityStatus: type === 'written' ? 'open' : 'upcoming',
       submissionStatus: 'not_started',
     };
