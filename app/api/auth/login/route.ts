@@ -4,9 +4,14 @@ import { db } from '@/lib/db';
 import { schema } from '@/lib/db';
 import { signAccessToken, signRefreshToken, hashRefreshToken, verifyPassword } from '@/lib/auth';
 import { ok, err, ApiError } from '@/lib/api-helpers';
+import { isRateLimited, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // 10 attempts per IP per 15 minutes
+    if (isRateLimited(getClientIp(request), 10, 15 * 60 * 1000)) {
+      throw new ApiError(429, 'Too many login attempts. Please try again later.');
+    }
     const body = await request.json();
     const { email, password } = body ?? {};
 

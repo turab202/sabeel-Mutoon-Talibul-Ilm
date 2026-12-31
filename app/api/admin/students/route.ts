@@ -3,6 +3,7 @@ import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
 import { hashPassword, generateTempPassword } from '@/lib/auth';
+import { sendWelcomeEmail } from '@/lib/email';
 
 export async function GET(request: Request) {
   try {
@@ -75,7 +76,16 @@ export async function POST(request: Request) {
       })
       .returning();
 
-    return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile, tempPassword: plainPassword }, 201);
+    // Best-effort welcome email — non-fatal if email service is unavailable
+    let emailSent = false;
+    try {
+      await sendWelcomeEmail(email, fullName, plainPassword, 'student');
+      emailSent = true;
+    } catch {
+      // Email failure is non-fatal; admin can share credentials manually
+    }
+
+    return ok({ user: { id: newUser.id, email: newUser.email, fullName: newUser.fullName }, profile, tempPassword: plainPassword, emailSent }, 201);
   } catch (error) {
     if (
       error !== null &&

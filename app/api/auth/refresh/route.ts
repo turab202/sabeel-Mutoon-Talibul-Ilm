@@ -3,9 +3,14 @@ import { eq, and, gt, isNull } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { signAccessToken, signRefreshToken, hashRefreshToken } from '@/lib/auth';
 import { ok, err, ApiError } from '@/lib/api-helpers';
+import { isRateLimited, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // 20 refresh attempts per IP per 15 minutes
+    if (isRateLimited(getClientIp(request), 20, 15 * 60 * 1000)) {
+      throw new ApiError(429, 'Too many requests. Please try again later.');
+    }
     const refreshToken = request.cookies.get('refresh_token')?.value;
     if (!refreshToken) throw new ApiError(401, 'No refresh token');
 

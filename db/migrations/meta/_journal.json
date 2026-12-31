@@ -92,6 +92,13 @@
       "when": 1798569890561,
       "tag": "0010_spicy_killer_shrike",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798686072203,
+      "tag": "0011_thin_karnak",
+      "breakpoints": true
     }
   ]
 }

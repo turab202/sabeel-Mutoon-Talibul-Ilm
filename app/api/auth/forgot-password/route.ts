@@ -4,9 +4,14 @@ import { createHash, randomBytes } from 'crypto';
 import { db, schema } from '@/lib/db';
 import { ok, err, ApiError } from '@/lib/api-helpers';
 import { sendPasswordResetEmail } from '@/lib/email';
+import { isRateLimited, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // 5 requests per IP per 15 minutes
+    if (isRateLimited(getClientIp(request), 5, 15 * 60 * 1000)) {
+      throw new ApiError(429, 'Too many requests. Please try again later.');
+    }
     const body = await request.json();
     const { email } = body ?? {};
 

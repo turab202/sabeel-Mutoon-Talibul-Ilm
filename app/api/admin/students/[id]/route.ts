@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
+import { writeAuditLog } from '@/lib/audit-log';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -58,6 +59,21 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       await db.update(schema.studentProfiles).set(profileUpdate).where(eq(schema.studentProfiles.id, id));
     }
 
+    // Fix 5: If batchId changed, revoke all refresh tokens so the next login
+    // issues a new access token with the correct batchId claim.
+    if (batchId !== undefined) {
+      await db.delete(schema.refreshTokens).where(eq(schema.refreshTokens.userId, id));
+    }
+
+    await writeAuditLog({
+      actorId: user.sub,
+      actorRole: user.role,
+      action: 'update',
+      resourceType: 'student',
+      resourceId: id,
+      payload: { fullName, batchId, recitalGroupId, timeZone, status },
+    });
+
     return ok({ updated: true });
   } catch (error) {
     return err(error);
@@ -72,15 +88,38 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { id } = await params;
 
     const [student] = await db
-      .select({ id: schema.studentProfiles.id })
+      .select({ id: schema.studentProfiles.id, fullName: schema.users.fullName })
       .from(schema.studentProfiles)
+      .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
       .where(eq(schema.studentProfiles.id, id))
       .limit(1);
 
     if (!student) throw new ApiError(404, 'Student not found');
 
+    // Guard: refuse hard-delete if the student has any submission history
+    const [submissionCount] = await db
+      .select({ count: count() })
+      .from(schema.audioSubmissions)
+      .where(eq(schema.audioSubmissions.studentId, id));
+
+    if ((submissionCount?.count ?? 0) > 0) {
+      throw new ApiError(
+        409,
+        'This student has submission records. Deactivate the account instead of deleting it.',
+      );
+    }
+
     await db.delete(schema.studentProfiles).where(eq(schema.studentProfiles.id, id));
     await db.delete(schema.users).where(eq(schema.users.id, id));
+
+    await writeAuditLog({
+      actorId: user.sub,
+      actorRole: user.role,
+      action: 'delete',
+      resourceType: 'student',
+      resourceId: id,
+      payload: { fullName: student.fullName },
+    });
 
     return ok({ deleted: true });
   } catch (error) {
