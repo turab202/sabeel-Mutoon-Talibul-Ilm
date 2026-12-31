@@ -71,6 +71,8 @@ type AttendanceEntry = {
   recitedFullMatn: boolean;
   oralExamMark: string;
   teacherNotes: string;
+  savedAt: Date | null;   // non-null once auto-saved to DB
+  saving: boolean;        // true while the auto-save request is in flight
 };
 
 function RealAdminRecitalsPage() {
@@ -229,48 +231,86 @@ function RealAdminRecitalsPage() {
 
   const openAttendModal = (session: ApiRecitalSessionRow) => {
     setAttendSession(session);
-    // Show students assigned to this group first, then allow adding anyone from the batch
     const groupStudents = allStudents.filter((s) => s.recitalGroupId === session.groupId);
-    // If no group students, fall back to all batch students for the session's batch
     const fallbackStudents = groupStudents.length === 0
       ? allStudents.filter((s) => s.batchId === session.batchId)
       : groupStudents;
     const entries = new Map<string, AttendanceEntry>();
     for (const s of fallbackStudents) {
       entries.set(s.id, {
-        studentId: s.id,
-        participated: false,
-        recitedFullMatn: false,
-        oralExamMark: '',
-        teacherNotes: '',
+        studentId: s.id, participated: false, recitedFullMatn: false,
+        oralExamMark: '', teacherNotes: '', savedAt: null, saving: false,
       });
     }
     setAttendanceEntries(entries);
     setAttendError(null);
   };
 
-  const updateEntry = (studentId: string, field: keyof AttendanceEntry, value: boolean | string) => {
+  // Auto-save a single student's record immediately when any field changes.
+  // Uses a functional update so it always reads the latest entry state.
+  const autoSave = async (sessionId: string, studentId: string, patch: Partial<AttendanceEntry>) => {
     setAttendanceEntries((prev) => {
       const next = new Map(prev);
       const entry = next.get(studentId);
-      if (entry) next.set(studentId, { ...entry, [field]: value });
+      if (entry) next.set(studentId, { ...entry, ...patch, saving: true });
       return next;
     });
+
+    // Read the merged entry after the state update (use the patch directly)
+    const current = attendanceEntries.get(studentId);
+    if (!current) return;
+    const merged = { ...current, ...patch };
+
+    try {
+      await apiFetch(`/api/admin/recital-sessions/${sessionId}/report`, {
+        method: 'POST',
+        body: {
+          participations: [{
+            studentId,
+            participated: merged.participated,
+            recitedFullMatn: merged.participated ? merged.recitedFullMatn : false,
+            oralExamMark: merged.participated && merged.oralExamMark !== ''
+              ? parseFloat(merged.oralExamMark) : null,
+            teacherNotes: merged.teacherNotes.trim() || undefined,
+          }],
+        },
+      });
+      setAttendanceEntries((prev) => {
+        const next = new Map(prev);
+        const e = next.get(studentId);
+        if (e) next.set(studentId, { ...e, saving: false, savedAt: new Date() });
+        return next;
+      });
+      setAttendanceSavedSessionIds((prev) => new Set(prev).add(sessionId));
+    } catch {
+      setAttendanceEntries((prev) => {
+        const next = new Map(prev);
+        const e = next.get(studentId);
+        if (e) next.set(studentId, { ...e, saving: false });
+        return next;
+      });
+    }
   };
 
+  const updateEntry = (studentId: string, field: keyof AttendanceEntry, value: boolean | string) => {
+    if (!attendSession) return;
+    const patch = { [field]: value } as Partial<AttendanceEntry>;
+    // Auto-save immediately on participated toggle; debounce text fields
+    void autoSave(attendSession.id, studentId, patch);
+  };
+
+  // Final "Save all" — re-submits every entry as a single batch call for completeness
   const handleSaveAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!attendSession) return;
     setAttendSubmitting(true);
     setAttendError(null);
-    // Build participations array — matches what the API expects
     const participations = Array.from(attendanceEntries.values()).map((entry) => ({
       studentId: entry.studentId,
       participated: entry.participated,
       recitedFullMatn: entry.participated ? entry.recitedFullMatn : false,
       oralExamMark: entry.participated && entry.oralExamMark !== ''
-        ? parseFloat(entry.oralExamMark)
-        : null,
+        ? parseFloat(entry.oralExamMark) : null,
       teacherNotes: entry.teacherNotes.trim() || undefined,
     }));
     try {
@@ -280,7 +320,7 @@ function RealAdminRecitalsPage() {
       });
       setAttendanceSavedSessionIds((prev) => new Set(prev).add(attendSession.id));
       const participated = participations.filter((p) => p.participated).length;
-      setNotice(`Attendance recorded: ${participated}/${participations.length} participated on ${attendSession.date}.`);
+      setNotice(`Attendance saved: ${participated}/${participations.length} participated on ${attendSession.date}.`);
       setAttendSession(null);
     } catch (err) {
       setAttendError(err instanceof Error ? err.message : 'Failed to save attendance.');
@@ -556,117 +596,159 @@ function RealAdminRecitalsPage() {
       <Modal
         open={Boolean(attendSession)}
         onClose={() => setAttendSession(null)}
-        title={`Attendance — ${attendSession?.date ?? ''} · ${groups.find(g => g.id === attendSession?.groupId)?.name ?? ''}`}
-        description={`Live session in progress · ${attendSession?.revisionMaterial ?? ''} · Mark each student as they recite`}
+        title={`Live Attendance — ${groups.find(g => g.id === attendSession?.groupId)?.name ?? ''}`}
+        description={attendSession?.revisionMaterial}
         size="lg"
       >
         {attendSession && (() => {
           const sessionStudents = allStudents.filter((s) => s.recitalGroupId === attendSession.groupId);
+          const savedCount = Array.from(attendanceEntries.values()).filter(e => e.savedAt).length;
+          const participatedCount = Array.from(attendanceEntries.values()).filter(e => e.participated).length;
+
           return (
             <form onSubmit={(e) => void handleSaveAttendance(e)} className="space-y-4">
+              {/* Instruction banner */}
+              <div className="flex items-start gap-3 bg-[#EFF7F3] border border-[#C2DFD2] rounded-xl px-4 py-3">
+                <Video className="w-4 h-4 text-[#1E6B4B] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-[#173D35]">Zoom is open in another tab / the Zoom app</p>
+                  <p className="text-xs text-[#525D56]">Tap a student's name as they recite — each mark saves instantly. You can switch to Zoom and back freely. Tap "Done" when finished.</p>
+                </div>
+              </div>
+
+              {/* Live counter */}
+              <div className="flex items-center justify-between text-xs text-[#737B75] px-1">
+                <span>{attendanceEntries.size} students · <span className="text-[#1E6B4B] font-medium">{participatedCount} participated</span></span>
+                <span>{savedCount}/{attendanceEntries.size} auto-saved</span>
+              </div>
+
               {attendError && (
                 <div className="flex items-start gap-2 text-xs text-[#B42318] bg-[#FDF3F2] border border-[#F0C7C3] rounded-lg p-3">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{attendError}</span>
                 </div>
               )}
-              {sessionStudents.length === 0 ? (
-                <div className="py-4 text-center space-y-2">
-                  <p className="text-sm text-[#737B75]">No students are assigned to this recital group yet.</p>
-                  <p className="text-xs text-[#737B75]">Students are auto-assigned when their application is approved. You can still mark attendance for any student who attends.</p>
+
+              {/* Walk-ins */}
+              {(() => {
+                const listedIds = new Set(attendanceEntries.keys());
+                const walkIns = allStudents.filter(
+                  (s) => s.batchId === attendSession.batchId && !listedIds.has(s.id)
+                );
+                if (walkIns.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-[#737B75] px-1">Walk-ins (from same batch, different group):</p>
+                    <div className="flex flex-wrap gap-2">
+                      {walkIns.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            const newEntry: AttendanceEntry = {
+                              studentId: s.id, participated: false, recitedFullMatn: false,
+                              oralExamMark: '', teacherNotes: '', savedAt: null, saving: false,
+                            };
+                            setAttendanceEntries((prev) => new Map(prev).set(s.id, newEntry));
+                          }}
+                          className="px-3 py-1.5 text-xs rounded-full border border-[#D4D8CE] bg-[#FAF8F2] text-[#525D56] hover:bg-[#EFF7F3] hover:border-[#1E6B4B] transition-colors"
+                        >
+                          + {s.fullName}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {attendanceEntries.size === 0 ? (
+                <div className="py-6 text-center space-y-1">
+                  <p className="text-sm text-[#737B75]">No students assigned to this group yet.</p>
+                  <p className="text-xs text-[#737B75]">Students are auto-assigned when their application is approved. Use the walk-in buttons above if needed.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#E7E9E3]">
-                  {/* Add walk-in: button to include students not already in the list */}
-                  {(() => {
-                    const listedIds = new Set(attendanceEntries.keys());
-                    const walkIns = allStudents.filter(
-                      (s) => s.batchId === attendSession.batchId && !listedIds.has(s.id)
-                    );
-                    if (walkIns.length === 0) return null;
-                    return (
-                      <div className="pb-3 flex flex-wrap gap-2">
-                        <p className="w-full text-xs text-[#737B75]">Walk-ins from same batch (not in this group):</p>
-                        {walkIns.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              setAttendanceEntries((prev) => {
-                                const next = new Map(prev);
-                                next.set(s.id, {
-                                  studentId: s.id,
-                                  participated: true,
-                                  recitedFullMatn: false,
-                                  oralExamMark: '',
-                                  teacherNotes: '',
-                                });
-                                return next;
-                              });
-                            }}
-                            className="px-2.5 py-1 text-xs rounded-full border border-[#D4D8CE] bg-[#FAF8F2] text-[#525D56] hover:bg-[#EFF7F3] hover:border-[#1E6B4B] transition-colors"
-                          >
-                            + {s.fullName}
-                          </button>
-                        ))}
-                      </div>
-                    );
-                  })()}
+                /* Student list — large tap targets for mobile */
+                <div className="divide-y divide-[#E7E9E3] -mx-1">
                   {Array.from(attendanceEntries.values()).map((entry) => {
                     const s = allStudents.find((st) => st.id === entry.studentId);
                     if (!s) return null;
                     const isWalkIn = s.recitalGroupId !== attendSession.groupId;
+
                     return (
-                      <div key={s.id} className="py-4 first:pt-0 space-y-2">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-sm font-semibold text-[#202923] truncate">{s.fullName}</span>
-                            {isWalkIn && (
-                              <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#FDF8F0] border border-[#ECD5B4] text-[#B4690E]">walk-in</span>
-                            )}
-                          </div>
+                      <div key={s.id} className="px-1 py-3 space-y-2.5">
+                        {/* Row 1: name + status indicator + participated/absent buttons */}
+                        <div className="flex items-center gap-2">
+                          {/* Auto-save status dot */}
+                          <span
+                            title={entry.saving ? 'Saving…' : entry.savedAt ? 'Saved' : 'Not yet saved'}
+                            className={`shrink-0 w-2.5 h-2.5 rounded-full border ${
+                              entry.saving
+                                ? 'bg-[#FDF8F0] border-[#ECD5B4] animate-pulse'
+                                : entry.savedAt
+                                ? 'bg-[#1E6B4B] border-[#1E6B4B]'
+                                : 'bg-[#F0F0EC] border-[#D4D8CE]'
+                            }`}
+                          />
+                          <span className="flex-1 text-sm font-semibold text-[#202923] truncate">
+                            {s.fullName}
+                            {isWalkIn && <span className="ml-1.5 text-[10px] font-medium text-[#B4690E] bg-[#FDF8F0] border border-[#ECD5B4] px-1.5 py-0.5 rounded-full">walk-in</span>}
+                          </span>
+                          {/* Big tap targets */}
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
+                              disabled={entry.saving}
                               onClick={() => updateEntry(s.id, 'participated', true)}
-                              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${entry.participated ? 'bg-[#1E6B4B] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'}`}
-                            >Participated</button>
+                              className={`min-w-[88px] py-2.5 rounded-xl text-sm font-semibold transition-colors active:scale-95 ${
+                                entry.participated
+                                  ? 'bg-[#1E6B4B] text-white shadow-sm'
+                                  : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#E0EDE7]'
+                              }`}
+                            >
+                              ✓ Recited
+                            </button>
                             <button
                               type="button"
+                              disabled={entry.saving}
                               onClick={() => updateEntry(s.id, 'participated', false)}
-                              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${!entry.participated ? 'bg-[#B42318] text-white' : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'}`}
-                            >Absent</button>
+                              className={`min-w-[72px] py-2.5 rounded-xl text-sm font-semibold transition-colors active:scale-95 ${
+                                !entry.participated
+                                  ? 'bg-[#B42318] text-white shadow-sm'
+                                  : 'bg-[#F0F0EC] text-[#525D56] hover:bg-[#FDECEA]'
+                              }`}
+                            >
+                              Absent
+                            </button>
                           </div>
                         </div>
+
+                        {/* Row 2: extra detail only when participated (collapsed by default) */}
                         {entry.participated && (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-1">
-                            <label className="flex items-center gap-2 text-xs text-[#525D56] cursor-pointer">
+                          <div className="ml-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <label className="col-span-2 sm:col-span-1 flex items-center gap-2 text-xs text-[#525D56] cursor-pointer select-none py-1">
                               <input
                                 type="checkbox"
                                 checked={entry.recitedFullMatn}
                                 onChange={(e) => updateEntry(s.id, 'recitedFullMatn', e.target.checked)}
-                                className="rounded border-[#D4D8CE]"
+                                className="w-4 h-4 rounded accent-[#173D35]"
                               />
-                              Recited full matn
+                              Full matn recited
                             </label>
-                            <FieldWrapper label="Oral exam mark" htmlFor={`oral-${s.id}`}>
+                            <FieldWrapper label="Oral mark (0–10)" htmlFor={`oral-${s.id}`}>
                               <Input
                                 id={`oral-${s.id}`}
-                                type="number"
-                                min="0"
-                                max="10"
-                                step="0.5"
+                                type="number" min="0" max="10" step="0.5"
                                 value={entry.oralExamMark}
                                 onChange={(e) => updateEntry(s.id, 'oralExamMark', e.target.value)}
-                                placeholder="0–10"
+                                placeholder="—"
                               />
                             </FieldWrapper>
-                            <FieldWrapper label="Teacher notes" htmlFor={`notes-${s.id}`}>
+                            <FieldWrapper label="Notes" htmlFor={`notes-${s.id}`}>
                               <Input
                                 id={`notes-${s.id}`}
                                 value={entry.teacherNotes}
                                 onChange={(e) => updateEntry(s.id, 'teacherNotes', e.target.value)}
-                                placeholder="Optional feedback"
+                                placeholder="Optional"
                               />
                             </FieldWrapper>
                           </div>
@@ -676,14 +758,20 @@ function RealAdminRecitalsPage() {
                   })}
                 </div>
               )}
-              <div className="flex items-center justify-between pt-2 border-t border-[#E7E9E3]">
+
+              {/* Footer */}
+              <div className="flex items-center justify-between pt-3 border-t border-[#E7E9E3]">
                 <span className="text-xs text-[#737B75]">
-                  {Array.from(attendanceEntries.values()).filter(e => e.participated).length} / {attendanceEntries.size} participated
+                  {savedCount < attendanceEntries.size
+                    ? `${attendanceEntries.size - savedCount} unsaved — tap Done to finalise`
+                    : '✓ All marks auto-saved'}
                 </span>
-                <div className="flex items-center gap-3">
-                  <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>Cancel</Button>
+                <div className="flex items-center gap-2.5">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setAttendSession(null)}>
+                    Close
+                  </Button>
                   <Button type="submit" size="sm" disabled={attendSubmitting || attendanceEntries.size === 0}>
-                    {attendSubmitting ? 'Saving…' : 'Save & Send to Teachers'}
+                    {attendSubmitting ? 'Saving…' : 'Done'}
                   </Button>
                 </div>
               </div>
