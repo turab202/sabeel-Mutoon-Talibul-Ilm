@@ -214,10 +214,11 @@ function RealAdminRecitalsPage() {
         },
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-sessions'] });
-      setNotice(`Session scheduled for ${scheduleGroup.name} on ${schedDate}.`);
       setScheduleGroup(null);
-      // Auto-open attendance modal for the new session
-      openAttendModal(newSession);
+      // Open Zoom in a new tab so the admin can run the live session.
+      // Attendance is filled AFTER the session by clicking "Attendance Report" on the session row.
+      window.open(newSession.zoomLink, '_blank', 'noopener,noreferrer');
+      setNotice(`Session created for ${scheduleGroup.name} on ${schedDate}. Zoom opened — record attendance after the session ends.`);
     } catch (err) {
       setSchedError(err instanceof Error ? err.message : 'Failed to schedule session.');
     } finally {
@@ -353,7 +354,7 @@ function RealAdminRecitalsPage() {
                 <div className="mt-4 flex items-center justify-between gap-2">
                   <Button size="sm" onClick={() => openScheduleSession(group)}>
                     <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Start Session</span>
+                    <span>Start Session & Join Zoom</span>
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => openEditGroup(group)}>
                     Edit Group
@@ -544,7 +545,7 @@ function RealAdminRecitalsPage() {
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
             <Button type="button" variant="outline" size="sm" onClick={() => setScheduleGroup(null)}>Cancel</Button>
             <Button type="submit" size="sm" disabled={schedSaving}>
-              {schedSaving ? 'Creating…' : 'Create & Record Attendance'}
+              {schedSaving ? 'Creating…' : 'Create Session & Join Zoom'}
             </Button>
           </div>
         </form>
