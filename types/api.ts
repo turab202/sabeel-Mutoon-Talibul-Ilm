@@ -6,6 +6,7 @@
 // are typed `ApiMark` (string | number) and coerced with `num()`.
 
 export type { AuthUser } from '@/lib/auth-store';
+import type { OnboardingFormConfiguration } from '@/lib/registration-config';
 
 /** Coerces stringified numeric columns (marks/scores/maxes) to a number. */
 export function num(v: string | number | null | undefined): number {
@@ -464,6 +465,35 @@ export interface ApiNotificationRow {
 }
 
 // ── Registrations, people, permissions, settings ────────────────────────────
+
+export interface ApiRegistrationFormBatch {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  bannerImageUrl?: string | null;
+  recitalSlotOptions?: unknown;
+  curriculumTexts?: string[] | null;
+}
+
+export interface ApiRegistrationForm {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  instructions: string | null;
+  formType: 'existing_student_onboarding' | 'new_admission';
+  status: 'draft' | 'published' | 'closed';
+  opensAt: string | null;
+  closesAt: string | null;
+  configuration: unknown;
+  onboardingConfiguration?: OnboardingFormConfiguration | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  batches: ApiRegistrationFormBatch[];
+  submissionCount: number;
+}
 
 /** registration_applications row. */
 export interface ApiRegistrationRow {

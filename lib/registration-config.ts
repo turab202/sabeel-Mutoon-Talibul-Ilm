@@ -266,6 +266,26 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
   };
 }
 
+export type OnboardingFormConfiguration = {
+  welcomeMessage: string;
+  instructions: string;
+  showPhoneField: boolean;
+  showStudentIdField: boolean;
+  studentIdLabel: string;
+  studentIdPlaceholder: string;
+  studentIdHint: string;
+};
+
+export const DEFAULT_ONBOARDING_CONFIGURATION: OnboardingFormConfiguration = {
+  welcomeMessage: 'As-salamu alaykum! Please fill in your details to register on the Sabeelun Najaah platform and connect your account to your existing batch.',
+  instructions: 'If you are already enrolled in Sabeelun Najaah through WhatsApp, use this form to create your SABEEL account. Select the batch you are currently in.',
+  showPhoneField: true,
+  showStudentIdField: false,
+  studentIdLabel: 'Student Reference',
+  studentIdPlaceholder: 'e.g. SN-B04-001',
+  studentIdHint: 'Optional: enter your student reference if you have one.',
+};
+
 export function validateRegistrationConfiguration(value: unknown): RegistrationFormConfiguration {
   if (value === undefined) return DEFAULT_REGISTRATION_CONFIGURATION;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

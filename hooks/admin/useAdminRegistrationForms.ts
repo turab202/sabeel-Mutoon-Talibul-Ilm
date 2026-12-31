@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionGate } from '@/lib/use-session-gate';
 import { apiFetch } from '@/lib/api-client';
+import type { OnboardingFormConfiguration } from '@/lib/registration-config';
 
 export interface ApiRegistrationFormBatch {
   id: string;
@@ -25,6 +26,7 @@ export interface ApiRegistrationForm {
   opensAt: string | null;
   closesAt: string | null;
   configuration: unknown;
+  onboardingConfiguration?: OnboardingFormConfiguration | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +43,7 @@ export interface CreateFormPayload {
   opensAt?: string;
   closesAt?: string;
   configuration?: unknown;
+  onboardingConfiguration?: OnboardingFormConfiguration | null;
 }
 
 export interface UpdateFormPayload {
@@ -53,6 +56,7 @@ export interface UpdateFormPayload {
   opensAt?: string;
   closesAt?: string;
   configuration?: unknown;
+  onboardingConfiguration?: OnboardingFormConfiguration | null;
 }
 
 const QUERY_KEY = ['admin', 'registration-forms'] as const;
