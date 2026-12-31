@@ -28,6 +28,7 @@ export const registrationForms = pgTable(
     closesAt: timestamp('closes_at', { withTimezone: true }),
     instructions: text('instructions'),
     configuration: jsonb('configuration'),
+    onboardingConfiguration: jsonb('onboarding_configuration'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().default(sql`now()`),
