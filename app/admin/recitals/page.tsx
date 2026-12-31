@@ -215,10 +215,11 @@ function RealAdminRecitalsPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'recital-sessions'] });
       setScheduleGroup(null);
-      // Open Zoom in a new tab so the admin can run the live session.
-      // Attendance is filled AFTER the session by clicking "Attendance Report" on the session row.
+      // Open Zoom in a new tab AND open attendance modal simultaneously.
+      // Admin keeps both open side by side — marks each student as they recite.
       window.open(newSession.zoomLink, '_blank', 'noopener,noreferrer');
-      setNotice(`Session created for ${scheduleGroup.name} on ${schedDate}. Zoom opened — record attendance after the session ends.`);
+      setNotice(`Session started for ${scheduleGroup.name} on ${schedDate}. Zoom opened in a new tab — mark attendance below as students recite.`);
+      openAttendModal(newSession);
     } catch (err) {
       setSchedError(err instanceof Error ? err.message : 'Failed to schedule session.');
     } finally {
@@ -556,7 +557,7 @@ function RealAdminRecitalsPage() {
         open={Boolean(attendSession)}
         onClose={() => setAttendSession(null)}
         title={`Attendance — ${attendSession?.date ?? ''} · ${groups.find(g => g.id === attendSession?.groupId)?.name ?? ''}`}
-        description={attendSession?.revisionMaterial}
+        description={`Live session in progress · ${attendSession?.revisionMaterial ?? ''} · Mark each student as they recite`}
         size="lg"
       >
         {attendSession && (() => {
