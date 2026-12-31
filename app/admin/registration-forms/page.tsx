@@ -198,6 +198,7 @@ function FormModal({ open, onClose, initial, activeBatches, onSave }: FormModalP
   const eligibleBatches = activeBatches.filter(
     (batch) =>
       batch.status === 'enrolling' ||
+      batch.status === 'active' ||
       batch.registrationOpen === true ||
       selectedBatchIds.includes(batch.id),
   );
