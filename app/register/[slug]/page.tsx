@@ -209,7 +209,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           <div>
             <p className="text-xs text-[#737B75]">Batch Selected</p>
             <p className="font-medium text-[#202923] mt-0.5">
-              {selectedBatch?.code} \u2014 {selectedBatch?.name}
+              {selectedBatch?.code} — {selectedBatch?.name}
             </p>
           </div>
         </div>
@@ -274,7 +274,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           <FieldWrapper label={configuration.fields.batch.label} htmlFor="ob-batch" required={configuration.fields.batch.required} error={errors.batch}>
             <Select id="ob-batch" value={preferredBatchId} onChange={(e) => setPreferredBatchId(e.target.value)}>
               {form.batches.map((b) => (
-                <option key={b.id} value={b.id}>{b.code} \u2014 {b.name}</option>
+                <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
               ))}
             </Select>
           </FieldWrapper>
@@ -426,7 +426,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                 const meta = recitalOptions.find((g) => g.value === recitalGroupPreference);
                 const label = meta?.label ?? 'Group 1';
                 const schedule = meta?.schedule;
-                return schedule ? `${label} \u2014 ${schedule}` : label;
+                return schedule ? `${label} — ${schedule}` : label;
               })()}
             </p>
           </div>
@@ -555,7 +555,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                 const slots = (nextB?.recitalSlotOptions as typeof DEFAULT_RECITAL_OPTIONS | null) ?? configuration.recitalOptions;
                 setRecitalGroupPreference(slots[0]?.value ?? 'group_1');
               }}>
-                {batches.map((b) => <option key={b.id} value={b.id}>{b.code} \u2014 {b.name}</option>)}
+                {batches.map((b) => <option key={b.id} value={b.id}>{b.code} — {b.name}</option>)}
               </Select>
             </FieldWrapper>
           </div>
