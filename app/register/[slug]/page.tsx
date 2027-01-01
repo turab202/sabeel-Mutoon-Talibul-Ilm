@@ -170,7 +170,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           country: 'Not provided',
           nationality: 'Not provided',
           arabicReadingLevel: 'intermediate',
-          weeklyCommitmentHours: '5\u20137 hours / week',
+          weeklyCommitmentHours: '5–7 hours / week',
           motivation: 'Existing student onboarding',
           priorMutoonExperience: 'None listed',
           recitalGroupPreference: 'group_1',
@@ -241,7 +241,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           )}
           <div className="flex-1 p-6 sm:p-8 space-y-3">
             <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
-              <p className="text-xs font-medium text-[#1E6B4B]">Existing Student Onboarding \u00b7 Sabeelun Najaah</p>
+              <p className="text-xs font-medium text-[#1E6B4B]">Existing Student Onboarding · Sabeelun Najaah</p>
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35] tracking-tight">{form.title}</h1>
               {form.description && <p className="text-sm text-[#525D56] leading-relaxed">{form.description}</p>}
             </div>
@@ -286,7 +286,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
         </div>
         <div className="flex justify-end pt-2">
           <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting}>
-            {isSubmitting ? 'Submitting\u2026' : configuration.submitLabel === 'Submit Application' ? 'Submit Onboarding Form' : configuration.submitLabel}
+            {isSubmitting ? 'Submitting…' : configuration.submitLabel === 'Submit Application' ? 'Submit Onboarding Form' : configuration.submitLabel}
           </Button>
         </div>
       </form>
@@ -315,7 +315,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
     configuration.recitalOptions[0]?.value ?? DEFAULT_RECITAL_OPTIONS[0].value,
   );
   const [arabicReadingLevel, setArabicReadingLevel] = useState('fluent_with_harakaat');
-  const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState('5\u20137 hours / week');
+  const [weeklyCommitmentHours, setWeeklyCommitmentHours] = useState('5–7 hours / week');
   const [priorMutoonExperience, setPriorMutoonExperience] = useState('');
   const [motivation, setMotivation] = useState('');
   const [agreedExpectations, setAgreedExpectations] = useState(false);
@@ -460,9 +460,9 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
             <div className={activeBatch.bannerImageUrl ? 'lg:col-span-7 p-6 sm:p-8 space-y-5' : 'p-6 sm:p-8 space-y-5'}>
               <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
                 <p className="text-xs font-medium text-[#1E6B4B]">
-                  Registration Open \u00b7{' '}
+                  Registration Open ·{' '}
                   {activeAudience === 'sisters_only' ? 'Sisters Only' : activeAudience === 'brothers_only' ? 'Brothers Only' : 'Open Cohort'}
-                  {activeBatch.registrationDeadline ? ` \u00b7 Deadline ${activeBatch.registrationDeadline}` : ''}
+                  {activeBatch.registrationDeadline ? ` · Deadline ${activeBatch.registrationDeadline}` : ''}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35] tracking-tight">{activeBatch.name}</h1>
                 {activeBatch.summary && <p className="text-sm text-[#525D56] leading-relaxed">{activeBatch.summary}</p>}
@@ -471,7 +471,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
                 <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
                   <p className="font-semibold text-[#173D35]">{configuration.supervisionLabel}</p>
                   <p className="text-[#202923] font-medium">                  {activeBatch.supervisors ?? configuration.supervisionFallback}</p>
-                  <p className="text-[#737B75]">Cohort Start: {activeBatch.startDate} \u00b7 {activeBatch.code}</p>
+                  <p className="text-[#737B75]">Cohort Start: {activeBatch.startDate} · {activeBatch.code}</p>
                 </div>
                 <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-3.5 space-y-1">
                   <p className="font-semibold text-[#173D35]">{configuration.lessonsLabel}</p>
@@ -608,8 +608,8 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
             </FieldWrapper>
             <FieldWrapper label={configuration.fields.weeklyCommitment.label} htmlFor="na-hours" required={configuration.fields.weeklyCommitment.required}>
               <Select id="na-hours" value={weeklyCommitmentHours} onChange={(e) => setWeeklyCommitmentHours(e.target.value)}>
-                <option value="4\u20135 hours / week">4\u20135 hours / week</option>
-                <option value="5\u20137 hours / week">5\u20137 hours / week</option>
+                <option value="4–5 hours / week">4–5 hours / week</option>
+                <option value="5–7 hours / week">5–7 hours / week</option>
                 <option value="7+ hours / week">7+ hours / week</option>
               </Select>
             </FieldWrapper>
@@ -656,7 +656,7 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
 
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">
           <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting || isGenderMismatch}>
-            {isSubmitting ? 'Submitting\u2026' : configuration.submitLabel}
+            {isSubmitting ? 'Submitting…' : configuration.submitLabel}
           </Button>
         </div>
       </form>
