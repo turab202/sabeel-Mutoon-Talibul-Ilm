@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     requireRole(user, 'admin');
 
     const body = await request.json();
-    const { batchId, courseId: requestedCourseId, weekNumber, date, dayLabel, submissionDeadline,
+    const { batchId, weekNumber, date, dayLabel, submissionDeadline,
       dailyThathbeetPortion, newMemorizationPortion, shaykhAudioTitle,
       weeklyThathbeetCourseId, weeklyThathbeetPortion } = body ?? {};
 
@@ -47,35 +47,25 @@ export async function POST(request: Request) {
       .limit(1);
     if (!batch) throw new ApiError(404, 'Batch not found');
 
-    const [course] = requestedCourseId
+    const [course] = batch.currentMutoonId
       ? await db
           .select({ id: schema.courses.id })
           .from(schema.courses)
           .where(and(
-            eq(schema.courses.id, requestedCourseId),
             eq(schema.courses.batchId, batchId),
+            eq(schema.courses.mutoonId, batch.currentMutoonId),
             eq(schema.courses.isAssigned, true),
           ))
           .limit(1)
-      : batch.currentMutoonId
-        ? await db
-            .select({ id: schema.courses.id })
-            .from(schema.courses)
-            .where(and(
-              eq(schema.courses.batchId, batchId),
-              eq(schema.courses.mutoonId, batch.currentMutoonId),
-              eq(schema.courses.isAssigned, true),
-            ))
-            .limit(1)
-        : await db
-            .select({ id: schema.courses.id })
-            .from(schema.courses)
-            .where(and(
-              eq(schema.courses.batchId, batchId),
-              eq(schema.courses.isAssigned, true),
-            ))
-            .orderBy(asc(schema.courses.orderIndex))
-            .limit(1);
+      : await db
+          .select({ id: schema.courses.id })
+          .from(schema.courses)
+          .where(and(
+            eq(schema.courses.batchId, batchId),
+            eq(schema.courses.isAssigned, true),
+          ))
+          .orderBy(asc(schema.courses.orderIndex))
+          .limit(1);
     if (!course) {
       throw new ApiError(400, 'Assign a course to this batch before creating a schedule entry');
     }
