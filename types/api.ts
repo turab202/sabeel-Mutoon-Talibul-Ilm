@@ -116,9 +116,11 @@ export interface ApiAssignment {
   createdAt: string;
 }
 
-/** GET /api/student/assignments — assignment rows + per-student submissionStatus. */
+/** GET /api/student/assignments — assignment rows + per-student submissionStatus + slide photo. */
 export type ApiStudentAssignment = ApiAssignment & {
   submissionStatus: 'not_submitted' | 'submitted';
+  slidePhotoUrl: string | null;
+  englishBookHeading: string | null;
 };
 
 export interface ApiScheduleEntry {

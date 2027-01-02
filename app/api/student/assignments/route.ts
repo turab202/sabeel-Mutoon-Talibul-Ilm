@@ -2,6 +2,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { isWeeklyThathbeetActive } from '@/lib/scoring';
+import { materialPublicUrl } from '@/lib/material-urls';
 
 export async function GET(request: Request) {
   try {
@@ -73,11 +74,33 @@ export async function GET(request: Request) {
             )
         : [];
 
+    // Fetch photo + heading from weekly portion packs for assignments that have one
+    const portionIds = filtered
+      .map((a) => a.weeklyPortionId)
+      .filter((id): id is string => id !== null);
+    const portions =
+      portionIds.length > 0
+        ? await db
+            .select({
+              id: schema.weeklyPortionPacks.id,
+              photoStorageKey: schema.weeklyPortionPacks.photoStorageKey,
+              englishBookHeading: schema.weeklyPortionPacks.englishBookHeading,
+            })
+            .from(schema.weeklyPortionPacks)
+            .where(inArray(schema.weeklyPortionPacks.id, portionIds))
+        : [];
+    const portionMap = new Map(portions.map((p) => [p.id, p]));
+
     const statusMap = new Map(submissions.map((s) => [s.assignmentId, s.status]));
-    const withStatus = filtered.map((a) => ({
-      ...a,
-      submissionStatus: statusMap.get(a.id) ?? 'not_submitted',
-    }));
+    const withStatus = filtered.map((a) => {
+      const portion = a.weeklyPortionId ? portionMap.get(a.weeklyPortionId) : undefined;
+      return {
+        ...a,
+        submissionStatus: statusMap.get(a.id) ?? 'not_submitted',
+        slidePhotoUrl: materialPublicUrl(portion?.photoStorageKey) ?? null,
+        englishBookHeading: portion?.englishBookHeading ?? null,
+      };
+    });
 
     return ok(withStatus);
   } catch (error) {

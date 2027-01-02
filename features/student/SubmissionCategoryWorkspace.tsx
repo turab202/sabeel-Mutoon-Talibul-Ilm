@@ -24,7 +24,7 @@ import {
 import { AssignmentCategory } from '@/types/domain';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { ArabicTextBlock } from '@/components/ui/ArabicTextBlock';
+import { PortionSlideCard } from '@/components/shared/PortionSlideCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { AudioRecorder } from '@/components/shared/AudioRecorder';
@@ -102,7 +102,6 @@ function RealSubmissionCategoryWorkspace({
   const meta = CATEGORY_COPY[category];
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [arabicSize, setArabicSize] = useState<'sm' | 'md' | 'lg'>('lg');
   const [showMatnForRevision, setShowMatnForRevision] = useState(false);
   const [isRecordingActive, setIsRecordingActive] = useState(false);
 
@@ -435,35 +434,14 @@ function RealSubmissionCategoryWorkspace({
                       <span className="text-[11px] font-medium text-[#B4690E]">
                         Pre-recording revision view — will hide automatically as soon as you press Start Recording.
                       </span>
-                      <div className="flex items-center gap-1 p-0.5 bg-[#EFECE0] rounded-lg border border-[#E7E9E3]">
-                        {(
-                          [
-                            { id: 'sm', label: 'Compact' },
-                            { id: 'md', label: 'Standard' },
-                            { id: 'lg', label: 'Reading' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setArabicSize(opt.id)}
-                            className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                              arabicSize === opt.id
-                                ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]'
-                                : 'text-[#525D56] hover:text-[#202923]'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
                     </div>
 
-                    <ArabicTextBlock
-                      title="Pre-Recording Revision Reference"
-                      sourceLabel={assignment.portionLabel}
-                      text={assignment.arabicExcerpt}
-                      size={arabicSize}
+                    <PortionSlideCard
+                      arabicTitle={assignment.portionLabel}
+                      englishHeading={assignment.englishBookHeading ?? undefined}
+                      arabicText={assignment.arabicExcerpt}
+                      photoUrl={assignment.slidePhotoUrl ?? undefined}
+                      portionLabel={assignment.portionLabel}
                     />
                   </div>
                 )}
@@ -585,7 +563,6 @@ export function SubmissionCategoryWorkspace({
     }
   };
 
-  const [arabicSize, setArabicSize] = useState<'sm' | 'md' | 'lg'>('lg');
   const [showMatnForRevision, setShowMatnForRevision] = useState(false);
   const [isRecordingActive, setIsRecordingActive] = useState(false);
   const [showWeeklyResubmit, setShowWeeklyResubmit] = useState(false);
@@ -989,35 +966,14 @@ export function SubmissionCategoryWorkspace({
                       <span className="text-[11px] font-medium text-[#B4690E]">
                         Pre-recording revision view — will hide automatically as soon as you press Start Recording.
                       </span>
-                      <div className="flex items-center gap-1 p-0.5 bg-[#EFECE0] rounded-lg border border-[#E7E9E3]">
-                        {(
-                          [
-                            { id: 'sm', label: 'Compact' },
-                            { id: 'md', label: 'Standard' },
-                            { id: 'lg', label: 'Reading' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setArabicSize(opt.id)}
-                            className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                              arabicSize === opt.id
-                                ? 'bg-[#FFFFFF] text-[#173D35] border border-[#E7E9E3]'
-                                : 'text-[#525D56] hover:text-[#202923]'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
                     </div>
 
-                    <ArabicTextBlock
-                      title={matn?.arabicTitle ?? 'Pre-Recording Revision Reference'}
-                      sourceLabel={assignment.portionLabel}
-                      text={assignment.arabicExcerpt}
-                      size={arabicSize}
+                    <PortionSlideCard
+                      arabicTitle={matn?.arabicTitle ?? assignment.portionLabel}
+                      englishHeading={undefined}
+                      arabicText={assignment.arabicExcerpt}
+                      photoUrl={undefined}
+                      portionLabel={assignment.portionLabel}
                     />
                   </div>
                 )}
