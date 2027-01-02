@@ -16,7 +16,7 @@ export async function GET() {
       forms
         .filter(
           (form) =>
-            form.formType === 'new_admission' &&
+            (form.formType === 'new_admission' || form.formType === 'existing_student_onboarding') &&
             (!form.opensAt || now >= form.opensAt.getTime()) &&
             (!form.closesAt || now <= form.closesAt.getTime()),
         )
@@ -36,6 +36,7 @@ export async function GET() {
             title: form.title,
             description: form.description,
             instructions: form.instructions,
+            formType: form.formType,
             configuration: mergeRegistrationConfiguration(form.configuration),
             batches: openBatches,
           };

@@ -59,13 +59,25 @@ export default function RegisterPage() {
       return;
     }
 
-    // No slug — load the list of available published admission forms.
+    // No slug — load the list of available published forms and redirect to the first one.
     fetch('/api/public/registration-forms')
       .then(async (response) => {
         const data = (await response.json()) as Record<string, unknown>;
         if (!response.ok || data.error) {
           throw new Error(typeof data.error === 'string' ? data.error : 'This registration form is unavailable.');
         }
+        if (!Array.isArray(data)) {
+          throw new Error('Unable to load available registration forms.');
+        }
+
+        // Redirect directly to the first available form by slug
+        const first = data[0] as { slug?: string } | undefined;
+        if (first?.slug) {
+          window.location.replace(`/register/${encodeURIComponent(first.slug)}`);
+          return;
+        }
+
+        // No published forms — show the closed/waitlist state
         const toPublicForm = (form: Record<string, unknown>): PublicRegistrationForm => {
           if (form.formType !== 'new_admission' || !Array.isArray(form.batches)) {
             return null as unknown as PublicRegistrationForm; // skip non-admission forms
@@ -79,9 +91,6 @@ export default function RegisterPage() {
             batches: form.batches as Pick<Batch, 'id'>[],
           };
         };
-        if (!Array.isArray(data)) {
-          throw new Error('Unable to load available admission forms.');
-        }
         const forms = data
           .map((form) => toPublicForm(form as Record<string, unknown>))
           .filter(Boolean) as PublicRegistrationForm[];
