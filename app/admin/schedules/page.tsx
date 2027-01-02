@@ -332,11 +332,6 @@ function RealAdminSchedulesPage() {
         ),
     },
     {
-      key: 'audio',
-      header: 'Shaykh Audio',
-      render: (row) => <span className="text-xs text-[#525D56]">{row.shaykhAudioTitle}</span>,
-    },
-    {
       key: 'deadline',
       header: 'Deadline',
       align: 'right',
@@ -396,9 +391,9 @@ function RealAdminSchedulesPage() {
           data={rows}
           columns={columns}
           rowKey={(row) => row.id}
-          searchPlaceholder="Search portions or Shaykh audio..."
+          searchPlaceholder="Search schedule portions..."
           searchableText={(row) =>
-            `${row.dayLabel} ${row.date} ${row.dailyThathbeetPortion} ${row.newMemorizationPortion} ${row.shaykhAudioTitle}`
+            `${row.dayLabel} ${row.date} ${row.dailyThathbeetPortion} ${row.newMemorizationPortion}`
           }
           emptyTitle="No schedule entries yet for this batch"
           emptyDescription="Add a daily schedule entry above to publish study portions to this cohort."
@@ -624,11 +619,6 @@ function MockAdminSchedulesPage() {
         ),
     },
     {
-      key: 'audio',
-      header: 'Shaykh Audio',
-      render: (row) => <span className="text-xs text-[#525D56]">{row.shaykhAudioTitle}</span>,
-    },
-    {
       key: 'deadline',
       header: 'Deadline',
       align: 'right',
@@ -697,9 +687,9 @@ function MockAdminSchedulesPage() {
         data={batchSchedules}
         columns={columns}
         rowKey={(row) => row.id}
-        searchPlaceholder="Search portions or Shaykh audio..."
+        searchPlaceholder="Search schedule portions..."
         searchableText={(row) =>
-          `${row.dayLabel} ${row.date} ${row.dailyThathbeetPortion} ${row.newMemorizationPortion} ${row.shaykhAudioTitle}`
+          `${row.dayLabel} ${row.date} ${row.dailyThathbeetPortion} ${row.newMemorizationPortion}`
         }
         emptyTitle="No schedule entries yet for this batch"
         emptyDescription="Add a daily schedule entry above to publish study portions to this cohort."

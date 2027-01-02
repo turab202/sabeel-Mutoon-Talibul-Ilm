@@ -14,29 +14,26 @@ export function PublicHeader() {
   const { data, isLoading } = usePublicBatches('enrolling');
 
   // Fetch the active published registration form slug so Apply Now links directly to it
+  // Only new_admission forms are valid destinations for the Apply Now CTA
   const [formSlug, setFormSlug] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/public/registration-forms')
       .then((r) => r.ok ? r.json() : null)
       .then((data: unknown) => {
-        if (Array.isArray(data) && data.length > 0) {
-          // Prefer new_admission over onboarding for the Apply Now CTA
+        if (Array.isArray(data)) {
           const admission = (data as { slug?: string; formType?: string }[]).find(
             (f) => f.formType === 'new_admission',
           );
-          const target = admission ?? (data[0] as { slug?: string });
-          if (target.slug) setFormSlug(target.slug);
+          if (admission?.slug) setFormSlug(admission.slug);
         }
       })
       .catch(() => null);
   }, []);
 
   const hasOpenRegistration = (data?.length ?? 0) > 0;
-  const ctaLabel = isLoading || !hasOpenRegistration ? 'Next Cohort Waitlist' : 'Apply Now';
-  // Link directly to the form slug if available, otherwise fall back to /register
-  const ctaHref = hasOpenRegistration && formSlug
-    ? `/register/${formSlug}`
-    : '/register';
+  // Only show Apply Now if there is an actual new_admission form available
+  const ctaLabel = isLoading || !hasOpenRegistration || !formSlug ? 'Next Cohort Waitlist' : 'Apply Now';
+  const ctaHref = formSlug ? `/register/${formSlug}` : '/register';
 
   return (
     <header className="sticky top-0 z-40 bg-[#F7F5ED]/95 backdrop-blur-sm border-b border-[#E7E9E3]">

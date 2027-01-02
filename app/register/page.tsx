@@ -73,15 +73,18 @@ export default function RegisterPage() {
           return;
         }
 
-        // Redirect directly to the first new_admission form, or the first form if none
+        // Only auto-redirect to new_admission forms — onboarding forms are for existing students
+        // and should not be the destination for the public Apply Now CTA
         const admissionForm = data.find(
           (f: unknown) => (f as { formType?: string }).formType === 'new_admission',
         ) as { slug?: string } | undefined;
-        const first = (admissionForm ?? data[0]) as { slug?: string } | undefined;
-        if (first?.slug) {
-          window.location.replace(`/register/${encodeURIComponent(first.slug)}`);
+        if (admissionForm?.slug) {
+          window.location.replace(`/register/${encodeURIComponent(admissionForm.slug)}`);
           return;
         }
+
+        // No new_admission form — fall through to closed/waitlist state
+        // (onboarding-only forms are not shown to new applicants via /register)
 
         // No published forms — show the closed/waitlist state
         const toPublicForm = (form: Record<string, unknown>): PublicRegistrationForm => {
