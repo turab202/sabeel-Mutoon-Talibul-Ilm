@@ -186,10 +186,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     if (protectedCounts.length > 0) {
       const summary = protectedCounts.map((c) => `${c.n} ${c.label}`).join(', ');
+      // Auto-archive so the batch is immediately hidden from the public site
+      await db
+        .update(schema.batches)
+        .set({ status: 'archived', registrationOpen: false, updatedAt: new Date() })
+        .where(eq(schema.batches.id, id));
       return err(
         new ApiError(
           409,
-          `Cannot permanently delete this batch because it has ${summary}. Archive it instead to preserve historical records.`,
+          `Cannot permanently delete this batch because it has ${summary}. It has been archived and is no longer visible on the public site.`,
         ),
       );
     }

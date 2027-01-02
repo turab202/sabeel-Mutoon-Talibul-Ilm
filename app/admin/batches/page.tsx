@@ -282,7 +282,8 @@ function RealAdminBatchesPage() {
       setDeleteTarget(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Delete failed.';
-      // 409 means protected records exist — surface the reason
+      // 409 means protected records exist — batch was auto-archived, refresh the list
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
       setDeleteBlocked(msg);
     } finally {
       setDeleting(false);
@@ -770,16 +771,8 @@ function RealAdminBatchesPage() {
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{deleteBlocked}</span>
               </div>
-              <p className="text-sm text-[#525D56]">
-                Use <strong>Archive Batch</strong> to safely retire this batch while keeping all
-                historical records intact.
-              </p>
               <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
-                <Button variant="outline" size="sm" onClick={() => { setDeleteTarget(null); setDeleteBlocked(null); }}>Close</Button>
-                <Button size="sm" onClick={() => { const t = deleteTarget; setDeleteTarget(null); setDeleteBlocked(null); if (t) setArchiveTarget(t); }}>
-                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Archive Instead</span>
-                </Button>
+                <Button variant="outline" size="sm" onClick={() => { setDeleteTarget(null); setDeleteBlocked(null); setDeleteConfirmText(''); }}>Close</Button>
               </div>
             </>
           ) : (
