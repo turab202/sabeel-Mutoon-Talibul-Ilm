@@ -259,6 +259,12 @@ export interface ApiStudentRecitalRow {
   zoomLink: string;
   instructions: string | null;
   participationStatus: 'participated' | 'absent' | null;
+  /** UTC time string for the recital group e.g. "15:30" or "8:30 PM UTC" */
+  timeUtc: string;
+  /** IANA/display timezone of the group e.g. "Asia/Karachi (PKT UTC+5)" */
+  groupTimeZone: string;
+  /** Day of week the group meets e.g. "Saturday" */
+  dayOfWeek: string;
 }
 
 // ── Examinations ─────────────────────────────────────────────────────────────

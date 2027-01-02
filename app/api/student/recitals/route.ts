@@ -26,8 +26,16 @@ export async function GET(request: Request) {
         zoomLink: schema.recitalSessions.zoomLink,
         instructions: schema.recitalSessions.instructions,
         participationStatus: schema.recitalAttendance.participationStatus,
+        // Group info needed for live countdown
+        timeUtc: schema.recitalGroups.timeUtc,
+        groupTimeZone: schema.recitalGroups.timeZone,
+        dayOfWeek: schema.recitalGroups.dayOfWeek,
       })
       .from(schema.recitalSessions)
+      .innerJoin(
+        schema.recitalGroups,
+        eq(schema.recitalSessions.groupId, schema.recitalGroups.id),
+      )
       .leftJoin(
         schema.recitalAttendance,
         and(

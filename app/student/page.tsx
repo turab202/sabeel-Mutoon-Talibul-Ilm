@@ -23,6 +23,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
+import { LiveSessionBanner } from '@/components/shared/LiveSessionBanner';
 import { useStudentAnnouncements } from '@/hooks/student/useStudentAnnouncements';
 import { useStudentAssignments } from '@/hooks/student/useStudentAssignments';
 import { useStudentBatch } from '@/hooks/student/useStudentBatch';
@@ -195,6 +196,8 @@ function RealStudentOverview({
           </Link>
         }
       />
+
+      <LiveSessionBanner sessions={recitals} />
 
       <Card className="rounded-2xl p-4 sm:p-5">
         <DashboardSectionHeading
@@ -497,6 +500,23 @@ export default function StudentOverviewPage() {
           </Link>
         }
       />
+
+      {/* Live session countdown — uses recital group timeUtc for accurate calculation */}
+      {recitalGroup && (
+        <LiveSessionBanner
+          sessions={[]}
+          mockSessions={studentRecitals
+            .filter((s) => s.participationStatus === 'scheduled')
+            .map((s) => ({
+              date: s.date,
+              timeLabel: s.timeLabel,
+              timeUtc: recitalGroup.timeUtc,
+              zoomLink: s.zoomLink,
+              revisionMaterial: s.revisionMaterial,
+              participationStatus: null,
+            }))}
+        />
+      )}
 
       {/* Priority submission status */}
 

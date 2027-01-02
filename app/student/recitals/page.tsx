@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { QueryError, QuerySkeleton } from '@/components/shared/AsyncState';
+import { LiveSessionBanner } from '@/components/shared/LiveSessionBanner';
 import { useStudentBatch } from '@/hooks/student/useStudentBatch';
 import { useStudentProfile } from '@/hooks/student/useStudentProfile';
 import { useStudentRecitals } from '@/hooks/student/useStudentRecitals';
@@ -46,6 +47,8 @@ function RealRecitalsView({
           Join your assigned group and prepare the revision portion shown for the live recital.
         </p>
       </header>
+
+      <LiveSessionBanner sessions={sessions} />
 
       <section>
         <CardHeader
@@ -167,6 +170,21 @@ export default function StudentRecitalsPage() {
           Join your assigned group and prepare the revision portion shown for the live recital.
         </p>
       </header>
+
+      {/* Live session countdown — built from mock recital session dates + group timeUtc */}
+      {myGroup && (
+        <LiveSessionBanner
+          sessions={[]}
+          mockSessions={mySessions.map((s) => ({
+            date: s.date,
+            timeLabel: s.timeLabel,
+            timeUtc: myGroup.timeUtc,
+            zoomLink: s.zoomLink,
+            revisionMaterial: s.revisionMaterial,
+            participationStatus: s.participationStatus === 'scheduled' ? null : s.participationStatus as 'participated' | 'absent' | null,
+          }))}
+        />
+      )}
 
       {myGroup ? (
         <section>
