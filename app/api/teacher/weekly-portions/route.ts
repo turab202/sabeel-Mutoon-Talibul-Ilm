@@ -2,6 +2,12 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { isWeeklyThathbeetActive } from '@/lib/scoring';
+import {
+  buildPackAssignmentRows,
+  packWeeklyDueDate,
+  selectWeekScheduleRows,
+} from '@/lib/weekly-portion-assignments';
+import { publishedWeekWindow } from '@/lib/assignment-week';
 
 const VALID_CATEGORIES = ['daily_thathbeet', 'new_memorization', 'weekly_thathbeet'] as const;
 type Category = (typeof VALID_CATEGORIES)[number];
@@ -77,20 +83,24 @@ export async function POST(request: Request) {
         id: schema.batches.id,
         currentMutoonId: schema.batches.currentMutoonId,
         weeklyThathbeetOverride: schema.batches.weeklyThathbeetOverride,
+        timeZone: schema.batches.timeZone,
       })
       .from(schema.batches)
       .where(eq(schema.batches.id, batchId))
       .limit(1);
     if (!batch) throw new ApiError(400, 'Batch not found');
 
-    if (resolvedCategory === 'weekly_thathbeet') {
-      const [settings] = await db.select().from(schema.platformSettings).where(eq(schema.platformSettings.id, 1)).limit(1);
-      if (!settings) throw new ApiError(500, 'Configuration not found');
-      const active = isWeeklyThathbeetActive(
-        batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
-        settings.weeklyThathbeetDefaultEnabled,
-      );
-      if (!active) throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
+    // Weekly-thathbeet gate is resolved for every publish: the weekly row is
+    // only created when the batch allows it, while an explicit weekly-thathbeet
+    // publish request is still rejected outright when disabled.
+    const [settings] = await db.select().from(schema.platformSettings).where(eq(schema.platformSettings.id, 1)).limit(1);
+    if (!settings) throw new ApiError(500, 'Configuration not found');
+    const weeklyActive = isWeeklyThathbeetActive(
+      batch.weeklyThathbeetOverride as 'inherit' | 'enabled' | 'disabled',
+      settings.weeklyThathbeetDefaultEnabled,
+    );
+    if (resolvedCategory === 'weekly_thathbeet' && !weeklyActive) {
+      throw new ApiError(403, 'Weekly thathbeet is not active for this batch');
     }
 
     const parsedWeek = parseInt(weekNumber);
@@ -169,6 +179,17 @@ export async function POST(request: Request) {
         })
         .returning();
 
+      // Expand the pack into the full week's assignment set (one daily row per
+      // study day Sun–Sat plus a weekly row when active). Schedule rows — when
+      // they exist for this batch/week — supply the thathbeet portion labels
+      // and the daily submission deadline.
+      const weekWindow = publishedWeekWindow(publishedDate);
+      const scheduleRows = await selectWeekScheduleRows(tx, batchId, parsedWeek, weekWindow);
+      const weeklyScheduleDeadline = scheduleRows.find(
+        (row) => (row.weeklyThathbeetPortion ?? '').trim().length > 0,
+      )?.submissionDeadline ?? null;
+      const weeklyDue = packWeeklyDueDate(publishedDate, weeklyScheduleDeadline, batch.timeZone);
+
       const [assignment] = await tx
         .insert(schema.assignments)
         .values({
@@ -177,14 +198,40 @@ export async function POST(request: Request) {
           cadence: 'weekly_once', title, portionLabel,
           arabicExcerpt: slideText.slice(0, 500),
           assignedDate: publishedDate,
-          dueDate: dueDate ? new Date(dueDate) : new Date(publishedDate),
+          dueDate: dueDate ? new Date(dueDate) : weeklyDue,
           weekNumber: parsedWeek,
           weeklyPortionId: pack.id,
           createdBy: user.sub,
         })
         .returning();
 
-      return { pack, assignment };
+      const { dailyRows, weeklyRow } = buildPackAssignmentRows({
+        pack,
+        scheduleRows,
+        weeklyThathbeetActive: weeklyActive,
+        chosenCategory: resolvedCategory,
+        batchTimeZone: batch.timeZone,
+      });
+
+      const dailyAssignments = [];
+      for (const row of dailyRows) {
+        const [inserted] = await tx
+          .insert(schema.assignments)
+          .values({ ...row, createdBy: user.sub })
+          .returning();
+        dailyAssignments.push(inserted);
+      }
+
+      let weeklyAssignment: typeof schema.assignments.$inferSelect | null = null;
+      if (weeklyRow) {
+        const [inserted] = await tx
+          .insert(schema.assignments)
+          .values({ ...weeklyRow, createdBy: user.sub })
+          .returning();
+        weeklyAssignment = inserted;
+      }
+
+      return { pack, assignment, dailyAssignments, weeklyAssignment };
     });
 
     return ok(result, 201);

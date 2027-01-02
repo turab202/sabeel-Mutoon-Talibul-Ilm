@@ -1,8 +1,9 @@
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, desc } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { isWeeklyThathbeetActive } from '@/lib/scoring';
 import { materialPublicUrl } from '@/lib/material-urls';
+import { localDateString, normalizeTimeZone } from '@/lib/assignment-week';
 
 export async function GET(request: Request) {
   try {
@@ -14,9 +15,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const dateParam = url.searchParams.get('date');
     const weekParam = url.searchParams.get('week');
-
-    const today = new Date().toISOString().slice(0, 10);
-    const targetDate = dateParam ?? today;
+    const latestWeekParam = url.searchParams.get('latestWeek') === 'true';
 
     const [batch] = await db
       .select()
@@ -24,6 +23,11 @@ export async function GET(request: Request) {
       .where(eq(schema.batches.id, batchId))
       .limit(1);
     if (!batch) throw new ApiError(404, 'Batch not found');
+
+    // "Today" is the batch's local calendar date, not the server's UTC date —
+    // batches store display strings like `Asia/Karachi (PKT UTC+5)` that must
+    // be sanitized before Intl can use them.
+    const today = localDateString(normalizeTimeZone(batch.timeZone));
 
     const [settings] = await db
       .select()
@@ -37,15 +41,50 @@ export async function GET(request: Request) {
       settings.weeklyThathbeetDefaultEnabled,
     );
 
-    const whereClause = weekParam
-      ? and(
-          eq(schema.assignments.batchId, batchId),
-          eq(schema.assignments.weekNumber, parseInt(weekParam, 10)),
-        )
-      : and(
-          eq(schema.assignments.batchId, batchId),
-          eq(schema.assignments.assignedDate, targetDate),
-        );
+    // Explicit date slice (an omitted `date` falls back to the batch's local
+    // today); `latestWeek=true` and the no-param request both resolve the
+    // batch's active week instead of slicing by date.
+    const targetDate = dateParam ?? today;
+
+    let whereClause;
+    if (weekParam) {
+      // Explicit week filter — unchanged semantics.
+      whereClause = and(
+        eq(schema.assignments.batchId, batchId),
+        eq(schema.assignments.weekNumber, parseInt(weekParam, 10)),
+      );
+    } else if (dateParam && !latestWeekParam) {
+      whereClause = and(
+        eq(schema.assignments.batchId, batchId),
+        eq(schema.assignments.assignedDate, targetDate),
+      );
+    } else {
+      // No params (or latestWeek=true): resolve the batch's active week from the
+      // latest published weekly portion pack, falling back to the latest
+      // assignment week, and return that whole week's rows. Filtering by the
+      // UTC server date misses assignments published on any other day.
+      const [latestPack] = await db
+        .select({ weekNumber: schema.weeklyPortionPacks.weekNumber })
+        .from(schema.weeklyPortionPacks)
+        .where(eq(schema.weeklyPortionPacks.batchId, batchId))
+        .orderBy(desc(schema.weeklyPortionPacks.weekNumber))
+        .limit(1);
+      let resolvedWeek = latestPack?.weekNumber ?? null;
+      if (resolvedWeek === null) {
+        const [latestAssignment] = await db
+          .select({ weekNumber: schema.assignments.weekNumber })
+          .from(schema.assignments)
+          .where(eq(schema.assignments.batchId, batchId))
+          .orderBy(desc(schema.assignments.weekNumber))
+          .limit(1);
+        resolvedWeek = latestAssignment?.weekNumber ?? null;
+      }
+      if (resolvedWeek === null) return ok([]);
+      whereClause = and(
+        eq(schema.assignments.batchId, batchId),
+        eq(schema.assignments.weekNumber, resolvedWeek),
+      );
+    }
 
     const assignments = await db
       .select()

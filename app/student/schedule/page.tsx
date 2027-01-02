@@ -472,10 +472,17 @@ export default function StudentSchedulePage() {
   const scheduleQ = useStudentSchedule({ enabled: !isMock });
   const todayAssignmentsQ = useStudentAssignments({ enabled: !isMock });
   const currentWeekNumber = todayAssignmentsQ.data?.[0]?.weekNumber;
+  // The fallback week query must differ from the today-only request: once that
+  // request settles without a resolvable week number, ask the API for the
+  // batch's latest published week instead of repeating the same filter.
+  const todayResolved =
+    !todayAssignmentsQ.isLoading && todayAssignmentsQ.data !== undefined;
   const weekAssignmentsQ = useStudentAssignments(
     currentWeekNumber !== undefined
       ? { week: currentWeekNumber, enabled: !isMock }
-      : { enabled: !isMock }
+      : todayResolved
+      ? { latestWeek: true, enabled: !isMock }
+      : { enabled: false }
   );
   const submissionsQ = useStudentSubmissions({ enabled: !isMock });
 
