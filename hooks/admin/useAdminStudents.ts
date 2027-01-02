@@ -8,6 +8,15 @@ import type { ApiAdminStudentRow } from '@/types/api';
 export interface AdminStudentFilters {
   batchId?: string;
   status?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AdminStudentsPage {
+  data: ApiAdminStudentRow[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export function useAdminStudents(
@@ -15,16 +24,17 @@ export function useAdminStudents(
   options?: { enabled?: boolean },
 ) {
   const sessionReady = useSessionGate();
-  const { batchId, status } = filters ?? {};
+  const { batchId, status, limit = 100, offset = 0 } = filters ?? {};
   return useQuery({
-    queryKey: ['admin', 'students', batchId ?? null, status ?? null],
+    queryKey: ['admin', 'students', batchId ?? null, status ?? null, limit, offset],
     enabled: (options?.enabled ?? true) && sessionReady,
     queryFn: () => {
       const params = new URLSearchParams();
       if (batchId) params.set('batchId', batchId);
       if (status) params.set('status', status);
-      const qs = params.toString();
-      return apiFetch<ApiAdminStudentRow[]>(`/api/admin/students${qs ? `?${qs}` : ''}`);
+      params.set('limit', String(limit));
+      params.set('offset', String(offset));
+      return apiFetch<AdminStudentsPage>(`/api/admin/students?${params.toString()}`);
     },
   });
 }

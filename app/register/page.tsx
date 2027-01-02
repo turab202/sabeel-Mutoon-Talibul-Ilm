@@ -51,10 +51,16 @@ export default function RegisterPage() {
   const [formLoadError, setFormLoadError] = useState<string | null>(null);
   useEffect(() => {
     const formSlug = new URLSearchParams(window.location.search).get('form');
-    const url = formSlug
-      ? `/api/public/registration-forms/${encodeURIComponent(formSlug)}`
-      : '/api/public/registration-forms';
-    fetch(url)
+
+    // If a specific slug is given, redirect to /register/[slug] which handles
+    // both onboarding and admission forms properly.
+    if (formSlug) {
+      window.location.replace(`/register/${encodeURIComponent(formSlug)}`);
+      return;
+    }
+
+    // No slug — load the list of available published admission forms.
+    fetch('/api/public/registration-forms')
       .then(async (response) => {
         const data = (await response.json()) as Record<string, unknown>;
         if (!response.ok || data.error) {
@@ -62,7 +68,7 @@ export default function RegisterPage() {
         }
         const toPublicForm = (form: Record<string, unknown>): PublicRegistrationForm => {
           if (form.formType !== 'new_admission' || !Array.isArray(form.batches)) {
-            throw new Error('This form is not a new-admission form.');
+            return null as unknown as PublicRegistrationForm; // skip non-admission forms
           }
           return {
             slug: String(form.slug),
@@ -73,14 +79,12 @@ export default function RegisterPage() {
             batches: form.batches as Pick<Batch, 'id'>[],
           };
         };
-        if (formSlug) {
-          setRegistrationForm(toPublicForm(data));
-          return;
-        }
         if (!Array.isArray(data)) {
           throw new Error('Unable to load available admission forms.');
         }
-        const forms = data.map((form) => toPublicForm(form as Record<string, unknown>));
+        const forms = data
+          .map((form) => toPublicForm(form as Record<string, unknown>))
+          .filter(Boolean) as PublicRegistrationForm[];
         if (forms.length === 1) setRegistrationForm(forms[0]);
         else setAvailableForms(forms);
       })

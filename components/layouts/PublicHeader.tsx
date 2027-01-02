@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
@@ -12,8 +12,27 @@ export function PublicHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data, isLoading } = usePublicBatches('enrolling');
-  const ctaLabel =
-    isLoading || (data?.length ?? 0) === 0 ? 'Next Cohort Waitlist' : 'Apply Now';
+
+  // Fetch the active published registration form slug so Apply Now links directly to it
+  const [formSlug, setFormSlug] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/public/registration-forms')
+      .then((r) => r.ok ? r.json() : null)
+      .then((data: unknown) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const first = data[0] as { slug?: string };
+          if (first.slug) setFormSlug(first.slug);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const hasOpenRegistration = (data?.length ?? 0) > 0;
+  const ctaLabel = isLoading || !hasOpenRegistration ? 'Next Cohort Waitlist' : 'Apply Now';
+  // Link directly to the form slug if available, otherwise fall back to /register
+  const ctaHref = hasOpenRegistration && formSlug
+    ? `/register/${formSlug}`
+    : '/register';
 
   return (
     <header className="sticky top-0 z-40 bg-[#F7F5ED]/95 backdrop-blur-sm border-b border-[#E7E9E3]">
@@ -42,7 +61,7 @@ export function PublicHeader() {
 
         <div className="hidden md:flex items-center shrink-0">
           <Link
-            href="/register"
+            href={ctaHref}
             className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium hover:bg-[#12312A] transition-colors whitespace-nowrap shrink-0"
           >
             {ctaLabel}
@@ -78,7 +97,7 @@ export function PublicHeader() {
           ))}
           <div className="pt-2 border-t border-[#E7E9E3]">
             <Link
-              href="/register"
+              href={ctaHref}
               onClick={() => setMobileOpen(false)}
               className="block w-full text-center py-2.5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium"
             >

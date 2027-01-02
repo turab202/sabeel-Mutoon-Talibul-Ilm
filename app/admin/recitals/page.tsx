@@ -122,7 +122,7 @@ function RealAdminRecitalsPage() {
   const sessions = sessionsQ.data ?? [];
   const batches = batchesQ.data ?? [];
   const teachers = teachersQ.data ?? [];
-  const allStudents = studentsQ.data ?? [];
+  const allStudents = studentsQ.data?.data ?? [];
 
   const openCreateGroup = () => {
     setEditingGroup(null);

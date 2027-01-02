@@ -56,7 +56,7 @@ function RealAdminRegistrationsPage() {
   if (registrationsQ.error) return <QueryError error={registrationsQ.error} onRetry={() => void registrationsQ.refetch()} />;
   if (batchesQ.error) return <QueryError error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />;
 
-  const registrations = registrationsQ.data ?? [];
+  const registrations = registrationsQ.data?.data ?? [];
   const batches = batchesQ.data ?? [];
   const enrollingBatches = batches.filter((b) => b.status === 'enrolling');
 
@@ -142,7 +142,7 @@ function RealAdminRegistrationsPage() {
   return (
     <div className="space-y-6">
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 space-y-1">
-        <p className="text-xs text-[#737B75]">Admissions Queue · {registrations.length} Applications</p>
+        <p className="text-xs text-[#737B75]">Admissions Queue · {registrationsQ.data?.total ?? registrations.length} Applications</p>
         <h1 className="font-display text-2xl font-semibold text-[#173D35]">Registration &amp; Admissions Window Management</h1>
         <p className="text-sm text-[#525D56]">Control whether public registration is open or closed, review applications, and update application decisions.</p>
       </div>

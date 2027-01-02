@@ -5,14 +5,29 @@ import { useSessionGate } from '@/lib/use-session-gate';
 import { apiFetch } from '@/lib/api-client';
 import type { ApiRegistrationRow } from '@/types/api';
 
-export function useAdminRegistrations(status?: string, options?: { enabled?: boolean }) {
+export interface RegistrationsPage {
+  data: ApiRegistrationRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export function useAdminRegistrations(
+  status?: string,
+  options?: { enabled?: boolean; limit?: number; offset?: number },
+) {
   const sessionReady = useSessionGate();
+  const limit = options?.limit ?? 50;
+  const offset = options?.offset ?? 0;
   return useQuery({
-    queryKey: ['admin', 'registrations', status ?? 'all'],
+    queryKey: ['admin', 'registrations', status ?? 'all', limit, offset],
     enabled: (options?.enabled ?? true) && sessionReady,
-    queryFn: () =>
-      apiFetch<ApiRegistrationRow[]>(
-        `/api/admin/registrations${status ? `?status=${encodeURIComponent(status)}` : ''}`,
-      ),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      params.set('limit', String(limit));
+      params.set('offset', String(offset));
+      return apiFetch<RegistrationsPage>(`/api/admin/registrations?${params.toString()}`);
+    },
   });
 }

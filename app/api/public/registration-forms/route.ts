@@ -23,7 +23,10 @@ export async function GET() {
         .map(async (form) => {
           const batches = await listFormBatches(db, form.id);
           const openBatches = batches.filter(
-            (batch) => batch.status === 'enrolling' || batch.registrationOpen,
+            (batch) =>
+              batch.status === 'enrolling' ||
+              batch.status === 'active' ||
+              batch.registrationOpen,
           );
           if (openBatches.length === 0) return null;
 

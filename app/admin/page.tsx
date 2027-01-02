@@ -43,7 +43,7 @@ function RealAdminOverviewPage() {
   const batches = batchesQ.data ?? [];
   const teachers = teachersQ.data ?? [];
   const mutoon = mutoonQ.data ?? [];
-  const registrations = registrationsQ.data ?? [];
+  const registrations = registrationsQ.data?.data ?? [];
   const notifications = notificationsQ.data ?? [];
   const recitalSessions = recitalSessionsQ.data ?? [];
 

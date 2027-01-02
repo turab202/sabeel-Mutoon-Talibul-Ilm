@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
@@ -14,10 +14,19 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const batchIdFilter = searchParams.get('batchId');
     const statusFilter = searchParams.get('status');
+    const limit = Math.min(parseInt(searchParams.get('limit') ?? '100', 10), 200);
+    const offset = Math.max(parseInt(searchParams.get('offset') ?? '0', 10), 0);
 
     const conditions = [];
     if (batchIdFilter) conditions.push(eq(schema.studentProfiles.batchId, batchIdFilter));
     if (statusFilter) conditions.push(eq(schema.studentProfiles.status, statusFilter));
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(schema.studentProfiles)
+      .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
+      .where(where);
 
     const rows = await db
       .select({
@@ -37,9 +46,11 @@ export async function GET(request: Request) {
       })
       .from(schema.studentProfiles)
       .innerJoin(schema.users, eq(schema.studentProfiles.id, schema.users.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined);
+      .where(where)
+      .limit(limit)
+      .offset(offset);
 
-    return ok(rows);
+    return ok({ data: rows, total, limit, offset });
   } catch (error) {
     return err(error);
   }
