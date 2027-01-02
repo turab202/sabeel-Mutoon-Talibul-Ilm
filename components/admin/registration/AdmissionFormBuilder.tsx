@@ -1155,14 +1155,14 @@ export default function AdmissionFormBuilder({
   }
 
   function buildConfiguration(): RegistrationFormConfiguration {
-    // Build fields: only include enabled fields; keep required flags
     const fields = { ...DEFAULT_REGISTRATION_CONFIGURATION.fields };
     (Object.keys(state.fieldSettings) as FieldKey[]).forEach((key) => {
       const setting = state.fieldSettings[key];
-      fields[key] = {
+      (fields[key] as unknown as Record<string, unknown>) = {
         label: setting.label,
         placeholder: setting.placeholder,
         required: LOCKED_REQUIRED_KEYS.includes(key) ? true : setting.required,
+        enabled: LOCKED_REQUIRED_KEYS.includes(key) ? true : setting.enabled,
       };
     });
 

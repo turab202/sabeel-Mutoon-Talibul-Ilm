@@ -237,6 +237,8 @@ function OnboardingForm({ form }: { form: PublicForm }) {
     );
   }
 
+  const obWelcome = (form.configuration as unknown as { welcomeMessage?: string }).welcomeMessage;
+
   return (
     <div className="space-y-6">
       <section className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
@@ -253,6 +255,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
               <p className="text-xs font-medium text-[#1E6B4B]">Existing Student Onboarding · Sabeelun Najaah</p>
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#173D35] tracking-tight">{form.title}</h1>
+              {obWelcome && <p className="text-sm text-[#525D56] leading-relaxed">{obWelcome}</p>}
               {form.description && <p className="text-sm text-[#525D56] leading-relaxed">{form.description}</p>}
             </div>
             {form.instructions && <p className="text-sm text-[#525D56] leading-relaxed">{form.instructions}</p>}
@@ -272,11 +275,11 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <FieldWrapper label={configuration.fields.fullName.label} htmlFor="ob-name" required={configuration.fields.fullName.required} error={errors.fullName}>
-            <Input id="ob-name" value={fullName} onChange={(e) => setFullName(e.target.value)}             placeholder={configuration.fields.fullName.placeholder} />
+          <FieldWrapper label={obFields.fullName.label} htmlFor="ob-name" required error={errors.fullName}>
+            <Input id="ob-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={obFields.fullName.placeholder} />
           </FieldWrapper>
-          <FieldWrapper label={configuration.fields.email.label} htmlFor="ob-email" required={configuration.fields.email.required} error={errors.email}>
-            <Input id="ob-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}             placeholder={configuration.fields.email.placeholder} />
+          <FieldWrapper label={obFields.email.label} htmlFor="ob-email" required error={errors.email}>
+            <Input id="ob-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={obFields.email.placeholder} />
           </FieldWrapper>
           {obFields.phone.enabled && (
             <FieldWrapper label={obFields.phone.label} htmlFor="ob-phone" required error={errors.phone}>
@@ -284,7 +287,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             </FieldWrapper>
           )}
           {obFields.batch.enabled && (
-            <FieldWrapper label={obFields.batch.label} htmlFor="ob-batch" required={configuration.fields.batch.required} error={errors.batch}>
+            <FieldWrapper label={obFields.batch.label} htmlFor="ob-batch" required error={errors.batch}>
               <Select id="ob-batch" value={preferredBatchId} onChange={(e) => setPreferredBatchId(e.target.value)}>
                 {form.batches.map((b) => (
                   <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
@@ -293,7 +296,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
             </FieldWrapper>
           )}
           {obFields.timeZone.enabled && (
-            <FieldWrapper label={obFields.timeZone.label} htmlFor="ob-tz" required={configuration.fields.timeZone.required}>
+            <FieldWrapper label={obFields.timeZone.label} htmlFor="ob-tz">
               <Select id="ob-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
                 {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
               </Select>
@@ -338,6 +341,10 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const fs = configuration.fields as unknown as Record<string, { enabled?: boolean } & typeof configuration.fields[keyof typeof configuration.fields]>;
+  const fieldEnabled = (key: keyof typeof configuration.fields) =>
+    (fs[key] as { enabled?: boolean })?.enabled !== false;
+
   const activeBatch = useMemo(
     () => batches.find((b) => b.id === preferredBatchId) ?? batches[0],
     [batches, preferredBatchId],
@@ -348,23 +355,27 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
     configuration.recitalOptions;
   const textsCovered = activeBatch?.curriculumTexts ?? configuration.textsFallback;
   const isGenderMismatch =
-    (activeAudience === 'sisters_only' && gender !== 'female') ||
-    (activeAudience === 'brothers_only' && gender !== 'male');
+    fieldEnabled('gender') && (
+      (activeAudience === 'sisters_only' && gender !== 'female') ||
+      (activeAudience === 'brothers_only' && gender !== 'male')
+    );
 
   const validate = () => {
     const next: Record<string, string> = {};
     if (!activeBatch) next.batch = 'No cohort is currently open for registration.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = 'Please enter a valid email address.';
     if (fullName.trim().length < 2) next.fullName = 'Please enter your full name.';
-    if (!age.trim() || isNaN(Number(age)) || Number(age) < 10) next.age = 'Please enter a valid age.';
-    if (activeAudience === 'sisters_only' && gender !== 'female')
-      next.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Sisters-Only cohort.`;
-    else if (activeAudience === 'brothers_only' && gender !== 'male')
-      next.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Brothers-Only cohort.`;
-    if (phone.trim().length < 6) next.phone = 'Please enter your phone number including country code.';
-    if (country.trim().length < 2) next.country = 'Please enter your country of residence.';
-    if (nationality.trim().length < 2) next.nationality = 'Please enter your nationality.';
-    if (motivation.trim().length < 8) next.motivation = 'Please share briefly why you want to memorize Mutoon.';
+    if (fieldEnabled('age') && (!age.trim() || isNaN(Number(age)) || Number(age) < 10)) next.age = 'Please enter a valid age.';
+    if (fieldEnabled('gender')) {
+      if (activeAudience === 'sisters_only' && gender !== 'female')
+        next.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Sisters-Only cohort.`;
+      else if (activeAudience === 'brothers_only' && gender !== 'male')
+        next.gender = `${activeBatch?.name ?? 'This cohort'} is strictly a Brothers-Only cohort.`;
+    }
+    if (fieldEnabled('phone') && phone.trim().length < 6) next.phone = 'Please enter your phone number including country code.';
+    if (fieldEnabled('country') && country.trim().length < 2) next.country = 'Please enter your country of residence.';
+    if (fieldEnabled('nationality') && nationality.trim().length < 2) next.nationality = 'Please enter your nationality.';
+    if (fieldEnabled('motivation') && motivation.trim().length < 8) next.motivation = 'Please share briefly why you want to memorize Mutoon.';
     if (!agreedExpectations && configuration.commitmentsEnabled) next.agreedExpectations = 'Please confirm that you agree to the program expectations.';
     if (!agreedPrivacyCovenant && configuration.privacyEnabled) next.agreedPrivacyCovenant = 'Please confirm your agreement to the recording privacy and amanah precautions.';
     setErrors(next);
@@ -535,23 +546,33 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
             <FieldWrapper label={configuration.fields.fullName.label} htmlFor="na-name" required={configuration.fields.fullName.required} error={errors.fullName}>
               <Input id="na-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={configuration.fields.fullName.placeholder} />
             </FieldWrapper>
-            <FieldWrapper label={configuration.fields.age.label} htmlFor="na-age" required={configuration.fields.age.required} error={errors.age}>
-              <Input id="na-age" type="number" min={10} max={99} value={age} onChange={(e) => setAge(e.target.value)} placeholder={configuration.fields.age.placeholder} />
-            </FieldWrapper>
-            <FieldWrapper label={configuration.fields.phone.label} htmlFor="na-phone" required={configuration.fields.phone.required} error={errors.phone}>
-              <Input id="na-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={configuration.fields.phone.placeholder} />
-            </FieldWrapper>
-            <FieldWrapper label={configuration.fields.country.label} htmlFor="na-country" required={configuration.fields.country.required} error={errors.country}>
-              <Input id="na-country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder={configuration.fields.country.placeholder} />
-            </FieldWrapper>
-            <FieldWrapper label={configuration.fields.nationality.label} htmlFor="na-nationality" required={configuration.fields.nationality.required} error={errors.nationality}>
-              <Input id="na-nationality" value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder={configuration.fields.nationality.placeholder} />
-            </FieldWrapper>
-            <FieldWrapper label={configuration.fields.timeZone.label} htmlFor="na-tz" hint={activeBatch?.timeZone ? `Batch anchor time zone: ${activeBatch.timeZone}` : undefined}>
-              <Select id="na-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
-                {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
-              </Select>
-            </FieldWrapper>
+            {fieldEnabled('age') && (
+              <FieldWrapper label={configuration.fields.age.label} htmlFor="na-age" required={configuration.fields.age.required} error={errors.age}>
+                <Input id="na-age" type="number" min={10} max={99} value={age} onChange={(e) => setAge(e.target.value)} placeholder={configuration.fields.age.placeholder} />
+              </FieldWrapper>
+            )}
+            {fieldEnabled('phone') && (
+              <FieldWrapper label={configuration.fields.phone.label} htmlFor="na-phone" required={configuration.fields.phone.required} error={errors.phone}>
+                <Input id="na-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={configuration.fields.phone.placeholder} />
+              </FieldWrapper>
+            )}
+            {fieldEnabled('country') && (
+              <FieldWrapper label={configuration.fields.country.label} htmlFor="na-country" required={configuration.fields.country.required} error={errors.country}>
+                <Input id="na-country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder={configuration.fields.country.placeholder} />
+              </FieldWrapper>
+            )}
+            {fieldEnabled('nationality') && (
+              <FieldWrapper label={configuration.fields.nationality.label} htmlFor="na-nationality" required={configuration.fields.nationality.required} error={errors.nationality}>
+                <Input id="na-nationality" value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder={configuration.fields.nationality.placeholder} />
+              </FieldWrapper>
+            )}
+            {fieldEnabled('timeZone') && (
+              <FieldWrapper label={configuration.fields.timeZone.label} htmlFor="na-tz" hint={activeBatch?.timeZone ? `Batch anchor time zone: ${activeBatch.timeZone}` : undefined}>
+                <Select id="na-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                  {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+                </Select>
+              </FieldWrapper>
+            )}
             <FieldWrapper label={configuration.fields.batch.label} htmlFor="na-batch" required={configuration.fields.batch.required}>
               <Select id="na-batch" value={preferredBatchId} onChange={(e) => {
                 const nextId = e.target.value;
@@ -570,63 +591,75 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
 
         <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
           <h3 className="text-sm font-semibold text-[#173D35]">2. Cohort &amp; Recital Preference</h3>
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-[#202923]">{configuration.fields.gender.label} <span className="text-[#B42318]">*</span></p>
-            <div className="flex flex-wrap items-center gap-4">
-              {(['female', 'male'] as const).map((g) => (
-                <label key={g} className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${gender === g ? 'border-[#173D35] bg-[#FAF8F2] text-[#173D35] font-medium' : 'border-[#D4D8CE] bg-[#FFFFFF] text-[#202923]'}`}>
-                  <input type="radio" name="na-gender" value={g} checked={gender === g} onChange={() => setGender(g)} className="accent-[#173D35]" />
-                  <span className="capitalize">{g}</span>
-                </label>
-              ))}
+          {fieldEnabled('gender') && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-[#202923]">{configuration.fields.gender.label} <span className="text-[#B42318]">*</span></p>
+              <div className="flex flex-wrap items-center gap-4">
+                {(['female', 'male'] as const).map((g) => (
+                  <label key={g} className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${gender === g ? 'border-[#173D35] bg-[#FAF8F2] text-[#173D35] font-medium' : 'border-[#D4D8CE] bg-[#FFFFFF] text-[#202923]'}`}>
+                    <input type="radio" name="na-gender" value={g} checked={gender === g} onChange={() => setGender(g)} className="accent-[#173D35]" />
+                    <span className="capitalize">{g}</span>
+                  </label>
+                ))}
+              </div>
+              {isGenderMismatch && (
+                <p className="text-xs text-[#B42318] flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  {errors.gender ?? 'Gender does not match this cohort restriction.'}
+                </p>
+              )}
             </div>
-            {isGenderMismatch && (
-              <p className="text-xs text-[#B42318] flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                {errors.gender ?? 'Gender does not match this cohort restriction.'}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-[#202923]">{configuration.fields.recitalGroup.label} <span className="text-[#B42318]">*</span></p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {recitalOptions.map((grp) => (
-                <label key={grp.value} className={`flex flex-col gap-1 p-3.5 rounded-lg border cursor-pointer transition-colors ${recitalGroupPreference === grp.value ? 'border-[#173D35] bg-[#FAF8F2]' : 'border-[#D4D8CE] bg-[#FFFFFF] hover:bg-[#FAF8F2]'}`}>
-                  <div className="flex items-center gap-2">
-                    <input type="radio" name="na-recital" value={grp.value} checked={recitalGroupPreference === grp.value} onChange={() => setRecitalGroupPreference(grp.value)} className="accent-[#173D35]" />
-                    <span className="text-sm font-medium text-[#173D35]">{grp.label}</span>
-                  </div>
-                  <p className="text-xs text-[#737B75] pl-5">{grp.schedule}</p>
-                </label>
-              ))}
+          )}
+          {fieldEnabled('recitalGroup') && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-[#202923]">{configuration.fields.recitalGroup.label} <span className="text-[#B42318]">*</span></p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {recitalOptions.map((grp) => (
+                  <label key={grp.value} className={`flex flex-col gap-1 p-3.5 rounded-lg border cursor-pointer transition-colors ${recitalGroupPreference === grp.value ? 'border-[#173D35] bg-[#FAF8F2]' : 'border-[#D4D8CE] bg-[#FFFFFF] hover:bg-[#FAF8F2]'}`}>
+                    <div className="flex items-center gap-2">
+                      <input type="radio" name="na-recital" value={grp.value} checked={recitalGroupPreference === grp.value} onChange={() => setRecitalGroupPreference(grp.value)} className="accent-[#173D35]" />
+                      <span className="text-sm font-medium text-[#173D35]">{grp.label}</span>
+                    </div>
+                    <p className="text-xs text-[#737B75] pl-5">{grp.schedule}</p>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         <section className="space-y-4 border-b border-[#E7E9E3] pb-5">
           <h3 className="text-sm font-semibold text-[#173D35]">3. Arabic Reading &amp; Background</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <FieldWrapper label={configuration.fields.arabicReadingLevel.label} htmlFor="na-arabic" required={configuration.fields.arabicReadingLevel.required}>
-              <Select id="na-arabic" value={arabicReadingLevel} onChange={(e) => setArabicReadingLevel(e.target.value)}>
-                <option value="fluent_with_harakaat">Fluent with Harakaat</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="beginner">Beginner</option>
-              </Select>
-            </FieldWrapper>
-            <FieldWrapper label={configuration.fields.weeklyCommitment.label} htmlFor="na-hours" required={configuration.fields.weeklyCommitment.required}>
-              <Select id="na-hours" value={weeklyCommitmentHours} onChange={(e) => setWeeklyCommitmentHours(e.target.value)}>
-                <option value="4–5 hours / week">4–5 hours / week</option>
-                <option value="5–7 hours / week">5–7 hours / week</option>
-                <option value="7+ hours / week">7+ hours / week</option>
-              </Select>
-            </FieldWrapper>
+            {fieldEnabled('arabicReadingLevel') && (
+              <FieldWrapper label={configuration.fields.arabicReadingLevel.label} htmlFor="na-arabic" required={configuration.fields.arabicReadingLevel.required}>
+                <Select id="na-arabic" value={arabicReadingLevel} onChange={(e) => setArabicReadingLevel(e.target.value)}>
+                  <option value="fluent_with_harakaat">Fluent with Harakaat</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="beginner">Beginner</option>
+                </Select>
+              </FieldWrapper>
+            )}
+            {fieldEnabled('weeklyCommitment') && (
+              <FieldWrapper label={configuration.fields.weeklyCommitment.label} htmlFor="na-hours" required={configuration.fields.weeklyCommitment.required}>
+                <Select id="na-hours" value={weeklyCommitmentHours} onChange={(e) => setWeeklyCommitmentHours(e.target.value)}>
+                  <option value="4–5 hours / week">4–5 hours / week</option>
+                  <option value="5–7 hours / week">5–7 hours / week</option>
+                  <option value="7+ hours / week">7+ hours / week</option>
+                </Select>
+              </FieldWrapper>
+            )}
           </div>
-          <FieldWrapper label={configuration.fields.motivation.label} htmlFor="na-motivation" required={configuration.fields.motivation.required} error={errors.motivation}>
-            <Textarea id="na-motivation" rows={3} value={motivation} onChange={(e) => setMotivation(e.target.value)} placeholder={configuration.fields.motivation.placeholder} />
-          </FieldWrapper>
-          <FieldWrapper label={configuration.fields.priorMutoonExperience.label} htmlFor="na-prior" required={configuration.fields.priorMutoonExperience.required}>
-            <Input id="na-prior" value={priorMutoonExperience} onChange={(e) => setPriorMutoonExperience(e.target.value)} placeholder={configuration.fields.priorMutoonExperience.placeholder} />
-          </FieldWrapper>
+          {fieldEnabled('motivation') && (
+            <FieldWrapper label={configuration.fields.motivation.label} htmlFor="na-motivation" required={configuration.fields.motivation.required} error={errors.motivation}>
+              <Textarea id="na-motivation" rows={3} value={motivation} onChange={(e) => setMotivation(e.target.value)} placeholder={configuration.fields.motivation.placeholder} />
+            </FieldWrapper>
+          )}
+          {fieldEnabled('priorMutoonExperience') && (
+            <FieldWrapper label={configuration.fields.priorMutoonExperience.label} htmlFor="na-prior" required={configuration.fields.priorMutoonExperience.required}>
+              <Input id="na-prior" value={priorMutoonExperience} onChange={(e) => setPriorMutoonExperience(e.target.value)} placeholder={configuration.fields.priorMutoonExperience.placeholder} />
+            </FieldWrapper>
+          )}
         </section>
 
         <section className="space-y-4">
