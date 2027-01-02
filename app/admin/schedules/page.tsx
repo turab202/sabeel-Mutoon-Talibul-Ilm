@@ -1,7 +1,15 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { AlertCircle, CalendarPlus, CheckCircle2, Info } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Info,
+  Search,
+} from 'lucide-react';
 import { useSabeel } from '@/features/authentication/SabeelProvider';
 import { StudyScheduleEntry } from '@/types/domain';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +19,8 @@ import { FieldWrapper, Input, Select } from '@/components/ui/Input';
 import { QuerySkeleton, QueryError } from '@/components/shared/AsyncState';
 import { useAdminSchedules } from '@/hooks/admin/useAdminSchedules';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
+import { useAdminMutoon } from '@/hooks/admin/useAdminMutoon';
+import { useAdminPrograms } from '@/hooks/admin/useAdminPrograms';
 import { apiFetch } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ApiScheduleEntry } from '@/types/api';
@@ -29,11 +39,186 @@ function getDayLabel(dateValue: string) {
   });
 }
 
+interface BatchChoice {
+  id: string;
+  name: string;
+  code: string;
+  timeZone: string;
+  studyDays: string[];
+  programName?: string;
+  courseName?: string;
+}
+
+function BatchSelection({
+  batches,
+  selectedBatchId,
+  onSelect,
+  children,
+}: {
+  batches: BatchChoice[];
+  selectedBatchId: string;
+  onSelect: (id: string) => void;
+  children?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const selectedBatch = batches.find((batch) => batch.id === selectedBatchId);
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const filteredBatches = batches.filter((batch) =>
+    [batch.name, batch.code, batch.programName, batch.courseName]
+      .filter((value): value is string => Boolean(value))
+      .some((value) => value.toLocaleLowerCase().includes(searchTerm))
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus();
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
+  const selectBatch = (id: string) => {
+    onSelect(id);
+    setOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <div className="space-y-3">
+      <div ref={rootRef} className="relative max-w-xl">
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-controls="schedule-batch-options"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="flex w-full items-center justify-between gap-4 rounded-xl border border-[#D4D8CE] bg-white px-4 py-3 text-left shadow-sm transition hover:border-[#AAB8AE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40"
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-[#173D35]">
+              {selectedBatch?.name ?? 'Select a batch'}
+            </span>
+            <span className="mt-0.5 block truncate text-xs text-[#737B75]">
+              {selectedBatch
+                ? [selectedBatch.code, selectedBatch.programName, selectedBatch.courseName]
+                    .filter(Boolean)
+                    .join(' · ')
+                : 'Choose a batch to view its schedule'}
+            </span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#525D56] transition-transform ${open ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {open && (
+          <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-[#E1E5DD] bg-white shadow-xl">
+            <div className="border-b border-[#E7E9E3] p-2.5">
+              <div className="relative">
+                <Search
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737B75]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search batch name or ID"
+                  aria-label="Search batches"
+                  className="h-10 w-full rounded-lg border border-[#D4D8CE] bg-[#FAF8F2] pl-9 pr-3 text-sm text-[#202923] placeholder:text-[#737B75] focus:border-[#173D35] focus:outline-none focus:ring-2 focus:ring-[#C6A66B]/35"
+                />
+              </div>
+            </div>
+            <div
+              id="schedule-batch-options"
+              role="listbox"
+              aria-label="Available batches"
+              className="max-h-64 overflow-y-auto p-1.5"
+            >
+              {filteredBatches.length > 0 ? (
+                filteredBatches.map((batch) => {
+                  const selected = batch.id === selectedBatchId;
+                  return (
+                    <button
+                      key={batch.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => selectBatch(batch.id)}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                        selected
+                          ? 'bg-[#EFF7F3] text-[#173D35]'
+                          : 'text-[#202923] hover:bg-[#FAF8F2]'
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{batch.name}</span>
+                        <span className="mt-0.5 block truncate text-xs text-[#737B75]">
+                          {[batch.code, batch.programName, batch.courseName]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                      {selected && (
+                        <Check
+                          className="h-4 w-4 shrink-0 text-[#173D35]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="px-3 py-6 text-center text-sm text-[#737B75]">
+                  No batches match “{search}”.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {selectedBatch && (
+        <div className="flex max-w-xl flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[#E7E9E3] bg-[#FAF8F2] px-4 py-3 text-xs text-[#525D56]">
+          <span className="font-semibold text-[#202923]">{selectedBatch.name}</span>
+          <span>{selectedBatch.code}</span>
+          <span>Timezone: {selectedBatch.timeZone}</span>
+          <span>Study days: {selectedBatch.studyDays.join(', ') || 'Not set'}</span>
+          {(selectedBatch.programName || selectedBatch.courseName) && (
+            <span>
+              {[selectedBatch.programName, selectedBatch.courseName].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 // ── Real-mode component ───────────────────────────────────────────────────────
 function RealAdminSchedulesPage() {
   const queryClient = useQueryClient();
   const batchesQ = useAdminBatches();
+  const mutoonQ = useAdminMutoon();
+  const programsQ = useAdminPrograms();
   const batches = batchesQ.data ?? [];
+  const mutoon = mutoonQ.data ?? [];
+  const programs = programsQ.data ?? [];
 
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -190,37 +375,19 @@ function RealAdminSchedulesPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {batches.map((batch) => (
-          <button
-            key={batch.id}
-            type="button"
-            onClick={() => setSelectedBatchId(batch.id)}
-            className={`px-4 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
-              selectedBatchId === batch.id
-                ? 'bg-[#173D35] text-[#FFFFFF] border-[#173D35]'
-                : 'bg-[#FFFFFF] text-[#202923] border-[#E7E9E3] hover:bg-[#FAF8F2]'
-            }`}
-          >
-            <p className="text-xs font-mono-tabular opacity-85">
-              {batch.code} · {batch.timeZone}
-            </p>
-            <p className="text-sm font-semibold">{batch.name}</p>
-          </button>
-        ))}
-      </div>
-
-      {activeBatch && (
-        <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 flex items-start gap-3 text-xs text-[#525D56]">
-          <Info className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="font-medium text-[#202923]">
-              {activeBatch.code} · Time Zone: {activeBatch.timeZone}
-            </p>
-            <p>Study Days: {activeBatch.studyDays.join(', ')}</p>
-          </div>
-        </div>
-      )}
+      <BatchSelection
+        batches={batches.map((batch) => ({
+          id: batch.id,
+          name: batch.name,
+          code: batch.code,
+          timeZone: batch.timeZone,
+          studyDays: batch.studyDays,
+          programName: programs.find((program) => program.id === batch.programId)?.name,
+          courseName: mutoon.find((book) => book.id === batch.currentMutoonId)?.title,
+        }))}
+        selectedBatchId={selectedBatchId}
+        onSelect={setSelectedBatchId}
+      />
 
       {schedulesQ.isLoading ? (
         <QuerySkeleton text="جارٍ تحميل الجدول…" />
@@ -359,7 +526,7 @@ function RealAdminSchedulesPage() {
 
 // ── Mock-mode component ──────────────────────────────────────────────────────
 function MockAdminSchedulesPage() {
-  const { batches, schedules, createScheduleEntryMock } = useSabeel();
+  const { batches, mutoon, schedules, createScheduleEntryMock } = useSabeel();
 
   const [selectedBatchId, setSelectedBatchId] = useState<string>(batches[0]?.id ?? 'batch-03');
   const [modalOpen, setModalOpen] = useState(false);
@@ -502,42 +669,29 @@ function MockAdminSchedulesPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {batches.map((batch) => (
-          <button
-            key={batch.id}
-            type="button"
-            onClick={() => setSelectedBatchId(batch.id)}
-            className={`px-4 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
-              selectedBatchId === batch.id
-                ? 'bg-[#173D35] text-[#FFFFFF] border-[#173D35]'
-                : 'bg-[#FFFFFF] text-[#202923] border-[#E7E9E3] hover:bg-[#FAF8F2]'
-            }`}
-          >
-            <p className="text-xs font-mono-tabular opacity-85">
-              {batch.code} · {batch.timeZone}
-            </p>
-            <p className="text-sm font-semibold">{batch.name}</p>
-          </button>
-        ))}
-      </div>
-
-      {activeBatch && (
-        <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-xl p-4 flex items-start gap-3 text-xs text-[#525D56]">
-          <Info className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="font-medium text-[#202923]">
-              {activeBatch.code} Study Days: {activeBatch.studyDays.join(', ')} · Cohort Time
-              Zone: {activeBatch.timeZone}
-            </p>
+      <BatchSelection
+        batches={batches.map((batch) => ({
+          id: batch.id,
+          name: batch.name,
+          code: batch.code,
+          timeZone: batch.timeZone,
+          studyDays: batch.studyDays,
+          courseName: mutoon.find((book) => book.id === batch.currentMutoonId)?.title,
+        }))}
+        selectedBatchId={selectedBatchId}
+        onSelect={setSelectedBatchId}
+      >
+        {activeBatch && (
+          <div className="flex items-start gap-3 text-xs text-[#525D56]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#173D35]" aria-hidden="true" />
             <p>
               {activeBatch.weeklyThathbeetEnabled
                 ? activeBatch.weeklyThathbeetNote
                 : 'Weekly Thathbeet is hidden for this cohort until a prior Mutoon book is completed.'}
             </p>
           </div>
-        </div>
-      )}
+        )}
+      </BatchSelection>
 
       <DataTable
         data={batchSchedules}
