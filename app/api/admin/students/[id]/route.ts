@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { hasPermission } from '@/lib/permissions';
@@ -96,19 +96,31 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     if (!student) throw new ApiError(404, 'Student not found');
 
-    // Guard: refuse hard-delete if the student has any submission history
-    const [submissionCount] = await db
-      .select({ count: count() })
-      .from(schema.audioSubmissions)
-      .where(eq(schema.audioSubmissions.studentId, id));
+    // Delete all child records referencing studentProfiles.id in dependency order.
+    // (studentProfiles.id has no onDelete cascade from most child tables, so we
+    //  must remove them manually before the profile row can be deleted.)
 
-    if ((submissionCount?.count ?? 0) > 0) {
-      throw new ApiError(
-        409,
-        'This student has submission records. Deactivate the account instead of deleting it.',
-      );
-    }
+    // exam_answers cascade from exam_sessions — delete sessions first (answers auto-cascade)
+    await db.delete(schema.examSessions).where(eq(schema.examSessions.studentId, id));
+    // examination_submissions
+    await db.delete(schema.examinationSubmissions).where(eq(schema.examinationSubmissions.studentId, id));
+    // exam_eligibility
+    await db.delete(schema.examEligibility).where(eq(schema.examEligibility.studentId, id));
+    // recital_attendance
+    await db.delete(schema.recitalAttendance).where(eq(schema.recitalAttendance.studentId, id));
+    // audio_submissions
+    await db.delete(schema.audioSubmissions).where(eq(schema.audioSubmissions.studentId, id));
+    // student_result_records
+    await db.delete(schema.studentResultRecords).where(eq(schema.studentResultRecords.studentId, id));
+    // weekly_result_records
+    await db.delete(schema.weeklyResultRecords).where(eq(schema.weeklyResultRecords.studentId, id));
+    // issued_certificates
+    await db.delete(schema.issuedCertificates).where(eq(schema.issuedCertificates.studentId, id));
+    // student_lesson_completions (cascade set on this one but be explicit)
+    await db.delete(schema.studentLessonCompletions).where(eq(schema.studentLessonCompletions.studentId, id));
 
+    // Now safe to delete the profile — deleting the user will cascade to:
+    // refresh_tokens, account_activation_tokens, user_permissions, notifications
     await db.delete(schema.studentProfiles).where(eq(schema.studentProfiles.id, id));
     await db.delete(schema.users).where(eq(schema.users.id, id));
 
