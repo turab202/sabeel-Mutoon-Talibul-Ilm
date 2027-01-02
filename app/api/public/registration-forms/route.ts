@@ -43,7 +43,12 @@ export async function GET() {
         }),
     );
 
-    return ok(availableForms.filter((form) => form !== null));
+    return ok(availableForms.filter((form) => form !== null).sort((a, b) => {
+      // new_admission always comes before existing_student_onboarding
+      if (a!.formType === 'new_admission' && b!.formType !== 'new_admission') return -1;
+      if (a!.formType !== 'new_admission' && b!.formType === 'new_admission') return 1;
+      return 0;
+    }));
   } catch (error) {
     return err(error);
   }

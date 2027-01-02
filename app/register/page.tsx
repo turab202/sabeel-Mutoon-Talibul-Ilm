@@ -73,8 +73,11 @@ export default function RegisterPage() {
           return;
         }
 
-        // Redirect directly to the first available form by slug
-        const first = data[0] as { slug?: string } | undefined;
+        // Redirect directly to the first new_admission form, or the first form if none
+        const admissionForm = data.find(
+          (f: unknown) => (f as { formType?: string }).formType === 'new_admission',
+        ) as { slug?: string } | undefined;
+        const first = (admissionForm ?? data[0]) as { slug?: string } | undefined;
         if (first?.slug) {
           window.location.replace(`/register/${encodeURIComponent(first.slug)}`);
           return;

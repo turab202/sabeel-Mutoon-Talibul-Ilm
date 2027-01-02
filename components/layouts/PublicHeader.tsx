@@ -20,8 +20,12 @@ export function PublicHeader() {
       .then((r) => r.ok ? r.json() : null)
       .then((data: unknown) => {
         if (Array.isArray(data) && data.length > 0) {
-          const first = data[0] as { slug?: string };
-          if (first.slug) setFormSlug(first.slug);
+          // Prefer new_admission over onboarding for the Apply Now CTA
+          const admission = (data as { slug?: string; formType?: string }[]).find(
+            (f) => f.formType === 'new_admission',
+          );
+          const target = admission ?? (data[0] as { slug?: string });
+          if (target.slug) setFormSlug(target.slug);
         }
       })
       .catch(() => null);
