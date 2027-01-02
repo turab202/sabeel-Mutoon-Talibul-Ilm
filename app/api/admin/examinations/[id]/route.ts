@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAuthUser, requireRole, ok, err, ApiError } from '@/lib/api-helpers';
 import { writeAuditLog } from '@/lib/exam-helpers';
@@ -88,6 +88,65 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       resourceId: id, payload: { status },
     });
     return ok(updated);
+  } catch (error) {
+    return err(error);
+  }
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getAuthUser(request);
+    requireRole(user, 'admin');
+    const { id } = await params;
+
+    await db.transaction(async (tx) => {
+      const [exam] = await tx
+        .select({ id: schema.examinations.id })
+        .from(schema.examinations)
+        .where(eq(schema.examinations.id, id))
+        .limit(1);
+      if (!exam) throw new ApiError(404, 'Examination not found');
+
+      const sessions = await tx
+        .select({ id: schema.examSessions.id })
+        .from(schema.examSessions)
+        .where(eq(schema.examSessions.examinationId, id));
+      const sessionIds = sessions.map((session) => session.id);
+      if (sessionIds.length > 0) {
+        await tx
+          .delete(schema.examAnswers)
+          .where(inArray(schema.examAnswers.sessionId, sessionIds));
+      }
+
+      await tx
+        .delete(schema.examSessions)
+        .where(eq(schema.examSessions.examinationId, id));
+      await tx
+        .delete(schema.examinationSubmissions)
+        .where(eq(schema.examinationSubmissions.examinationId, id));
+      await tx
+        .delete(schema.examEligibility)
+        .where(eq(schema.examEligibility.examinationId, id));
+      await tx
+        .delete(schema.examPapers)
+        .where(eq(schema.examPapers.examinationId, id));
+      await tx
+        .update(schema.examAuditLogs)
+        .set({ examinationId: null })
+        .where(eq(schema.examAuditLogs.examinationId, id));
+      await tx.delete(schema.examinations).where(eq(schema.examinations.id, id));
+
+      await tx.insert(schema.examAuditLogs).values({
+        examinationId: null,
+        actorId: user.sub,
+        action: 'examination_deleted',
+        resourceType: 'examination',
+        resourceId: id,
+        payload: { deletedSessions: sessions.length },
+      });
+    });
+
+    return ok({ deleted: true, id });
   } catch (error) {
     return err(error);
   }

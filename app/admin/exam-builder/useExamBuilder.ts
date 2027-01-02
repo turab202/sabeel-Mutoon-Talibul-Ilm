@@ -197,11 +197,11 @@ export function useExamBuilder(urlExamId: string | null) {
   const handlePublish = async () => {
     if (!draft?.id) {
       setError('Save the paper as a draft first before publishing.');
-      return;
+      return false;
     }
     if (questions.length === 0) {
       setError('Add at least one question before publishing.');
-      return;
+      return false;
     }
     setSaving(true);
     setError(null);
@@ -211,8 +211,10 @@ export function useExamBuilder(urlExamId: string | null) {
       });
       setSavedPapers((prev) => prev.map((p) => (p.id === published.id ? published : p)));
       setDraft(toDraft(published));
+      return true;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to publish exam paper.');
+      return false;
     } finally {
       setSaving(false);
     }

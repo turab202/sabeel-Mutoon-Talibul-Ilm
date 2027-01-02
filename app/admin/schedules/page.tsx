@@ -17,6 +17,18 @@ import type { ApiScheduleEntry } from '@/types/api';
 
 const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true';
 
+function getDayLabel(dateValue: string) {
+  if (!dateValue) return '';
+
+  const date = new Date(`${dateValue}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+
+  return date.toLocaleDateString('en-US', {
+    weekday: 'long',
+    timeZone: 'UTC',
+  });
+}
+
 // ── Real-mode component ───────────────────────────────────────────────────────
 function RealAdminSchedulesPage() {
   const queryClient = useQueryClient();
@@ -54,6 +66,7 @@ function RealAdminSchedulesPage() {
   const openCreateModal = () => {
     setFormBatchId(selectedBatchId || (batches[0]?.id ?? ''));
     setWeeklyPortion('');
+    setDayLabel(getDayLabel(date));
     setFormError(null);
     setModalOpen(true);
   };
@@ -277,14 +290,17 @@ function RealAdminSchedulesPage() {
                   id="as-date"
                   type="date"
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    setDayLabel(getDayLabel(e.target.value));
+                  }}
                 />
               </FieldWrapper>
               <FieldWrapper label="Day Label" htmlFor="as-day" required>
                 <Input
                   id="as-day"
                   value={dayLabel}
-                  onChange={(e) => setDayLabel(e.target.value)}
+                  readOnly
                 />
               </FieldWrapper>
               <FieldWrapper label="Deadline" htmlFor="as-dl" required>
@@ -374,6 +390,7 @@ function MockAdminSchedulesPage() {
     setFormBatchId(selectedBatchId);
     setDeadline(`21:00 ${activeBatch?.timeZone.split(' ').pop() ?? ''}`);
     setWeeklyPortion('');
+    setDayLabel(getDayLabel(date));
     setFormError(null);
     setModalOpen(true);
   };
@@ -586,14 +603,17 @@ function MockAdminSchedulesPage() {
                 id="as-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setDayLabel(getDayLabel(e.target.value));
+                }}
               />
             </FieldWrapper>
             <FieldWrapper label="Day Label" htmlFor="as-day" required>
               <Input
                 id="as-day"
                 value={dayLabel}
-                onChange={(e) => setDayLabel(e.target.value)}
+                readOnly
               />
             </FieldWrapper>
             <FieldWrapper label="Deadline" htmlFor="as-dl" required>

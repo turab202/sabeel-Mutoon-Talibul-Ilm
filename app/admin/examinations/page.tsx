@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CalendarPlus, CheckCircle2, PenSquare } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, PenSquare, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { ExamPaper } from '@/types/exam';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { CreateExaminationModal } from './CreateExaminationModal';
 import { ResultsPanel } from './ResultsPanel';
 import { EligibilityPanel } from './EligibilityPanel';
@@ -51,6 +52,9 @@ export default function AdminExaminationsPage() {
   const [eligibilityForPaperId, setEligibilityForPaperId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [statusChanging, setStatusChanging] = useState<string | null>(null);
+  const [deletingExam, setDeletingExam] = useState<ExamRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const batches = batchesQ.data ?? [];
   const mutoon = mutoonQ.data ?? [];
@@ -87,6 +91,26 @@ export default function AdminExaminationsPage() {
       setNotice(err instanceof Error ? err.message : 'Failed to update status.');
     } finally {
       setStatusChanging(null);
+    }
+  };
+
+  const handleDeleteExam = async () => {
+    if (!deletingExam) return;
+
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/admin/examinations/${deletingExam.id}`, { method: 'DELETE' });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin', 'examinations'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'exam-papers'] }),
+      ]);
+      setNotice(`Deleted examination "${deletingExam.title}" and its associated exam records.`);
+      setDeletingExam(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete examination.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -209,6 +233,17 @@ export default function AdminExaminationsPage() {
                       </>
                     )}
                     {statusActions(exam, paper)}
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeletingExam(exam);
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </Button>
                   </div>
 
                   {exam.type === 'written' && exam.availabilityStatus === 'upcoming' && (!paper || paper.status !== 'published') && (
@@ -230,6 +265,46 @@ export default function AdminExaminationsPage() {
         mutoon={mutoon}
         onCreated={(exam) => void handleCreated(exam)}
       />
+
+      <Modal
+        open={deletingExam !== null}
+        onClose={() => {
+          if (!deleting) setDeletingExam(null);
+        }}
+        title="Delete Examination?"
+        description={deletingExam?.title}
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeletingExam(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={deleting}
+              disabled={deleting}
+              onClick={() => void handleDeleteExam()}
+            >
+              Delete Examination
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[#B42318]">
+          This permanently deletes the examination, its paper and questions, eligibility, submissions,
+          exam sessions, and answers. This action cannot be undone.
+        </p>
+        {deleteError && (
+          <p role="alert" className="mt-3 text-sm text-[#B42318]">
+            {deleteError}
+          </p>
+        )}
+      </Modal>
 
       {resultsForPaperId && (
         <ResultsPanel paperId={resultsForPaperId} onClose={() => setResultsForPaperId(null)} />

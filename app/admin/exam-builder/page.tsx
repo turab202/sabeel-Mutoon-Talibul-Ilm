@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { QuerySkeleton } from '@/components/shared/AsyncState';
@@ -13,6 +13,7 @@ import { useExamBuilder } from './useExamBuilder';
 import { AdminExamQuestionWithOptions } from '@/types/exam';
 
 function ExamBuilderInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlExamId = searchParams.get('examId');
 
@@ -26,6 +27,12 @@ function ExamBuilderInner() {
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<AdminExamQuestionWithOptions | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  const publishAndReturnToExaminations = async () => {
+    if (await handlePublish()) {
+      router.push('/admin/examinations');
+    }
+  };
 
   if (loading) {
     return <div className="p-8 text-sm text-[#737B75]">Loading examinations…</div>;
@@ -57,7 +64,7 @@ function ExamBuilderInner() {
           onExamSelect={setSelectedExamId}
           onChange={handleChange}
           onSaveDraft={() => void handleSaveDraft()}
-          onPublish={() => void handlePublish()}
+          onPublish={() => void publishAndReturnToExaminations()}
         />
 
         <div className="space-y-4">
