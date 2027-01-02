@@ -36,7 +36,6 @@ function RealAdminSchedulesPage() {
   const [dailyPortion, setDailyPortion] = useState('');
   const [newMemPortion, setNewMemPortion] = useState('');
   const [weeklyPortion, setWeeklyPortion] = useState('');
-  const [shaykhAudio, setShaykhAudio] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   // Set initial batch once loaded
@@ -61,8 +60,8 @@ function RealAdminSchedulesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !dayLabel.trim() || !dailyPortion.trim() || !newMemPortion.trim() || !shaykhAudio.trim()) {
-      setFormError('Please fill in date, day, Daily Thathbeet, New Memorization, and Shaykh audio.');
+    if (!date || !dayLabel.trim() || !dailyPortion.trim() || !newMemPortion.trim()) {
+      setFormError('Please fill in date, day, Daily Thathbeet, and New Memorization.');
       return;
     }
     setSubmitting(true);
@@ -79,7 +78,7 @@ function RealAdminSchedulesPage() {
           dailyThathbeetPortion: dailyPortion.trim(),
           newMemorizationPortion: newMemPortion.trim(),
           weeklyThathbeetPortion: weeklyPortion.trim() || null,
-          shaykhAudioTitle: shaykhAudio.trim(),
+          shaykhAudioTitle: '',
         },
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'schedules'] });
@@ -89,7 +88,6 @@ function RealAdminSchedulesPage() {
       setDailyPortion('');
       setNewMemPortion('');
       setWeeklyPortion('');
-      setShaykhAudio('');
       setModalOpen(false);
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Failed to create schedule entry.');
@@ -300,7 +298,7 @@ function RealAdminSchedulesPage() {
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-[#202923]">Study Portions &amp; Audio</h3>
+            <h3 className="text-sm font-semibold text-[#202923]">Study Portions</h3>
             <FieldWrapper label="Daily Thathbeet Portion" htmlFor="as-daily" required>
               <Input
                 id="as-daily"
@@ -327,15 +325,6 @@ function RealAdminSchedulesPage() {
                 placeholder="e.g., Nawaaqid Al-Islam (Complete)"
               />
             </FieldWrapper>
-
-            <FieldWrapper label="Shaykh Audio Lesson" htmlFor="as-audio" required>
-              <Input
-                id="as-audio"
-                value={shaykhAudio}
-                onChange={(e) => setShaykhAudio(e.target.value)}
-                placeholder="e.g., Sharh Hadith 19 — Shaykh Sa'eed Hassan"
-              />
-            </FieldWrapper>
           </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">
@@ -352,7 +341,7 @@ function RealAdminSchedulesPage() {
   );
 }
 
-// ── Mock-mode component (unchanged) ──────────────────────────────────────────
+// ── Mock-mode component ──────────────────────────────────────────────────────
 function MockAdminSchedulesPage() {
   const { batches, schedules, createScheduleEntryMock } = useSabeel();
 
@@ -368,7 +357,6 @@ function MockAdminSchedulesPage() {
   const [dailyPortion, setDailyPortion] = useState('');
   const [newMemPortion, setNewMemPortion] = useState('');
   const [weeklyPortion, setWeeklyPortion] = useState('');
-  const [shaykhAudio, setShaykhAudio] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const activeBatch = batches.find((b) => b.id === selectedBatchId) ?? batches[0];
@@ -392,8 +380,8 @@ function MockAdminSchedulesPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !dayLabel.trim() || !dailyPortion.trim() || !newMemPortion.trim() || !shaykhAudio.trim()) {
-      setFormError('Please fill in date, day, Daily Thathbeet, New Memorization, and Shaykh audio.');
+    if (!date || !dayLabel.trim() || !dailyPortion.trim() || !newMemPortion.trim()) {
+      setFormError('Please fill in date, day, Daily Thathbeet, and New Memorization.');
       return;
     }
 
@@ -407,7 +395,7 @@ function MockAdminSchedulesPage() {
       newMemorizationPortion: newMemPortion.trim(),
       weeklyThathbeetPortion:
         modalWeeklyEligible && weeklyPortion.trim() ? weeklyPortion.trim() : null,
-      shaykhAudioTitle: shaykhAudio.trim(),
+      shaykhAudioTitle: '',
     });
 
     setSelectedBatchId(formBatchId);
@@ -415,7 +403,6 @@ function MockAdminSchedulesPage() {
     setDailyPortion('');
     setNewMemPortion('');
     setWeeklyPortion('');
-    setShaykhAudio('');
     setModalOpen(false);
   };
 
@@ -620,7 +607,7 @@ function MockAdminSchedulesPage() {
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-[#202923]">Study Portions &amp; Audio</h3>
+            <h3 className="text-sm font-semibold text-[#202923]">Study Portions</h3>
           <FieldWrapper label="Daily Thathbeet Portion" htmlFor="as-daily" required>
             <Input
               id="as-daily"
@@ -649,16 +636,6 @@ function MockAdminSchedulesPage() {
               />
             </FieldWrapper>
           )}
-
-          <FieldWrapper label="Shaykh Audio Lesson" htmlFor="as-audio" required>
-            <Input
-              id="as-audio"
-              value={shaykhAudio}
-              onChange={(e) => setShaykhAudio(e.target.value)}
-              placeholder="e.g., Sharh Hadith 19 — Shaykh Sa'eed Hassan"
-            />
-          </FieldWrapper>
-
           </section>
 
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E7E9E3]">

@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       weeklyThathbeetCourseId, weeklyThathbeetPortion } = body ?? {};
 
     if (!batchId || !courseId || !weekNumber || !date || !dayLabel || !submissionDeadline ||
-        !dailyThathbeetPortion || !newMemorizationPortion || !shaykhAudioTitle) {
+        !dailyThathbeetPortion || !newMemorizationPortion) {
       throw new ApiError(400, 'Missing required fields');
     }
 
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
           date, dayLabel, submissionDeadline,
           dailyThathbeetPortion, newMemorizationPortion,
           weeklyThathbeetPortion: weeklyThathbeetPortion ?? null,
-          shaykhAudioTitle,
+          shaykhAudioTitle: shaykhAudioTitle ?? '',
         })
         .returning();
       return ok(row, 201);
