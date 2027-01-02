@@ -15,6 +15,20 @@ export type RegistrationFieldConfig = {
   required: boolean;
 };
 
+export type RegistrationPrivacyConfig = {
+  enabled: boolean;
+  title: string;
+  text: string;
+  checkbox: string;
+};
+
+export type RegistrationCommitmentsConfig = {
+  enabled: boolean;
+  title: string;
+  commitments: string[];
+  checkbox: string;
+};
+
 export type RegistrationFormConfiguration = {
   registrationLabel: string;
   submitLabel: string;
@@ -40,9 +54,11 @@ export type RegistrationFormConfiguration = {
   commitmentsTitle: string;
   commitments: string[];
   commitmentsCheckbox: string;
+  commitmentsEnabled: boolean;
   privacyTitle: string;
   privacyText: string;
   privacyCheckbox: string;
+  privacyEnabled: boolean;
   fields: {
     fullName: RegistrationFieldConfig;
     email: RegistrationFieldConfig;
@@ -118,9 +134,11 @@ export const DEFAULT_REGISTRATION_CONFIGURATION: RegistrationFormConfiguration =
     'Notify the teacher in advance of any planned absence',
   ],
   commitmentsCheckbox: 'I have read and agree to these program expectations.',
+  commitmentsEnabled: true,
   privacyTitle: 'Recording Privacy & Amanah Precautions',
   privacyText: 'All recitation recordings are shared only within this program for educational review. They are not to be distributed, published, or shared outside the program without explicit written permission.',
   privacyCheckbox: 'I agree to these recording privacy and amanah precautions.',
+  privacyEnabled: true,
   fields: {
     fullName: { label: 'Full Name', placeholder: 'Your full name', required: true },
     email: { label: 'Email Address', placeholder: 'name@example.com', required: true },
@@ -244,9 +262,11 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
     commitmentsTitle: typeof input.commitmentsTitle === 'string' ? input.commitmentsTitle : DEFAULT_REGISTRATION_CONFIGURATION.commitmentsTitle,
     commitments,
     commitmentsCheckbox: typeof input.commitmentsCheckbox === 'string' ? input.commitmentsCheckbox : DEFAULT_REGISTRATION_CONFIGURATION.commitmentsCheckbox,
+    commitmentsEnabled: typeof input.commitmentsEnabled === 'boolean' ? input.commitmentsEnabled : DEFAULT_REGISTRATION_CONFIGURATION.commitmentsEnabled,
     privacyTitle: typeof input.privacyTitle === 'string' ? input.privacyTitle : DEFAULT_REGISTRATION_CONFIGURATION.privacyTitle,
     privacyText: typeof input.privacyText === 'string' ? input.privacyText : DEFAULT_REGISTRATION_CONFIGURATION.privacyText,
     privacyCheckbox: typeof input.privacyCheckbox === 'string' ? input.privacyCheckbox : DEFAULT_REGISTRATION_CONFIGURATION.privacyCheckbox,
+    privacyEnabled: typeof input.privacyEnabled === 'boolean' ? input.privacyEnabled : DEFAULT_REGISTRATION_CONFIGURATION.privacyEnabled,
     fields: {
       fullName: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.fullName, fields.fullName), required: true },
       email: { ...mergeField(DEFAULT_REGISTRATION_CONFIGURATION.fields.email, fields.email), required: true },
@@ -266,6 +286,13 @@ export function mergeRegistrationConfiguration(value: unknown): RegistrationForm
   };
 }
 
+export type OnboardingFieldConfig = {
+  enabled: boolean;
+  label: string;
+  placeholder?: string;
+  hint?: string;
+};
+
 export type OnboardingFormConfiguration = {
   welcomeMessage: string;
   instructions: string;
@@ -274,6 +301,23 @@ export type OnboardingFormConfiguration = {
   studentIdLabel: string;
   studentIdPlaceholder: string;
   studentIdHint: string;
+  fields?: {
+    fullName?: OnboardingFieldConfig;
+    email?: OnboardingFieldConfig;
+    phone?: OnboardingFieldConfig;
+    batch?: OnboardingFieldConfig;
+    timeZone?: OnboardingFieldConfig;
+    studentId?: OnboardingFieldConfig;
+  };
+};
+
+export const DEFAULT_ONBOARDING_FIELDS: Required<NonNullable<OnboardingFormConfiguration['fields']>> = {
+  fullName: { enabled: true, label: 'Full Name', placeholder: 'Your full name' },
+  email: { enabled: true, label: 'Email Address', placeholder: 'name@example.com' },
+  phone: { enabled: true, label: 'WhatsApp Number (including country code)', placeholder: '+92 300 1234567' },
+  batch: { enabled: true, label: 'Your Current Batch' },
+  timeZone: { enabled: true, label: 'Local Time Zone' },
+  studentId: { enabled: false, label: 'Student Reference', placeholder: 'e.g. SN-B04-001', hint: 'Optional: enter your student reference if you have one.' },
 };
 
 export const DEFAULT_ONBOARDING_CONFIGURATION: OnboardingFormConfiguration = {
@@ -284,6 +328,7 @@ export const DEFAULT_ONBOARDING_CONFIGURATION: OnboardingFormConfiguration = {
   studentIdLabel: 'Student Reference',
   studentIdPlaceholder: 'e.g. SN-B04-001',
   studentIdHint: 'Optional: enter your student reference if you have one.',
+  fields: DEFAULT_ONBOARDING_FIELDS,
 };
 
 export function validateRegistrationConfiguration(value: unknown): RegistrationFormConfiguration {

@@ -51,7 +51,7 @@ function RealAdminStudentsPage() {
     return <QueryError error={groupsQ.error} onRetry={() => void groupsQ.refetch()} />;
   }
 
-  const students = studentsQ.data ?? [];
+  const students = studentsQ.data?.data ?? [];
   const batches = batchesQ.data ?? [];
   const recitalGroups = groupsQ.data ?? [];
 
@@ -220,7 +220,7 @@ function RealAdminStudentsPage() {
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-[#737B75]">
-            Student Directory · {students.length} Tracked Profiles
+            Student Directory · {studentsQ.data?.total ?? students.length} Tracked Profiles
           </p>
           <h1 className="font-display text-2xl font-semibold text-[#173D35]">
             Student Enrollment &amp; Placement

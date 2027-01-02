@@ -32,6 +32,14 @@ export type AdmissionFormState = {
   supervisionOverride: string;
   // Step 3 — mirrors DEFAULT fields with enabled flag
   fieldSettings: Record<FieldKey, { enabled: boolean } & RegistrationFieldConfig>;
+  // Step 3 — privacy & commitments
+  commitmentsEnabled: boolean;
+  commitmentsTitle: string;
+  commitmentsCheckbox: string;
+  privacyEnabled: boolean;
+  privacyTitle: string;
+  privacyText: string;
+  privacyCheckbox: string;
   // Step 4
   minimumAge: number;
   maximumAge: number;
@@ -84,6 +92,13 @@ const DEFAULT_STATE: AdmissionFormState = {
   programOverview: '',
   supervisionOverride: '',
   fieldSettings: buildDefaultFieldSettings(),
+  commitmentsEnabled: true,
+  commitmentsTitle: DEFAULT_REGISTRATION_CONFIGURATION.commitmentsTitle,
+  commitmentsCheckbox: DEFAULT_REGISTRATION_CONFIGURATION.commitmentsCheckbox,
+  privacyEnabled: true,
+  privacyTitle: DEFAULT_REGISTRATION_CONFIGURATION.privacyTitle,
+  privacyText: DEFAULT_REGISTRATION_CONFIGURATION.privacyText,
+  privacyCheckbox: DEFAULT_REGISTRATION_CONFIGURATION.privacyCheckbox,
   minimumAge: DEFAULT_REGISTRATION_CONFIGURATION.minimumAge,
   maximumAge: DEFAULT_REGISTRATION_CONFIGURATION.maximumAge,
   opensAt: '',
@@ -562,6 +577,107 @@ function Step3Fields({
         <h3 className="text-sm font-semibold text-[#202923]">Study Readiness</h3>
         {renderTable(STUDY_READINESS_KEYS)}
       </div>
+
+      {/* Privacy & Commitments */}
+      <div className="space-y-4">
+        <h3 className="text-sm font-semibold text-[#202923]">Privacy &amp; Commitments</h3>
+        <p className="text-xs text-[#737B75]">Enable or disable the commitments and privacy sections. When disabled, the section and its checkbox will not appear on the public form.</p>
+
+        {/* Commitments section */}
+        <div className={`rounded-xl border p-4 space-y-3 ${
+          state.commitmentsEnabled ? 'border-[#E7E9E3] bg-white' : 'border-[#E7E9E3] bg-[#F4F3EE] opacity-70'
+        }`}>
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id="commitments-enabled"
+              checked={state.commitmentsEnabled}
+              onChange={(e) => onChange('commitmentsEnabled', e.target.checked)}
+              className="h-4 w-4 rounded border-[#D4D8CE] accent-[#173D35] cursor-pointer"
+            />
+            <label htmlFor="commitments-enabled" className="text-sm font-semibold text-[#202923] cursor-pointer">
+              Program Commitments Section
+            </label>
+            {!state.commitmentsEnabled && (
+              <span className="ml-auto text-[11px] text-[#737B75] bg-[#E7E9E3] px-2 py-0.5 rounded-full">Disabled</span>
+            )}
+          </div>
+          {state.commitmentsEnabled && (
+            <div className="space-y-3 pl-7">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#525D56]">Section Title</label>
+                <input
+                  type="text"
+                  value={state.commitmentsTitle}
+                  onChange={(e) => onChange('commitmentsTitle', e.target.value)}
+                  className="w-full h-9 rounded-md border border-[#D4D8CE] bg-white px-2.5 text-xs text-[#202923] focus:outline-none focus:ring-1 focus:ring-[#173D35]/30"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#525D56]">Checkbox Label</label>
+                <input
+                  type="text"
+                  value={state.commitmentsCheckbox}
+                  onChange={(e) => onChange('commitmentsCheckbox', e.target.value)}
+                  className="w-full h-9 rounded-md border border-[#D4D8CE] bg-white px-2.5 text-xs text-[#202923] focus:outline-none focus:ring-1 focus:ring-[#173D35]/30"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Privacy section */}
+        <div className={`rounded-xl border p-4 space-y-3 ${
+          state.privacyEnabled ? 'border-[#E7E9E3] bg-white' : 'border-[#E7E9E3] bg-[#F4F3EE] opacity-70'
+        }`}>
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id="privacy-enabled"
+              checked={state.privacyEnabled}
+              onChange={(e) => onChange('privacyEnabled', e.target.checked)}
+              className="h-4 w-4 rounded border-[#D4D8CE] accent-[#173D35] cursor-pointer"
+            />
+            <label htmlFor="privacy-enabled" className="text-sm font-semibold text-[#202923] cursor-pointer">
+              Recording Privacy &amp; Amanah Section
+            </label>
+            {!state.privacyEnabled && (
+              <span className="ml-auto text-[11px] text-[#737B75] bg-[#E7E9E3] px-2 py-0.5 rounded-full">Disabled</span>
+            )}
+          </div>
+          {state.privacyEnabled && (
+            <div className="space-y-3 pl-7">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#525D56]">Section Title</label>
+                <input
+                  type="text"
+                  value={state.privacyTitle}
+                  onChange={(e) => onChange('privacyTitle', e.target.value)}
+                  className="w-full h-9 rounded-md border border-[#D4D8CE] bg-white px-2.5 text-xs text-[#202923] focus:outline-none focus:ring-1 focus:ring-[#173D35]/30"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#525D56]">Privacy Text</label>
+                <textarea
+                  value={state.privacyText}
+                  onChange={(e) => onChange('privacyText', e.target.value)}
+                  rows={3}
+                  className="w-full rounded-md border border-[#D4D8CE] bg-white px-2.5 py-2 text-xs text-[#202923] resize-y focus:outline-none focus:ring-1 focus:ring-[#173D35]/30"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#525D56]">Checkbox Label</label>
+                <input
+                  type="text"
+                  value={state.privacyCheckbox}
+                  onChange={(e) => onChange('privacyCheckbox', e.target.value)}
+                  className="w-full h-9 rounded-md border border-[#D4D8CE] bg-white px-2.5 text-xs text-[#202923] focus:outline-none focus:ring-1 focus:ring-[#173D35]/30"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -815,6 +931,13 @@ function Step5Preview({
     cohortRecitalTitle: DEFAULT_REGISTRATION_CONFIGURATION.cohortRecitalTitle,
     studyReadinessTitle: DEFAULT_REGISTRATION_CONFIGURATION.studyReadinessTitle,
     supervisionFallback: state.supervisionOverride || DEFAULT_REGISTRATION_CONFIGURATION.supervisionFallback,
+    commitmentsEnabled: state.commitmentsEnabled,
+    commitmentsTitle: state.commitmentsTitle,
+    commitmentsCheckbox: state.commitmentsCheckbox,
+    privacyEnabled: state.privacyEnabled,
+    privacyTitle: state.privacyTitle,
+    privacyText: state.privacyText,
+    privacyCheckbox: state.privacyCheckbox,
     fields: {
       fullName: { label: state.fieldSettings.fullName.label, placeholder: state.fieldSettings.fullName.placeholder, required: true },
       email: { label: state.fieldSettings.email.label, placeholder: state.fieldSettings.email.placeholder, required: true },
@@ -1050,6 +1173,13 @@ export default function AdmissionFormBuilder({
       timeZoneOptions: state.timeZoneOptions,
       recitalOptions: state.recitalOptions,
       supervisionFallback: state.supervisionOverride || DEFAULT_REGISTRATION_CONFIGURATION.supervisionFallback,
+      commitmentsEnabled: state.commitmentsEnabled,
+      commitmentsTitle: state.commitmentsTitle,
+      commitmentsCheckbox: state.commitmentsCheckbox,
+      privacyEnabled: state.privacyEnabled,
+      privacyTitle: state.privacyTitle,
+      privacyText: state.privacyText,
+      privacyCheckbox: state.privacyCheckbox,
       fields,
     };
   }

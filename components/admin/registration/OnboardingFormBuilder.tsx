@@ -3,14 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { DEFAULT_ONBOARDING_CONFIGURATION } from '@/lib/registration-config';
-import type { OnboardingFormConfiguration } from '@/lib/registration-config';
+import {
+  DEFAULT_ONBOARDING_CONFIGURATION,
+  DEFAULT_ONBOARDING_FIELDS,
+} from '@/lib/registration-config';
+import type { OnboardingFormConfiguration, OnboardingFieldConfig } from '@/lib/registration-config';
 import { StepIndicator } from './StepIndicator';
 import { FormPreview } from './FormPreview';
 import { useAdminBatches } from '@/hooks/admin/useAdminBatches';
 import { useAdminRegistrationFormsMutations } from '@/hooks/admin/useAdminRegistrationForms';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+
+type OnboardingFieldKey = keyof NonNullable<OnboardingFormConfiguration['fields']>;
 
 export type OnboardingFormState = {
   title: string;
@@ -21,10 +26,24 @@ export type OnboardingFormState = {
   studentIdLabel: string;
   studentIdPlaceholder: string;
   studentIdHint: string;
+  fieldSettings: Record<OnboardingFieldKey, OnboardingFieldConfig>;
   selectedBatchIds: string[];
   opensAt: string;
   closesAt: string;
 };
+
+const LOCKED_OB_KEYS: OnboardingFieldKey[] = ['fullName', 'email', 'batch'];
+
+function buildDefaultObFieldSettings(): OnboardingFormState['fieldSettings'] {
+  return {
+    fullName: { ...DEFAULT_ONBOARDING_FIELDS.fullName },
+    email: { ...DEFAULT_ONBOARDING_FIELDS.email },
+    phone: { ...DEFAULT_ONBOARDING_FIELDS.phone },
+    batch: { ...DEFAULT_ONBOARDING_FIELDS.batch },
+    timeZone: { ...DEFAULT_ONBOARDING_FIELDS.timeZone },
+    studentId: { ...DEFAULT_ONBOARDING_FIELDS.studentId },
+  };
+}
 
 export interface OnboardingFormBuilderProps {
   mode: 'create' | 'edit';
@@ -42,6 +61,7 @@ const DEFAULT_STATE: OnboardingFormState = {
   studentIdLabel: DEFAULT_ONBOARDING_CONFIGURATION.studentIdLabel,
   studentIdPlaceholder: DEFAULT_ONBOARDING_CONFIGURATION.studentIdPlaceholder,
   studentIdHint: DEFAULT_ONBOARDING_CONFIGURATION.studentIdHint,
+  fieldSettings: buildDefaultObFieldSettings(),
   selectedBatchIds: [],
   opensAt: '',
   closesAt: '',
@@ -219,51 +239,75 @@ function Step1BasicInfo({
         />
       </FieldRow>
 
-      <div className="rounded-xl border border-[#E7E9E3] bg-[#F7F5ED] p-4 space-y-3">
-        <p className="text-sm font-semibold text-[#173D35]">Optional Fields</p>
-        <Checkbox
-          id="showPhoneField"
-          checked={state.showPhoneField}
-          onChange={(v) => onChange('showPhoneField', v)}
-          label="Show phone number field"
-        />
-        <Checkbox
-          id="showStudentIdField"
-          checked={state.showStudentIdField}
-          onChange={(v) => onChange('showStudentIdField', v)}
-          label="Show student reference field (for students who have an ID or reference number)"
-        />
-      </div>
-
-      {state.showStudentIdField && (
-        <div className="rounded-xl border border-[#E7E9E3] bg-white p-4 space-y-4">
-          <p className="text-sm font-semibold text-[#173D35]">Student Reference Field Settings</p>
-          <FieldRow label="Field Label" htmlFor="studentIdLabel">
-            <TextInput
-              id="studentIdLabel"
-              value={state.studentIdLabel}
-              onChange={(v) => onChange('studentIdLabel', v)}
-              placeholder="e.g. Student Reference"
-            />
-          </FieldRow>
-          <FieldRow label="Placeholder Text" htmlFor="studentIdPlaceholder">
-            <TextInput
-              id="studentIdPlaceholder"
-              value={state.studentIdPlaceholder}
-              onChange={(v) => onChange('studentIdPlaceholder', v)}
-              placeholder="e.g. SN-B04-001"
-            />
-          </FieldRow>
-          <FieldRow label="Hint Text" htmlFor="studentIdHint" hint="Shown beneath the field on the public form.">
-            <TextInput
-              id="studentIdHint"
-              value={state.studentIdHint}
-              onChange={(v) => onChange('studentIdHint', v)}
-              placeholder="e.g. Optional: enter your student reference if you have one."
-            />
-          </FieldRow>
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold text-[#202923]">Form Fields</h3>
+        <p className="text-xs text-[#737B75]">Turn fields on or off and edit their labels. Full Name, Email, and Batch are always enabled.</p>
+        <div className="overflow-x-auto rounded-xl border border-[#E7E9E3]">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-[#F7F5ED] border-b border-[#E7E9E3]">
+                <th className="py-2.5 pl-3 pr-3 text-left text-[11px] font-semibold text-[#525D56] uppercase tracking-wide w-10">On</th>
+                <th className="py-2.5 pr-3 text-left text-[11px] font-semibold text-[#525D56] uppercase tracking-wide">Field</th>
+                <th className="py-2.5 pr-3 text-left text-[11px] font-semibold text-[#525D56] uppercase tracking-wide">Label</th>
+                <th className="py-2.5 pr-3 text-left text-[11px] font-semibold text-[#525D56] uppercase tracking-wide">Placeholder</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-[#F4F3EE]">
+              {(Object.keys(state.fieldSettings) as OnboardingFieldKey[]).map((key) => {
+                const setting = state.fieldSettings[key];
+                const locked = LOCKED_OB_KEYS.includes(key);
+                const fieldNames: Record<OnboardingFieldKey, string> = {
+                  fullName: 'Full Name', email: 'Email', phone: 'Phone', batch: 'Batch', timeZone: 'Time Zone', studentId: 'Student ID',
+                };
+                return (
+                  <tr key={key} className="border-b border-[#E7E9E3] last:border-0">
+                    <td className="py-2.5 pl-3 pr-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={setting.enabled}
+                        disabled={locked}
+                        onChange={(e) => onChange('fieldSettings', { ...state.fieldSettings, [key]: { ...setting, enabled: e.target.checked } })}
+                        className="h-4 w-4 rounded border-[#D4D8CE] accent-[#173D35] cursor-pointer disabled:cursor-not-allowed"
+                        title={locked ? 'This field is always enabled' : undefined}
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs text-[#737B75] w-24">{fieldNames[key]}</td>
+                    <td className="py-2.5 pr-3">
+                      <input
+                        type="text"
+                        value={setting.label}
+                        disabled={!setting.enabled}
+                        onChange={(e) => onChange('fieldSettings', { ...state.fieldSettings, [key]: { ...setting, label: e.target.value } })}
+                        className={[
+                          'w-full h-9 rounded-md border px-2.5 text-xs text-[#202923]',
+                          'focus:outline-none focus:ring-1 focus:ring-[#173D35]/30',
+                          'disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-[#F4F3EE]',
+                          'border-[#D4D8CE] bg-white',
+                        ].join(' ')}
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <input
+                        type="text"
+                        value={setting.placeholder ?? ''}
+                        disabled={!setting.enabled}
+                        placeholder="—"
+                        onChange={(e) => onChange('fieldSettings', { ...state.fieldSettings, [key]: { ...setting, placeholder: e.target.value } })}
+                        className={[
+                          'w-full h-9 rounded-md border px-2.5 text-xs text-[#202923] placeholder:text-[#737B75]/60',
+                          'focus:outline-none focus:ring-1 focus:ring-[#173D35]/30',
+                          'disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-[#F4F3EE]',
+                          'border-[#D4D8CE] bg-white',
+                        ].join(' ')}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -416,14 +460,15 @@ function Step3PreviewPublish({
     : [];
 
   const onboardingConfig: OnboardingFormConfiguration = {
-    welcomeMessage: state.welcomeMessage,
-    instructions: state.instructions,
-    showPhoneField: state.showPhoneField,
-    showStudentIdField: state.showStudentIdField,
-    studentIdLabel: state.studentIdLabel,
-    studentIdPlaceholder: state.studentIdPlaceholder,
-    studentIdHint: state.studentIdHint,
-  };
+      welcomeMessage: state.welcomeMessage,
+      instructions: state.instructions,
+      showPhoneField: state.fieldSettings.phone.enabled,
+      showStudentIdField: state.fieldSettings.studentId.enabled,
+      studentIdLabel: state.fieldSettings.studentId.label,
+      studentIdPlaceholder: state.fieldSettings.studentId.placeholder ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdPlaceholder,
+      studentIdHint: state.fieldSettings.studentId.hint ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdHint,
+      fields: state.fieldSettings,
+    };
 
   const publicUrl = savedResult
     ? `${typeof window !== 'undefined' ? window.location.origin : ''}/register/${savedResult.slug}`
@@ -616,14 +661,16 @@ export default function OnboardingFormBuilder({
   }
 
   function buildPayload() {
+    const fs = state.fieldSettings;
     const onboardingConfig: OnboardingFormConfiguration = {
       welcomeMessage: state.welcomeMessage,
       instructions: state.instructions,
-      showPhoneField: state.showPhoneField,
-      showStudentIdField: state.showStudentIdField,
-      studentIdLabel: state.studentIdLabel,
-      studentIdPlaceholder: state.studentIdPlaceholder,
-      studentIdHint: state.studentIdHint,
+      showPhoneField: fs.phone.enabled,
+      showStudentIdField: fs.studentId.enabled,
+      studentIdLabel: fs.studentId.label,
+      studentIdPlaceholder: fs.studentId.placeholder ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdPlaceholder,
+      studentIdHint: fs.studentId.hint ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdHint,
+      fields: state.fieldSettings,
     };
     return {
       title: state.title.trim(),

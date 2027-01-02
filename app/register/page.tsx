@@ -48,7 +48,6 @@ export default function RegisterPage() {
   const [registrationForm, setRegistrationForm] = useState<PublicRegistrationForm | null>(null);
   const [availableForms, setAvailableForms] = useState<PublicRegistrationForm[]>([]);
   const [formLoading, setFormLoading] = useState(true);
-  const [formLoadError, setFormLoadError] = useState<string | null>(null);
   useEffect(() => {
     const formSlug = new URLSearchParams(window.location.search).get('form');
 
@@ -62,12 +61,16 @@ export default function RegisterPage() {
     // No slug — load the list of available published forms and redirect to the first one.
     fetch('/api/public/registration-forms')
       .then(async (response) => {
-        const data = (await response.json()) as Record<string, unknown>;
-        if (!response.ok || data.error) {
-          throw new Error(typeof data.error === 'string' ? data.error : 'This registration form is unavailable.');
+        if (!response.ok) {
+          // API error — show closed/waitlist state instead of error screen
+          setFormLoading(false);
+          return;
         }
+        const data = (await response.json()) as unknown;
         if (!Array.isArray(data)) {
-          throw new Error('Unable to load available registration forms.');
+          // Unexpected shape — show closed/waitlist state
+          setFormLoading(false);
+          return;
         }
 
         // Redirect directly to the first available form by slug
@@ -97,8 +100,8 @@ export default function RegisterPage() {
         if (forms.length === 1) setRegistrationForm(forms[0]);
         else setAvailableForms(forms);
       })
-      .catch((error: unknown) => {
-        setFormLoadError(error instanceof Error ? error.message : 'Unable to load this registration form.');
+      .catch(() => {
+        // Network error — show closed/waitlist state gracefully
       })
       .finally(() => setFormLoading(false));
   }, []);
@@ -417,24 +420,12 @@ export default function RegisterPage() {
     }
   };
 
-  if (formLoading || formLoadError) {
+  if (formLoading) {
     return (
       <div className="min-h-screen flex flex-col bg-[#F7F5ED] text-[#202923]">
         <PublicHeader />
         <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
-          {formLoading ? (
-            <FormSkeleton message="Loading registration form…" />
-          ) : (
-            <section className="bg-white border border-[#E7E9E3] rounded-xl p-6">
-              <h1 className="text-xl font-semibold text-[#173D35]">Registration form unavailable</h1>
-              <p className="mt-2 text-sm text-[#525D56]">
-                We could not load the registration details. Please try again or view general registration.
-              </p>
-              <Link className="inline-block mt-4 text-sm text-[#173D35] underline" href="/register">
-                View general registration
-              </Link>
-            </section>
-          )}
+          <FormSkeleton message="Loading registration form…" />
         </main>
         <PublicFooter />
       </div>

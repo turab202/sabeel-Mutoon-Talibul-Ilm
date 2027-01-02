@@ -17,10 +17,11 @@ import { PublicHeader } from '@/components/layouts/PublicHeader';
 import { PublicFooter } from '@/components/layouts/PublicFooter';
 import { Button } from '@/components/ui/Button';
 import { FieldWrapper, Input, Select, Textarea } from '@/components/ui/Input';
-import { InlineLoading, FormSkeleton } from '@/components/ui/LoadingStates';
+import { FormSkeleton } from '@/components/ui/LoadingStates';
 import { apiFetch, ApiClientError } from '@/lib/api-client';
 import {
   mergeRegistrationConfiguration,
+  DEFAULT_ONBOARDING_FIELDS,
   type RegistrationFormConfiguration,
 } from '@/lib/registration-config';
 
@@ -122,6 +123,15 @@ function ClosedWindow() {
 
 function OnboardingForm({ form }: { form: PublicForm }) {
   const configuration = mergeRegistrationConfiguration(form.configuration);
+  const obConfig = form.configuration as unknown as { fields?: Record<string, { enabled?: boolean; label?: string; placeholder?: string }> };
+  const obFields = {
+    fullName: { enabled: obConfig.fields?.fullName?.enabled ?? DEFAULT_ONBOARDING_FIELDS.fullName.enabled, label: obConfig.fields?.fullName?.label ?? DEFAULT_ONBOARDING_FIELDS.fullName.label, placeholder: obConfig.fields?.fullName?.placeholder ?? DEFAULT_ONBOARDING_FIELDS.fullName.placeholder },
+    email: { enabled: obConfig.fields?.email?.enabled ?? DEFAULT_ONBOARDING_FIELDS.email.enabled, label: obConfig.fields?.email?.label ?? DEFAULT_ONBOARDING_FIELDS.email.label, placeholder: obConfig.fields?.email?.placeholder ?? DEFAULT_ONBOARDING_FIELDS.email.placeholder },
+    phone: { enabled: obConfig.fields?.phone?.enabled ?? DEFAULT_ONBOARDING_FIELDS.phone.enabled, label: obConfig.fields?.phone?.label ?? DEFAULT_ONBOARDING_FIELDS.phone.label, placeholder: obConfig.fields?.phone?.placeholder ?? DEFAULT_ONBOARDING_FIELDS.phone.placeholder },
+    batch: { enabled: obConfig.fields?.batch?.enabled ?? DEFAULT_ONBOARDING_FIELDS.batch.enabled, label: obConfig.fields?.batch?.label ?? DEFAULT_ONBOARDING_FIELDS.batch.label },
+    timeZone: { enabled: obConfig.fields?.timeZone?.enabled ?? DEFAULT_ONBOARDING_FIELDS.timeZone.enabled, label: obConfig.fields?.timeZone?.label ?? DEFAULT_ONBOARDING_FIELDS.timeZone.label },
+    studentId: { enabled: obConfig.fields?.studentId?.enabled ?? DEFAULT_ONBOARDING_FIELDS.studentId.enabled, label: obConfig.fields?.studentId?.label ?? DEFAULT_ONBOARDING_FIELDS.studentId.label, placeholder: obConfig.fields?.studentId?.placeholder ?? DEFAULT_ONBOARDING_FIELDS.studentId.placeholder },
+  };
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -142,7 +152,7 @@ function OnboardingForm({ form }: { form: PublicForm }) {
     if (fullName.trim().length < 2) next.fullName = 'Please enter your full name.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       next.email = 'Please enter a valid email address.';
-    if (phone.trim().length < 6)
+    if (obFields.phone.enabled && phone.trim().length < 6)
       next.phone = 'Please enter your WhatsApp number including country code.';
     if (!preferredBatchId) next.batch = 'Please select your current batch.';
     setErrors(next);
@@ -268,21 +278,27 @@ function OnboardingForm({ form }: { form: PublicForm }) {
           <FieldWrapper label={configuration.fields.email.label} htmlFor="ob-email" required={configuration.fields.email.required} error={errors.email}>
             <Input id="ob-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}             placeholder={configuration.fields.email.placeholder} />
           </FieldWrapper>
-          <FieldWrapper label={configuration.fields.phone.label} htmlFor="ob-phone" required={configuration.fields.phone.required} error={errors.phone}>
-            <Input id="ob-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}             placeholder={configuration.fields.phone.placeholder} />
-          </FieldWrapper>
-          <FieldWrapper label={configuration.fields.batch.label} htmlFor="ob-batch" required={configuration.fields.batch.required} error={errors.batch}>
-            <Select id="ob-batch" value={preferredBatchId} onChange={(e) => setPreferredBatchId(e.target.value)}>
-              {form.batches.map((b) => (
-                <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
-              ))}
-            </Select>
-          </FieldWrapper>
-          <FieldWrapper label={configuration.fields.timeZone.label} htmlFor="ob-tz" required={configuration.fields.timeZone.required}>
-            <Select id="ob-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
-              {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
-            </Select>
-          </FieldWrapper>
+          {obFields.phone.enabled && (
+            <FieldWrapper label={obFields.phone.label} htmlFor="ob-phone" required error={errors.phone}>
+              <Input id="ob-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={obFields.phone.placeholder} />
+            </FieldWrapper>
+          )}
+          {obFields.batch.enabled && (
+            <FieldWrapper label={obFields.batch.label} htmlFor="ob-batch" required={configuration.fields.batch.required} error={errors.batch}>
+              <Select id="ob-batch" value={preferredBatchId} onChange={(e) => setPreferredBatchId(e.target.value)}>
+                {form.batches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
+                ))}
+              </Select>
+            </FieldWrapper>
+          )}
+          {obFields.timeZone.enabled && (
+            <FieldWrapper label={obFields.timeZone.label} htmlFor="ob-tz" required={configuration.fields.timeZone.required}>
+              <Select id="ob-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+              </Select>
+            </FieldWrapper>
+          )}
         </div>
         <div className="flex justify-end pt-2">
           <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting}>
@@ -299,9 +315,6 @@ function OnboardingForm({ form }: { form: PublicForm }) {
 function NewAdmissionForm({ form }: { form: PublicForm }) {
   const batches = form.batches;
   const configuration = mergeRegistrationConfiguration(form.configuration);
-  useEffect(() => {
-    window.location.replace(`/register?form=${encodeURIComponent(form.slug)}`);
-  }, [form.slug]);
   const [preferredBatchId, setPreferredBatchId] = useState(batches[0]?.id ?? '');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -352,8 +365,8 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
     if (country.trim().length < 2) next.country = 'Please enter your country of residence.';
     if (nationality.trim().length < 2) next.nationality = 'Please enter your nationality.';
     if (motivation.trim().length < 8) next.motivation = 'Please share briefly why you want to memorize Mutoon.';
-    if (!agreedExpectations) next.agreedExpectations = 'Please confirm that you agree to the program expectations.';
-    if (!agreedPrivacyCovenant) next.agreedPrivacyCovenant = 'Please confirm your agreement to the recording privacy and amanah precautions.';
+    if (!agreedExpectations && configuration.commitmentsEnabled) next.agreedExpectations = 'Please confirm that you agree to the program expectations.';
+    if (!agreedPrivacyCovenant && configuration.privacyEnabled) next.agreedPrivacyCovenant = 'Please confirm your agreement to the recording privacy and amanah precautions.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -394,12 +407,6 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
       setIsSubmitting(false);
     }
   };
-
-  return (
-    <div className="py-12">
-      <InlineLoading message="Submitting your admission form…" />
-    </div>
-  );
 
   if (submittedRefCode) {
     return (
@@ -624,34 +631,38 @@ function NewAdmissionForm({ form }: { form: PublicForm }) {
 
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-[#173D35]">{configuration.commitmentsTitle}</h3>
-          <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedExpectations ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
-            <div className="flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="text-xs font-semibold text-[#173D35]">Program Expectations</p>
+          {configuration.commitmentsEnabled && (
+            <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedExpectations ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="text-xs font-semibold text-[#173D35]">Program Expectations</p>
+              </div>
+              <ul className="text-xs text-[#525D56] space-y-1 list-disc list-inside pl-1">
+                {configuration.commitments.map((commitment) => (
+                  <li key={commitment}>{commitment}</li>
+                ))}
+              </ul>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={agreedExpectations} onChange={(e) => setAgreedExpectations(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
+                <span className="text-xs text-[#202923]">{configuration.commitmentsCheckbox} <span className="text-[#B42318]">*</span></span>
+              </label>
+              {errors.agreedExpectations && <p className="text-xs text-[#B42318]">{errors.agreedExpectations}</p>}
             </div>
-            <ul className="text-xs text-[#525D56] space-y-1 list-disc list-inside pl-1">
-              {configuration.commitments.map((commitment) => (
-                <li key={commitment}>{commitment}</li>
-              ))}
-            </ul>
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" checked={agreedExpectations} onChange={(e) => setAgreedExpectations(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
-              <span className="text-xs text-[#202923]">{configuration.commitmentsCheckbox} <span className="text-[#B42318]">*</span></span>
-            </label>
-            {errors.agreedExpectations && <p className="text-xs text-[#B42318]">{errors.agreedExpectations}</p>}
-          </div>
-          <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedPrivacyCovenant ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
-            <div className="flex items-start gap-3">
-              <Bell className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="text-xs font-semibold text-[#173D35]">{configuration.privacyTitle}</p>
+          )}
+          {configuration.privacyEnabled && (
+            <div className={`border rounded-lg p-4 space-y-3 ${errors.agreedPrivacyCovenant ? 'border-[#F0C7C3] bg-[#FDF3F2]' : 'border-[#E7E9E3] bg-[#FAF8F2]'}`}>
+              <div className="flex items-start gap-3">
+                <Bell className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="text-xs font-semibold text-[#173D35]">{configuration.privacyTitle}</p>
+              </div>
+              <p className="text-xs text-[#525D56]">{configuration.privacyText}</p>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={agreedPrivacyCovenant} onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
+                <span className="text-xs text-[#202923]">{configuration.privacyCheckbox} <span className="text-[#B42318]">*</span></span>
+              </label>
+              {errors.agreedPrivacyCovenant && <p className="text-xs text-[#B42318]">{errors.agreedPrivacyCovenant}</p>}
             </div>
-            <p className="text-xs text-[#525D56]">{configuration.privacyText}</p>
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" checked={agreedPrivacyCovenant} onChange={(e) => setAgreedPrivacyCovenant(e.target.checked)} className="mt-0.5 accent-[#173D35]" />
-              <span className="text-xs text-[#202923]">{configuration.privacyCheckbox} <span className="text-[#B42318]">*</span></span>
-            </label>
-            {errors.agreedPrivacyCovenant && <p className="text-xs text-[#B42318]">{errors.agreedPrivacyCovenant}</p>}
-          </div>
+          )}
         </section>
 
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">

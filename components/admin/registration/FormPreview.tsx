@@ -58,9 +58,13 @@ function PreviewTextarea({ label, placeholder, required }: { label: string; plac
 function OnboardingPreview({ title, instructions, config, batchNames }: {
   title: string; instructions?: string; config?: OnboardingFormConfiguration; batchNames: string[];
 }) {
+  const fields = config?.fields;
+  const phoneEnabled = fields?.phone?.enabled ?? config?.showPhoneField ?? true;
+  const timeZoneEnabled = fields?.timeZone?.enabled ?? true;
+  const studentIdEnabled = fields?.studentId?.enabled ?? config?.showStudentIdField ?? false;
   return (
     <div className="space-y-6">
-      {/* Hero card — matches real OnboardingForm layout */}
+      {/* Hero card */}
       <div className="bg-[#FFFFFF] border border-[#E7E9E3] rounded-xl overflow-hidden">
         <div className="p-6 space-y-3">
           <div className="space-y-2 border-b border-[#E7E9E3] pb-4">
@@ -79,16 +83,18 @@ function OnboardingPreview({ title, instructions, config, batchNames }: {
           <p className="text-xs text-[#737B75] mt-1">Fields marked with * are required.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <PreviewInput label="Full Name" placeholder="Your full name" required />
-          <PreviewInput label="Email Address" placeholder="name@example.com" required />
+          <PreviewInput label={fields?.fullName?.label ?? 'Full Name'} placeholder={fields?.fullName?.placeholder ?? 'Your full name'} required />
+          <PreviewInput label={fields?.email?.label ?? 'Email Address'} placeholder={fields?.email?.placeholder ?? 'name@example.com'} required />
         </div>
-        {config?.showPhoneField !== false && (
-          <PreviewInput label="WhatsApp Number" placeholder="+92 300 1234567" required />
+        {phoneEnabled && (
+          <PreviewInput label={fields?.phone?.label ?? 'WhatsApp Number'} placeholder={fields?.phone?.placeholder ?? '+92 300 1234567'} required />
         )}
-        <PreviewSelect label="Your Current Batch" options={batchNames.length ? batchNames : ['Select your batch…']} required />
-        <PreviewSelect label="Time Zone" options={['Asia/Karachi (PKT UTC+5)']} />
-        {config?.showStudentIdField && (
-          <PreviewInput label={config.studentIdLabel ?? 'Student Reference'} placeholder={config.studentIdPlaceholder ?? 'e.g. SN-B04-001'} />
+        <PreviewSelect label={fields?.batch?.label ?? 'Your Current Batch'} options={batchNames.length ? batchNames : ['Select your batch…']} required />
+        {timeZoneEnabled && (
+          <PreviewSelect label={fields?.timeZone?.label ?? 'Time Zone'} options={['Asia/Karachi (PKT UTC+5)']} />
+        )}
+        {studentIdEnabled && (
+          <PreviewInput label={fields?.studentId?.label ?? config?.studentIdLabel ?? 'Student Reference'} placeholder={fields?.studentId?.placeholder ?? config?.studentIdPlaceholder ?? 'e.g. SN-B04-001'} />
         )}
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">
           <div className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium opacity-60 cursor-not-allowed select-none">
@@ -174,9 +180,20 @@ function AdmissionPreview({ title, instructions, config, batchNames }: {
         <div className="border-b border-[#E7E9E3] pb-4">
           <h2 className="font-display text-lg font-semibold text-[#173D35]">{config?.commitmentsTitle ?? '4. Program Commitments'}</h2>
         </div>
-        <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4">
-          <p className="text-xs text-[#737B75] italic">Commitment checkboxes will appear here.</p>
-        </div>
+        {config?.commitmentsEnabled !== false ? (
+          <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4">
+            <p className="text-xs text-[#737B75] italic">Commitment checkboxes will appear here.</p>
+          </div>
+        ) : (
+          <p className="text-xs text-[#737B75] italic">Commitments section is disabled for this form.</p>
+        )}
+        {config?.privacyEnabled !== false && (
+          <div className="bg-[#FAF8F2] border border-[#E7E9E3] rounded-lg p-4 space-y-2">
+            <p className="text-xs font-semibold text-[#173D35]">{config?.privacyTitle ?? 'Recording Privacy & Amanah Precautions'}</p>
+            {config?.privacyText && <p className="text-xs text-[#525D56]">{config.privacyText}</p>}
+            <p className="text-xs text-[#737B75] italic">Privacy checkbox will appear here.</p>
+          </div>
+        )}
         <div className="flex justify-end pt-2 border-t border-[#E7E9E3]">
           <div className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#173D35] text-[#FFFFFF] text-sm font-medium opacity-60 cursor-not-allowed select-none">
             {config?.submitLabel ?? 'Submit Application'}

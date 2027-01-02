@@ -16,9 +16,11 @@ import { useSessionGate } from '@/lib/use-session-gate';
 import type { ApiRegistrationForm } from '@/types/api';
 import {
   DEFAULT_ONBOARDING_CONFIGURATION,
+  DEFAULT_ONBOARDING_FIELDS,
   DEFAULT_REGISTRATION_CONFIGURATION,
   mergeRegistrationConfiguration,
 } from '@/lib/registration-config';
+import type { OnboardingFieldConfig } from '@/lib/registration-config';
 
 type LoadState =
   | { phase: 'loading' }
@@ -36,6 +38,22 @@ function toDatetimeLocal(value: string | null | undefined): string {
 
 function buildOnboardingInitialData(form: ApiRegistrationForm): Partial<OnboardingFormState> {
   const onboarding = form.onboardingConfiguration ?? undefined;
+  const savedFields = onboarding?.fields as Record<string, OnboardingFieldConfig> | undefined;
+
+  function mergeObField(
+    key: keyof typeof DEFAULT_ONBOARDING_FIELDS,
+  ): OnboardingFieldConfig {
+    const def = DEFAULT_ONBOARDING_FIELDS[key];
+    const saved = savedFields?.[key];
+    if (!saved) return { ...def };
+    return {
+      enabled: typeof saved.enabled === 'boolean' ? saved.enabled : def.enabled,
+      label: saved.label || def.label,
+      placeholder: saved.placeholder ?? def.placeholder,
+      hint: saved.hint ?? def.hint,
+    };
+  }
+
   return {
     title: form.title,
     welcomeMessage: onboarding?.welcomeMessage ?? DEFAULT_ONBOARDING_CONFIGURATION.welcomeMessage,
@@ -48,6 +66,14 @@ function buildOnboardingInitialData(form: ApiRegistrationForm): Partial<Onboardi
     studentIdPlaceholder:
       onboarding?.studentIdPlaceholder ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdPlaceholder,
     studentIdHint: onboarding?.studentIdHint ?? DEFAULT_ONBOARDING_CONFIGURATION.studentIdHint,
+    fieldSettings: {
+      fullName: mergeObField('fullName'),
+      email: mergeObField('email'),
+      phone: mergeObField('phone'),
+      batch: mergeObField('batch'),
+      timeZone: mergeObField('timeZone'),
+      studentId: mergeObField('studentId'),
+    },
     selectedBatchIds: form.batches.map((batch) => batch.id),
     opensAt: toDatetimeLocal(form.opensAt),
     closesAt: toDatetimeLocal(form.closesAt),
@@ -74,6 +100,13 @@ function buildAdmissionInitialData(form: ApiRegistrationForm): Partial<Admission
     applicationInstructions: form.instructions ?? '',
     supervisionOverride: config.supervisionFallback,
     fieldSettings,
+    commitmentsEnabled: config.commitmentsEnabled,
+    commitmentsTitle: config.commitmentsTitle,
+    commitmentsCheckbox: config.commitmentsCheckbox,
+    privacyEnabled: config.privacyEnabled,
+    privacyTitle: config.privacyTitle,
+    privacyText: config.privacyText,
+    privacyCheckbox: config.privacyCheckbox,
     minimumAge: config.minimumAge,
     maximumAge: config.maximumAge,
     timeZoneOptions: config.timeZoneOptions,
